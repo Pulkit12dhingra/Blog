@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import date as date_type
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -37,6 +38,10 @@ def main()->int:
         date=item["date"]
         if not isinstance(date,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",date):
             fail(f"issue {i} has invalid ISO date")
+        try:
+            date_type.fromisoformat(date)
+        except ValueError:
+            fail(f"issue {i} has impossible calendar date")
         href=item["href"]
         match=PATH_RE.fullmatch(href) if isinstance(href,str) else None
         if not match or match.group(1)!=date:
