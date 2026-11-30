@@ -90,17 +90,18 @@
 
   <hr />
 
-  <!-- Series Nav -->
+  <!-- ADK Legacy Series Navigation -->
   <div class="alert alert-info mb-4">
-    <strong>Google ADK Series:</strong>
-    <a href="Google_ADK.html">Part 1: Getting Started</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Multi_Agent.html">Part 2: Multi-Agent Systems</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Sequential_Agent.html">Part 3: Sequential Agents</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Loop_Agent.html">Part 4: Loop Agents</a> &nbsp;|&nbsp;
-    <strong>Part 5: Parallel Agents</strong>
+    <strong>Original Google ADK Series:</strong>
+    <a href="Google_ADK.html">Part 1: Getting Started</a> &nbsp;|&nbsp; <a href="Google_ADK_Multi_Agent.html">Part 2: Multi-Agent Systems</a> &nbsp;|&nbsp; <a href="Google_ADK_Sequential_Agent.html">Part 3: Sequential Workflows</a> &nbsp;|&nbsp; <a href="Google_ADK_Loop_Agent.html">Part 4: Loop Workflows</a> &nbsp;|&nbsp; <strong>Part 5: Parallel Workflows</strong> &nbsp;|&nbsp; <a href="Google_ADK_Extras.html">Part 6: Advanced Topics</a>
   </div>
 
-  <h4 class="mt-4">The Problem With Sequential Thinking</h4>
+  <!-- ADK 2.x Version and Migration Note -->
+  <div class="alert alert-warning mb-4">
+    <strong>Version and migration note:</strong>
+    <p class="mb-0">This is a historical tutorial for ADK's template workflow API, using <code>ParallelAgent</code>. The example is retained to explain the original pattern and its migration path. For new ADK 2.x Python projects, use graph workflow patterns for fan-out and fan-in. See the <a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">official ADK 2.0 migration guide</a>.</p>
+  </div>
+<h4 class="mt-4">The Problem With Sequential Thinking</h4>
   <p>
     In Part 3 we built a pipeline where agents run one after the other. That's fine when Step B genuinely needs Step A's output. But what if three agents are completely independent of each other? Running them sequentially means waiting for Agent 1 to finish before Agent 2 even starts  and Agent 3 waits for both. That's wasted time.
   </p>

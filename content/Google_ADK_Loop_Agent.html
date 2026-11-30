@@ -90,17 +90,18 @@
 
   <hr />
 
-  <!-- Series Nav -->
+  <!-- ADK Legacy Series Navigation -->
   <div class="alert alert-info mb-4">
-    <strong>Google ADK Series:</strong>
-    <a href="Google_ADK.html">Part 1: Getting Started</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Multi_Agent.html">Part 2: Multi-Agent Systems</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Sequential_Agent.html">Part 3: Sequential Agents</a> &nbsp;|&nbsp;
-    <strong>Part 4: Loop Agents</strong> &nbsp;|&nbsp;
-    <a href="Google_ADK_Parallel_Agent.html">Part 5: Parallel Agents</a>
+    <strong>Original Google ADK Series:</strong>
+    <a href="Google_ADK.html">Part 1: Getting Started</a> &nbsp;|&nbsp; <a href="Google_ADK_Multi_Agent.html">Part 2: Multi-Agent Systems</a> &nbsp;|&nbsp; <a href="Google_ADK_Sequential_Agent.html">Part 3: Sequential Workflows</a> &nbsp;|&nbsp; <strong>Part 4: Loop Workflows</strong> &nbsp;|&nbsp; <a href="Google_ADK_Parallel_Agent.html">Part 5: Parallel Workflows</a> &nbsp;|&nbsp; <a href="Google_ADK_Extras.html">Part 6: Advanced Topics</a>
   </div>
 
-  <h4 class="mt-4">Why Do We Need a Loop?</h4>
+  <!-- ADK 2.x Version and Migration Note -->
+  <div class="alert alert-warning mb-4">
+    <strong>Version and migration note:</strong>
+    <p class="mb-0">This is a historical tutorial for ADK's template workflow API, using <code>LoopAgent</code>. The example is retained to explain the original pattern and its migration path. For new ADK 2.x Python projects, model conditional iteration with graph-based or dynamic workflows. See the <a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">official ADK 2.0 migration guide</a>.</p>
+  </div>
+<h4 class="mt-4">Why Do We Need a Loop?</h4>
   <p>
     Most real-world tasks aren't one-shot. You ask an agent to draft something, review it, and often it needs another pass. You submit code, it fails a check, so you fix and retry. You send a summary to a quality evaluator and it comes back as "not good enough  try again."
   </p>

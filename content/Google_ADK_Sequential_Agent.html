@@ -90,17 +90,18 @@
 
   <hr />
 
-  <!-- Series Nav -->
+  <!-- ADK Legacy Series Navigation -->
   <div class="alert alert-info mb-4">
-    <strong>Google ADK Series:</strong>
-    <a href="Google_ADK.html">Part 1: Getting Started</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Multi_Agent.html">Part 2: Multi-Agent Systems</a> &nbsp;|&nbsp;
-    <strong>Part 3: Sequential Agents</strong> &nbsp;|&nbsp;
-    <a href="Google_ADK_Loop_Agent.html">Part 4: Loop Agents</a> &nbsp;|&nbsp;
-    <a href="Google_ADK_Parallel_Agent.html">Part 5: Parallel Agents</a>
+    <strong>Original Google ADK Series:</strong>
+    <a href="Google_ADK.html">Part 1: Getting Started</a> &nbsp;|&nbsp; <a href="Google_ADK_Multi_Agent.html">Part 2: Multi-Agent Systems</a> &nbsp;|&nbsp; <strong>Part 3: Sequential Workflows</strong> &nbsp;|&nbsp; <a href="Google_ADK_Loop_Agent.html">Part 4: Loop Workflows</a> &nbsp;|&nbsp; <a href="Google_ADK_Parallel_Agent.html">Part 5: Parallel Workflows</a> &nbsp;|&nbsp; <a href="Google_ADK_Extras.html">Part 6: Advanced Topics</a>
   </div>
 
-  <h4 class="mt-4">What Are Workflow Agents?</h4>
+  <!-- ADK 2.x Version and Migration Note -->
+  <div class="alert alert-warning mb-4">
+    <strong>Version and migration note:</strong>
+    <p class="mb-0">This is a historical tutorial for ADK's template workflow API, using <code>SequentialAgent</code>. The example is retained to explain the original pattern and its migration path. For new ADK 2.x Python projects, prefer the graph-based or dynamic Workflow Runtime. See the <a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">official ADK 2.0 migration guide</a>.</p>
+  </div>
+<h4 class="mt-4">What Are Workflow Agents?</h4>
   <p>
     In the previous post we built a multi-agent system using a plain <code>Agent</code> as the orchestrator  Gemini decided at runtime which sub-agent to delegate to based on the user's message. That approach is flexible and conversational, but sometimes you need <strong>deterministic, structured control flow</strong>.
   </p>
