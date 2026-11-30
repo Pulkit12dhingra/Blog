@@ -48,7 +48,7 @@ def changed_paths(base: str, head: str) -> list[str]:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
-    return [part.decode("utf-8", errors="strict") for part in result.stdout.split(b"\\0") if part]
+    return [part.decode("utf-8", errors="strict") for part in result.stdout.split(b"\0") if part]
 
 
 def scan_paths(paths: list[str]) -> int:
@@ -116,7 +116,7 @@ def scan_paths(paths: list[str]) -> int:
 
         try:
             raw = resolved.read_bytes()
-            if b"\\x00" in raw:
+            if b"\x00" in raw:
                 print("Blocked an unrecognised binary or non-text changed file.", file=sys.stderr)
                 failures += 1
                 continue
