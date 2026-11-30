@@ -69,14 +69,11 @@
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
-  <div class="alert alert-info mt-4">
-    <strong>Repository update — current implementation:</strong> The runnable project has since evolved beyond the initial tutorial skeleton. The planner can produce up to three focused search queries; the fetch agent fans them out with asyncio and retrieves Wikipedia summaries, Wikipedia search results, and Hacker News items concurrently. Results are deduplicated by URL and ranked by relevance. The repository README documents the current architecture, configuration, installation, demo mode, and offline test suite.
-    <ul class="mb-2 mt-2">
-      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/orchestrator/pipeline.py" target="_blank" rel="noopener noreferrer">Orchestrator pipeline</a></li>
-      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/async_fetch/fetch_agent.py" target="_blank" rel="noopener noreferrer">Async retrieval agent</a></li>
-      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Full README and setup instructions</a></li>
-    </ul>
-    The current implementation uses a local Ollama model through LangChain. Run <code>python main.py</code> for interactive use or <code>python main.py --demo</code> for the preset walkthrough.
+    <div class="alert alert-info mb-4">
+    <strong>Research Agent Build Series:</strong>
+    <strong>Part 4: Architecture &amp; Async Fetch</strong> &nbsp;|&nbsp;
+    <a href="Python_Concurrency_Project_Part2.html">Part 5: Memory &amp; Analysis</a> &nbsp;|&nbsp;
+    <a href="Python_Concurrency_Project_Part3.html">Part 6: Embeddings &amp; Orchestration</a>
   </div>
 
 
@@ -340,7 +337,28 @@ source .venv/bin/activate
 pip install -r requirements.txt</code></pre>
 
   <!-- ===================== SECTION 6 ===================== -->
-  <h4 class="mt-5">6. Conclusion</h4>
+  <!-- ===================== SECTION 6 ===================== -->
+  <h4 class="mt-5">6. How the Current Repository Runs</h4>
+
+  <p>
+    The tutorial above introduces the project structure and the first retrieval agent. The runnable <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">repository</a> has since grown into a complete local research pipeline. A LangChain chain backed by Ollama extracts up to three focused search topics from the user's question. The orchestrator launches one fetch task per topic, then combines the results and removes duplicate URLs before handing the articles to the analysis and embedding stages.
+  </p>
+
+  <p>
+    Each fetch task queries Wikipedia's summary and search endpoints as well as Hacker News. The source requests run concurrently, and the orchestrator also runs the independent topic fetches concurrently. This two-level fan-out is useful when a question has several related subtopics: the agent can broaden coverage without serially waiting for every source and every query.
+  </p>
+
+  <p>
+    The project deliberately separates I/O-bound work from CPU-bound work. Async HTTP requests use <code>aiohttp</code>; article analysis is launched as a child process; and embedding generation uses a process pool. Conversation state is stored in memory for the active turn and persisted to SQLite by the thread-based memory agent. The remaining posts in this series unpack those boundaries in detail.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Explore the current implementation: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/orchestrator/pipeline.py" target="_blank" rel="noopener noreferrer">orchestrator</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/async_fetch/fetch_agent.py" target="_blank" rel="noopener noreferrer">async fetch agent</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">README and setup</a></p>
+
+  <p>
+    To run it locally, install the Python requirements, make sure Ollama is running, and pull the configured model (the default is <code>llama3.2</code>). From the project directory, use <code>python main.py</code> for an interactive session or <code>python main.py --demo</code> for the three-question walkthrough. The offline tests can be run with <code>python -m pytest -q</code>; they do not require a live Ollama server or external APIs.
+  </p>
+
+    <h4 class="mt-5">7. Conclusion</h4>
 
   <p>
     This post established the project foundation: the file structure, the shared data models, the session registry, and the first agent  the asyncio-powered fetch layer. The key takeaway from the fetch agent is that <code>asyncio.gather()</code> is not just a convenience  it's a fundamental shift in how wall time scales with the number of I/O sources.
