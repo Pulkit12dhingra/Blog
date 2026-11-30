@@ -136,7 +136,6 @@ summarizer = Agent(
 <p>Task-mode delegation is exposed as a tool named after the sub-agent; the parent pauses while the task runs. A task agent can converse across turns before calling <code>finish_task</code>. A single-turn agent does not have this clarification loop. Agents used as workflow nodes default to single-turn behaviour unless a different mode is selected.</p>
 <h4 class="mt-4">4. Delegation design rules</h4><ul><li>Give each specialist a descriptive name and a description that explains when to call it.</li><li>Keep task scope narrow and output schemas meaningful.</li><li>Validate business rules after schema validation.</li><li>Do not ask the coordinator to launch several task-mode delegations in parallel in one turn; task mode is a deferred response.</li><li>Use chat transfer only when conversational hand-off is intended.</li></ul>
 <h4 class="mt-4">References</h4><ul><li><a href="https://github.com/google/adk-python/blob/main/docs/guides/agents/llm_agent/task.md" target="_blank" rel="noopener noreferrer">Task mode guide</a></li><li><a href="https://adk.dev/workflows/" target="_blank" rel="noopener noreferrer">Multi-agent workflows</a></li></ul>
-<div class="d-flex justify-content-between border-top pt-3 mt-5"><span><a href="Google_ADK_2x_Dynamic_Workflows.html">← Previous article</a></span><span><a href="Google_ADK_2x_State_Sessions_Memory.html">Next article →</a></span></div>
 </div>
 
 <!-- Footer -->
