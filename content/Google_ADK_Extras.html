@@ -612,7 +612,7 @@ adk deploy cloud_run \
 
   <h4 class="mt-4">Option B: Deploy to Vertex AI Agent Engine</h4>
   <p>
-    Agent Engine is Google's fully managed runtime for ADK agents. It handles session persistence, scaling, monitoring, and authentication automatically. You upload your agent code; Google runs it.
+    Agent Engine is Google's managed runtime for ADK agents. It provides managed hosting, but persistence, authentication, and supported service integrations depend on the selected deployment configuration. Verify the current platform behaviour rather than assuming every service is automatically durable.
   </p>
   <pre><code class="language-python">
 adk deploy agent_engine \
