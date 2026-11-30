@@ -100,7 +100,7 @@
 )</code></pre>
 <p>The companion local server exposes read-only file listing and reading under a fixed workspace. Its remote HTTP example requires HTTPS and injects a bearer token at runtime. The tool allow-list is important: do not expose arbitrary shell execution when the use case only needs document reading.</p><pre><code class="language-bash">uv sync --locked --group dev --extra mcp
 MCP_WORKSPACE=./workspace uv run python examples/integrations/mcp/client_agent.py</code></pre>
-<h4 class="mt-4">3. Expose and consume an A2A agent</h4><pre><code class="language-python">from google.adk.a2a.utils.agent_to_a2a import to_a2a
+<h4 class="mt-4">3. Expose and consume an A2A agent</h4><p>These are focused excerpts. The server example assumes the ADK <code>root_agent</code> and its tool are defined; the client example assumes the Agent Card URL has been configured. See the complete <a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/examples/integrations/a2a/server_agent.py" target="_blank" rel="noopener noreferrer">server</a> and <a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/examples/integrations/a2a/client_agent.py" target="_blank" rel="noopener noreferrer">client</a> files.</p><pre><code class="language-python">from google.adk.a2a.utils.agent_to_a2a import to_a2a
 
 a2a_app = to_a2a(
     root_agent,
