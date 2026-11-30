@@ -44,7 +44,7 @@ All operational tables live under the non-exposed newsletter_private schema.
 - issue_learning_links: the topic coverage type and continuity note for each issue.
 - subscribers: a private consent ledger for the future opt-in flow. It stores the address only in this private table, requires consent state, supports double opt-in, and stores only a hash of the unsubscribe token. It is intentionally empty until the website signup flow is separately reviewed and launched.
 - email_deliveries: one idempotent delivery row per issue and recipient fingerprint. It records Gmail message/thread IDs and delivery status, but never stores a raw recipient address.
-- run_events: an operational timeline for run-stage progress and failures. Do not put PII, tokens, credentials, full HTML, or untrusted source instructions in event payloads.
+- run_events: an operational timeline for run-stage progress and failures. It is append-only for the runtime role (read/insert only). Do not put PII, tokens, credentials, full HTML, or untrusted source instructions in event payloads.
 
 ### Security model
 
@@ -73,8 +73,9 @@ The two migration files in supabase/migrations match the applied Supabase migrat
 
 - 20261130212558_initial_newsletter_backend.sql
 - 20261130212637_index_newsletter_foreign_keys.sql
+- 20261130213238_add_operational_timestamp_and_append_only_guards.sql
 
-Run supabase/tests/newsletter_backend_integrity.sql against the target Supabase project after applying migrations. The smoke test checks that all eight tables exist, RLS is enabled, browser roles have no schema/table access, the service role has the required access, the delivery ledger has no raw recipient-address field, and the subscriber table remains empty.
+Run supabase/tests/newsletter_backend_integrity.sql against the target Supabase project after applying migrations. The smoke test checks that all eight tables exist, RLS is enabled, browser roles have no schema/table access, the service role has the required access, the delivery ledger has no raw recipient-address field, the subscriber table remains empty, all mutable tables have updated_at triggers, and run_events is append-only for the runtime role.
 
 The 1 December 2026 issue has been backfilled as the initial historical edition, along with its eight source links, its first Learn curriculum topic, and the verified owner-only Gmail test delivery. Its backfill run is marked as a historical import rather than being represented as an original scheduled execution.
 
