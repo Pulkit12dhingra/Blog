@@ -108,9 +108,7 @@
   </ul>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p> 
-  <div class="alert alert-info mt-4">
-    <strong>Current project implementation:</strong> The <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent repository</a> now uses an asyncio-based retrieval fan-out. A planner produces up to three search queries; for each query, Wikipedia summary, Wikipedia search, and Hacker News requests are awaited concurrently with <code>asyncio.gather()</code>. Results are deduplicated by URL while retaining the strongest relevance score. This is I/O concurrency: the CPU-bound embedding step is handled separately by a process pool, and synchronous SQLite persistence is delegated to a thread executor.
-    <div class="mt-2"><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/async_fetch/fetch_agent.py" target="_blank" rel="noopener noreferrer">View the current fetch agent</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Architecture and setup</a></div>
+  
   </div>
 
 
@@ -498,33 +496,51 @@ await main()</code></pre>
   <h4 class="mt-5">9. asyncio in the Research Agent</h4>
 
   <p>
-    Throughout this series we'll build a <strong>Research Agent</strong>  an agentic chatbot that answers questions by fetching live data from Wikipedia and HackerNews, analysing it, generating embeddings, and synthesizing an answer via a local Ollama LLM.
+    The <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a> uses asyncio for the part of the workload that spends most of its time waiting: retrieving material from external services. The LLM-powered planner first turns a question into one to three focused search topics. Those topics are then fetched concurrently, rather than waiting for one topic to finish before starting the next.
   </p>
 
   <p>
-    asyncio powers the fetch layer. Three sources are queried <em>simultaneously</em> with <code>asyncio.gather()</code>, cutting total fetch time from ~2.5 s to ~1.2 s (the slowest source):
+    Each topic is sent to three async fetchers: the Wikipedia summary endpoint, Wikipedia search, and the Hacker News search API. Because <code>aiohttp</code> is async-native, each network request can yield control while waiting for a response. The event loop can therefore make progress on the other requests without creating a thread for every connection.
   </p>
 
-  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/async_fetch/fetch_agent.py" target="_blank" rel="noopener noreferrer">agents/async_fetch/fetch_agent.py</a></p>
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Implementation: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/async_fetch/fetch_agent.py" target="_blank" rel="noopener noreferrer">agents/async_fetch/fetch_agent.py</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/orchestrator/pipeline.py" target="_blank" rel="noopener noreferrer">orchestrator/pipeline.py</a></p>
 
-  <pre><code class="language-python">import asyncio
-import aiohttp
-
-async def run_fetch_agents(query: str) -> list:
-    async with aiohttp.ClientSession() as session:
-        results = await asyncio.gather(
-            _fetch_wikipedia_summary(session, query),
-            _fetch_wikipedia_search(session, query),
-            _fetch_hackernews(session, query),
-            return_exceptions=True,     # one failing source won't crash the others
-        )
-    return [a for batch in results if isinstance(batch, list) for a in batch]</code></pre>
+  <pre><code class="language-python"># The orchestrator fans out the planned topics concurrently.
+fetch_batches = await asyncio.gather(
+    *(run_fetch_agents(topic) for topic in topics)
+)
+articles = _deduplicate_articles(
+    article for batch in fetch_batches for article in batch
+)</code></pre>
 
   <p>
-    The <code>return_exceptions=True</code> is critical here  if Wikipedia is down, HackerNews results still come through. The orchestrator then runs the fetch agent alongside memory, analysis, and embedding agents  all inside a single <code>asyncio.gather()</code> call.
+    Inside each topic-level fetch, the three sources are also requested together. The fetcher collects successful batches, counts results by source, and lets the rest of the research pipeline continue when an individual source has no usable response. The orchestrator then deduplicates articles across topics by URL, retaining the entry with the strongest relevance score. This second deduplication step matters because two related search topics may discover the same page.
   </p>
 
-  <!-- ===================== SECTION 10 ===================== -->
+  <pre><code class="language-python"># Simplified excerpt from run_fetch_agents()
+results = await asyncio.gather(
+    _fetch_wikipedia_summary(session, query),
+    _fetch_wikipedia_search(session, query),
+    _fetch_hackernews(session, query),
+    return_exceptions=True,
+)
+
+articles = []
+for batch in results:
+    if isinstance(batch, list):
+        articles.extend(batch)</code></pre>
+
+  <p>
+    Notice the division of responsibility: asyncio handles the network fan-out, but it does not perform the CPU-heavy embedding work. Later in the pipeline, embedding generation is delegated to a <code>ProcessPoolExecutor</code>, while SQLite persistence is moved to a thread executor. Choosing a concurrency primitive based on the workload is more important than trying to force every operation into the same model.
+  </p>
+
+  <p>
+    The project is intentionally runnable with a local Ollama model. After installing the dependencies and pulling the configured model, start an interactive session with <code>python main.py</code> or run the preset walkthrough with <code>python main.py --demo</code>. The repository README describes the current setup and configuration.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-book me-1"></i><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Research Agent README and setup guide</a></p>
+
+    <!-- ===================== SECTION 10 ===================== -->
   <h4 class="mt-5">10. Conclusion</h4>
 
   <p>
