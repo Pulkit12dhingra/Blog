@@ -1,0 +1,282 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Plugins_Tools_Integrations_MCP.html" />
+  <meta name="description" content="Understand how plugins, tools, integrations, connectors, skills, and MCP fit together in AI applications, with architecture examples and security trade-offs." />
+  <title>Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+  <meta property="og:title" content="Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions" />
+  <meta property="og:description" content="A practical map of plugins, tools, integrations, connectors, skills, and MCP for agent developers." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Plugins_Tools_Integrations_MCP.html" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions" />
+  <meta name="twitter:description" content="A practical map of plugins, tools, integrations, connectors, skills, and MCP for agent developers." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8JMS98M7C7';
+        script.async = true;
+        script.onload = function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JMS98M7C7');
+        };
+        document.head.appendChild(script);
+      }, 1500);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+
+  <p class="small text-muted">A conceptual guide to the extension architecture behind modern AI assistants and agents.</p>
+
+  <p>When an AI assistant connects to a calendar, searches a knowledge base, creates a support ticket, or follows a repeatable business process, several different pieces are working together. The words <em>plugin</em>, <em>tool</em>, <em>integration</em>, <em>connector</em>, and <em>MCP</em> are often used as though they describe the same thing. They do not.</p>
+
+  <p>The confusion is understandable: one product may call an installable bundle a plugin, another may call a service connection an integration, and an agent framework may call every callable operation a tool. There is no single industry-wide definition for every product label. The useful approach is to separate the architectural layers and then check how a particular platform uses its terminology.</p>
+
+  <div class="alert alert-info" role="note">
+    <strong>The mental model:</strong> a tool is an operation, an integration connects systems, MCP is a protocol for exposing capabilities, and a plugin is usually a host-specific package that bundles capabilities and instructions for distribution.
+  </div>
+
+  <h4 class="mt-4">1. Start with the smallest unit: a tool</h4>
+  <p>A <strong>tool</strong> is a callable capability made available to an AI runtime. It might retrieve an order, search documents, create a ticket, calculate a value, or call an internal service. A tool normally has a name, a description, and a defined input shape. Some systems also define a structured output shape.</p>
+
+  <p>The distinction between a model suggesting an action and an application executing it is important. In a function-calling flow, the model receives the tool definition and may return a structured request such as <code>get_order(order_id="A-1042")</code>. The application is responsible for validating the arguments, invoking the implementation, and returning the result to the model. The model does not magically gain access to the database just because a function schema was supplied.</p>
+
+  <p>Tools can be built into a platform, defined by an application developer, or made available through a protocol such as MCP. The word describes the capability from the agent's point of view; it does not tell us how the capability is hosted or connected.</p>
+
+  <h4 class="mt-4">2. An integration connects the systems</h4>
+  <p>An <strong>integration</strong> is the broader connection between an application and an external system. It usually includes the adapter or client code, authentication, permission scopes, request and response mapping, error handling, and operational behaviour needed to work with that service.</p>
+
+  <p>Imagine connecting an assistant to a CRM. The integration may handle OAuth, call the CRM API, translate its response into a stable internal representation, and enforce which records the current user is allowed to access. It could expose several tools:</p>
+  <ul>
+    <li><code>find_customer</code> to retrieve a permitted customer record.</li>
+    <li><code>list_open_cases</code> to find unresolved cases.</li>
+    <li><code>create_case</code> to create a new case after the required checks.</li>
+  </ul>
+
+  <p>Those are three tools, but they can belong to one CRM integration. An integration is therefore not necessarily one tool, and it does not require MCP. It may use a direct REST or GraphQL client, a vendor SDK, an internal service layer, an MCP server, or a platform-managed connector.</p>
+
+  <h4 class="mt-4">3. MCP standardises the capability boundary</h4>
+  <p>The <strong>Model Context Protocol (MCP)</strong> is an open protocol for connecting AI applications to external capabilities and context. It defines a client-server interaction model and standard ways for servers to expose <strong>tools</strong>, <strong>resources</strong>, and <strong>prompts</strong>. It is a protocol, not a plugin marketplace and not a single tool.</p>
+
+  <p>The three server-side capability types have different jobs:</p>
+  <ul>
+    <li><strong>Tools:</strong> operations that the model can ask the client to invoke, such as searching a system or creating a record.</li>
+    <li><strong>Resources:</strong> data or content that a client can make available as context, such as a document or a structured reference.</li>
+    <li><strong>Prompts:</strong> reusable prompt templates that a client can present for user selection or use in a workflow.</li>
+  </ul>
+
+  <p>A client can discover the tools exposed by an MCP server, select an appropriate one, and send a call with structured arguments. The server validates and executes the operation, then returns a result. The protocol standardises the exchange; it does not guarantee that the remote service is trustworthy, that its permissions are correct, or that its output is safe.</p>
+
+  <p>The following is a simplified example of the shape of an MCP tool definition. It describes a capability; the server still needs an implementation that enforces the same contract.</p>
+  <pre><code class="language-json">{
+  "name": "find_customer",
+  "description": "Find a customer by an application-owned customer ID",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "customer_id": {
+        "type": "string",
+        "description": "The customer identifier to look up"
+      }
+    },
+    "required": ["customer_id"],
+    "additionalProperties": false
+  }
+}</code></pre>
+  <p>The schema helps a client understand which arguments are expected. It is not an authorization policy: the server must still check whether the caller can access that customer, validate the identifier, and return only permitted data.</p>
+
+  <h4 class="mt-4">4. A plugin is usually the installable package</h4>
+  <p><strong>Plugin</strong> is the most overloaded term in this discussion. In general software, a plugin is an extension that a host application can load or enable to add behaviour. The exact packaging and lifecycle depend on the host: one ecosystem may load code modules, another may install a bundle of metadata and instructions, and another may use the word for a service integration.</p>
+
+  <p>In the current OpenAI developer documentation for ChatGPT and Codex, a plugin is a package users can discover, install, share, and publish. That package can include one or more <strong>skills</strong>, an <strong>MCP server</strong>, or both; optional UI resources can be added when a workflow benefits from visual interaction. This is a platform-specific definition, not a universal definition that every agent framework must follow.</p>
+
+  <p>A skill is different from a tool. It packages instructions and supporting resources for a repeatable workflow: when to use it, which steps to follow, how to combine available capabilities, and what a successful result should look like. A skill can guide the model through existing tools without exposing a new external operation itself.</p>
+
+  <pre><code class="language-text">Installable plugin package
+├── Skill(s)
+│   ├── Workflow instructions
+│   ├── References and templates
+│   └── Optional supporting assets
+└── MCP server (optional)
+    ├── Tools and structured results
+    ├── Resources and prompts
+    └── Optional UI resources</code></pre>
+
+  <p>This structure is useful because distribution and execution are separate concerns. The plugin is the package a person discovers and installs. The skill guides the workflow. The MCP server provides a service boundary and callable capabilities. The tools are the individual operations within that boundary.</p>
+
+  <h4 class="mt-4">5. Where do connectors fit?</h4>
+  <p><strong>Connector</strong> is another platform-dependent label. In everyday architecture discussions it often means a prebuilt adapter to an external service. In OpenAI's Responses API documentation, connectors are described as OpenAI-maintained MCP wrappers for popular services, while remote MCP servers can be independently hosted servers that implement the protocol. Both can make MCP tools available to a model, but the provider and operational responsibility differ.</p>
+
+  <p>So a connector can be one way to implement an integration. It is not a competing protocol to MCP, and it is not automatically the same thing as a plugin. Always check the specific product's documentation before assuming what its connector label includes.</p>
+
+  <h4 class="mt-4">6. Put the pieces together: a support assistant</h4>
+  <p>Consider a support assistant that needs to look up customer records and prepare a case for an agent to review. One possible design looks like this:</p>
+
+  <pre><code class="language-text">User
+  |
+  v
+AI host / agent runtime
+  |
+  +-- Installed plugin package
+  |     |
+  |     +-- Skill: "Triage a support request"
+  |     |     +-- Instructions and review checklist
+  |     |
+  |     +-- MCP server connection
+  |           +-- find_customer       (tool)
+  |           +-- list_open_cases     (tool)
+  |           +-- draft_case_summary  (tool)
+  |
+  v
+CRM integration
+  |
+  +-- Authentication and scopes
+  +-- API adapter and validation
+  +-- CRM service</code></pre>
+
+  <p>Here, the plugin is the installable bundle, the skill is the procedure, the MCP server is the protocol-facing capability boundary, and each named operation is a tool. The CRM integration is the connection to the underlying service. Another implementation could skip the plugin and skill entirely, expose the same CRM operations as direct function tools, and still be a valid agent integration.</p>
+
+  <h4 class="mt-4">7. Direct function calling versus MCP</h4>
+  <p>Both direct function calling and MCP can make tools available to an agent, but they place the integration boundary in different places.</p>
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead><tr><th>Aspect</th><th>Direct function tool</th><th>MCP server</th></tr></thead>
+      <tbody>
+        <tr><td>Definition</td><td>The application supplies a function schema to the model runtime.</td><td>The server publishes capabilities through the MCP protocol.</td></tr>
+        <tr><td>Discovery</td><td>Usually configured by the application or loaded through its own tool registry.</td><td>The client can discover tools from the server using protocol methods.</td></tr>
+        <tr><td>Execution</td><td>The application receives the tool call and runs its own implementation.</td><td>The MCP client sends a protocol call to the server, which runs the operation.</td></tr>
+        <tr><td>Reuse</td><td>Often coupled to the application-specific function interface.</td><td>Can be consumed by different compatible MCP clients.</td></tr>
+        <tr><td>Best fit</td><td>A small set of app-owned operations or tight control over dispatch.</td><td>A separately managed service that should expose capabilities to multiple compatible clients.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Neither approach is automatically better. Direct function calling can be simpler when one application owns the model loop and the operation. MCP becomes useful when the capability should have a stable, reusable protocol boundary across clients. A system can also combine both: application-owned functions for local logic and MCP for separately managed services.</p>
+
+  <h4 class="mt-4">8. Choosing the right abstraction</h4>
+  <ul>
+    <li><strong>Need one action in your own agent?</strong> Start with a function tool. Keep its arguments narrow and execute it in application code.</li>
+    <li><strong>Need to expose a service to several compatible agent clients?</strong> Consider an MCP server, especially when discovery and a stable contract matter.</li>
+    <li><strong>Need a reusable procedure with instructions and templates?</strong> Package a skill. It can orchestrate existing tools without needing its own server.</li>
+    <li><strong>Need a discoverable, installable experience for a specific host?</strong> Package a plugin using that host's extension model.</li>
+    <li><strong>Need a prebuilt connection to a popular external product?</strong> Evaluate the platform's connector or integration. Check who operates it and what access it requests.</li>
+  </ul>
+
+  <p>Start with the smallest abstraction that solves the problem. Do not create a plugin just because a tool exists, or introduce MCP when a single local function is enough. Add packaging, protocol boundaries, or UI only when distribution, interoperability, independent ownership, or the user experience justifies them.</p>
+
+  <h4 class="mt-4">9. Security is a separate design responsibility</h4>
+  <p>These terms describe architecture and packaging. None of them makes an operation safe by itself. A plugin can contain a poorly designed tool; an MCP server can expose excessive access; and an integration can accidentally reuse a credential with broader permissions than the workflow requires.</p>
+
+  <ul>
+    <li><strong>Least privilege:</strong> expose only the operations and data scopes the workflow needs. Prefer read-only access until a write capability is genuinely required.</li>
+    <li><strong>Validate at the service boundary:</strong> treat model-supplied arguments as untrusted input. Validate types, ranges, identifiers, ownership, and authorization on the server—not only in the tool schema.</li>
+    <li><strong>Separate reading from side effects:</strong> make destructive or externally visible actions explicit. Use confirmation or approval for high-impact operations and make retries idempotent where possible.</li>
+    <li><strong>Trust the server, not just the protocol:</strong> review who operates a remote MCP server, what data is sent to it, and its retention and authorization behaviour.</li>
+    <li><strong>Treat returned content as untrusted:</strong> documents, tool results, and remote responses can contain prompt injection. They must not be allowed to rewrite system instructions or silently trigger other actions.</li>
+    <li><strong>Observe safely:</strong> audit tool names, outcomes, latency, and relevant identifiers without dumping credentials, private records, or full sensitive payloads into logs.</li>
+  </ul>
+
+  <p>MCP standardises how capabilities are described and invoked. It does not replace identity, authorization, input validation, data governance, or human oversight. Those controls belong in the integration and the service that owns the data or action.</p>
+
+  <h4 class="mt-4">10. The terminology in one table</h4>
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead><tr><th>Term</th><th>Think of it as</th><th>Question it answers</th></tr></thead>
+      <tbody>
+        <tr><td>Tool</td><td>One callable operation</td><td>What can the agent ask to be done?</td></tr>
+        <tr><td>Integration</td><td>The connection and adapter between systems</td><td>How does the agent reach the external service safely?</td></tr>
+        <tr><td>MCP</td><td>An interoperability protocol</td><td>How are capabilities discovered and invoked across compatible clients and servers?</td></tr>
+        <tr><td>Plugin</td><td>A host-specific extension package</td><td>How is an extension bundled, discovered, installed, and distributed?</td></tr>
+        <tr><td>Skill</td><td>Reusable workflow instructions and resources</td><td>How should the agent carry out a repeatable procedure?</td></tr>
+        <tr><td>Connector</td><td>A platform-provided service adapter</td><td>Which prebuilt connection does this platform offer?</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>The easiest way to avoid terminology confusion is to ask which layer is being discussed. A tool is the operation. An integration connects that operation to a service. MCP standardises how a server can publish and receive capability calls. A skill describes a repeatable workflow. A plugin packages an extension for a particular host, and a connector is often a prebuilt service adapter whose exact meaning depends on the platform.</p>
+
+  <p>Once these boundaries are clear, agent architectures become easier to reason about: choose the smallest capability surface, decide where the service connection should live, use a protocol when interoperability is valuable, and package the experience only when distribution or workflow guidance calls for it.</p>
+
+  <h4 class="mt-4">Further reading</h4>
+  <ul>
+    <li><a href="https://developers.openai.com/plugins/concepts/plugins" target="_blank" rel="noopener noreferrer">OpenAI: Plugin architecture</a></li>
+    <li><a href="https://developers.openai.com/plugins/concepts/skills" target="_blank" rel="noopener noreferrer">OpenAI: Skills</a></li>
+    <li><a href="https://developers.openai.com/plugins/concepts/mcp-server" target="_blank" rel="noopener noreferrer">OpenAI: MCP server</a></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/function-calling" target="_blank" rel="noopener noreferrer">OpenAI API: Function calling</a></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/tools-connectors-mcp" target="_blank" rel="noopener noreferrer">OpenAI API: MCP and connectors</a></li>
+    <li><a href="https://modelcontextprotocol.io/specification/2026-07-28" target="_blank" rel="noopener noreferrer">Model Context Protocol: Specification</a></li>
+  </ul>
+
+  <h4 class="mt-4">Related article</h4>
+  <p>For a framework-level implementation example, continue with <a href="Google_ADK_2x_MCP_A2A_Integrations.html">Connecting Google ADK agents with MCP and A2A</a>.</p>
+</div>
+
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

@@ -1,5 +1,23 @@
 [
   {
+    "file": "Plugins_Tools_Integrations_MCP.html",
+    "title": "Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions",
+    "summary": "Understand how plugins, tools, integrations, connectors, skills, and MCP fit together in AI applications, with architecture examples and security trade-offs.",
+    "date": "2026-12-01",
+    "tags": [
+      "AI",
+      "Agents",
+      "Plugins",
+      "Tools",
+      "Integrations",
+      "MCP",
+      "Architecture",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Google_ADK_2x_Deployment.html",
     "title": "Google ADK 2.x: Deploying Agents with Production Controls",
     "summary": "Deploy Google ADK agents with Cloud Run or a custom container while accounting for authentication, secrets, durable session and artifact services, health checks, and operational limits.",
