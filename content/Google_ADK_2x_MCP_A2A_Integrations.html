@@ -89,7 +89,7 @@
 <p>Agents often need external capabilities or collaboration with a separately deployed agent. MCP and A2A solve different integration problems: MCP exposes tools and resources through a client/server contract; A2A exposes an agent capability and task lifecycle to other agents.</p>
 <figure class="my-4 text-center"><img src="../img/adk-2x-integration-boundaries.svg" class="img-fluid rounded shadow-sm" alt="MCP tool server and A2A remote agent connected to an ADK agent" /><figcaption class="small text-muted mt-2">MCP is a capability boundary; A2A is an agent-to-agent boundary.</figcaption></figure>
 <h4 class="mt-4">1. Compare the protocols</h4><table class="table table-bordered"><thead><tr><th>Protocol</th><th>Exposes</th><th>ADK integration</th></tr></thead><tbody><tr><td>MCP</td><td>Tools, resources, prompts</td><td><code>McpToolset</code> in agent tools</td></tr><tr><td>A2A</td><td>Remote agent and task capability</td><td><code>RemoteA2aAgent</code> as sub-agent</td></tr></tbody></table>
-<h4 class="mt-4">2. Constrain an MCP toolset</h4><pre><code class="language-python">toolset = McpToolset(
+<h4 class="mt-4">2. Constrain an MCP toolset</h4><p>The following excerpt is from the companion <code>build_local_mcp_toolset()</code> factory. It assumes that the server process parameters and the validated workspace path have already been constructed; the complete imports and path checks are in <a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/examples/integrations/mcp/client_agent.py" target="_blank" rel="noopener noreferrer">client_agent.py</a>.</p><pre><code class="language-python">toolset = McpToolset(
     connection_params=StdioConnectionParams(
         server_params=server_params,
         timeout=10,
