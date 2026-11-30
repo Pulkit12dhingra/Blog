@@ -44,4 +44,11 @@ BEGIN
   IF NOT has_table_privilege('service_role', 'blog_private.editorial_queue', 'INSERT') THEN
     RAISE EXCEPTION 'service_role cannot create editorial queue items';
   END IF;
+  IF has_table_privilege('service_role', 'blog_private.content_run_events', 'UPDATE')
+     OR has_table_privilege('service_role', 'blog_private.content_run_events', 'DELETE') THEN
+    RAISE EXCEPTION 'content_run_events must be append-only for service_role';
+  END IF;
+  IF has_table_privilege('service_role', 'blog_private.article_inventory', 'DELETE') THEN
+    RAISE EXCEPTION 'article inventory must not be deletable by service_role';
+  END IF;
 END $$;

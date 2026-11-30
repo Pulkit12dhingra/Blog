@@ -72,6 +72,9 @@ def public_blog_path_is_allowed(path: str) -> bool:
     """
     if not isinstance(path, str) or not path or "\\" in path:
         return False
+    raw_parts = path.split("/")
+    if any(part in {"", ".", ".."} for part in raw_parts):
+        return False
     candidate = PurePosixPath(path)
     if candidate.is_absolute() or any(part in {"", ".", ".."} for part in candidate.parts):
         return False

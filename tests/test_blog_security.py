@@ -44,7 +44,7 @@ class PublicationPathTests(unittest.TestCase):
 
     def test_private_or_unrelated_paths_are_denied(self):
         for path in (
-            "../secrets.txt", "/etc/passwd", "newsletter/issues/2026-12-01.html",
+            "../secrets.txt", "/etc/passwd", "content//nested.html", "content/./nested.html", "newsletter/issues/2026-12-01.html",
             ".github/workflows/deploy.yml", "supabase/migrations/private.sql",
             "scripts/generator.py", "data/style.css", "content/nested/post.html",
         ):
