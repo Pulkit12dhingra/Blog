@@ -3,7 +3,15 @@
     "file": "Jev_Part11_Production.html",
     "title": "Jev in Production: Models, Reliability, and Evaluation",
     "summary": "Review model versions, retries, evaluation, data handling, language support, and hierarchical classification before deploying a Jev workflow.",
-    "tags": ["AI", "Jev", "TypeSafe", "Production", "Evaluation", "Reliability", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Production",
+      "Evaluation",
+      "Reliability",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -11,7 +19,15 @@
     "file": "Jev_Part10_Extraction_Verification.html",
     "title": "Jev for Structured Extraction and Verification",
     "summary": "Select bounded values, verify extracted fields against source text, and keep exact parsing, date construction, and arithmetic in code.",
-    "tags": ["AI", "Jev", "TypeSafe", "Extraction", "Verification", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Extraction",
+      "Verification",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -19,7 +35,15 @@
     "file": "Jev_Part9_Guardrails_Citations.html",
     "title": "Jev for LLM Guardrails and Citation Checks",
     "summary": "Evaluate LLM inputs, outputs, and citation support with narrow structured questions, confidence-aware review, and clear security limitations.",
-    "tags": ["AI", "Jev", "TypeSafe", "LLM Safety", "Guardrails", "Citations", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "LLM Safety",
+      "Guardrails",
+      "Citations",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -27,7 +51,15 @@
     "file": "Jev_Part8_RAG_Passages.html",
     "title": "Jev in a RAG Pipeline: Classifying Retrieved Passages",
     "summary": "Add a Jev evaluation stage between retrieval and generation to classify evidence, contradictions, relevance, and possible prompt injection.",
-    "tags": ["AI", "Jev", "TypeSafe", "RAG", "Retrieval", "Prompt Injection", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "RAG",
+      "Retrieval",
+      "Prompt Injection",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -35,7 +67,15 @@
     "file": "Jev_Part7_Fanout_Composite.html",
     "title": "Advanced Jev Patterns: Fan-Out and Composite Scoring",
     "summary": "Batch independent and speculative questions, then normalize and combine atomic Jev scores using application-owned weights.",
-    "tags": ["AI", "Jev", "TypeSafe", "Fan-Out", "Scoring", "Patterns", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Fan-Out",
+      "Scoring",
+      "Patterns",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -43,7 +83,15 @@
     "file": "Jev_Part6_Workflow.html",
     "title": "Build a Complete Jev Workflow: Support Ticket Triage",
     "summary": "Combine Choice, Score, and Noul in one support workflow with code-owned routing, confidence checks, and human review paths.",
-    "tags": ["AI", "Jev", "TypeSafe", "Python", "Support Triage", "Workflow", "Intermediate"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Python",
+      "Support Triage",
+      "Workflow",
+      "Intermediate"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -51,7 +99,15 @@
     "file": "Jev_Part5_Choice.html",
     "title": "Choice in Practice: Routing Tickets by Intent with Jev",
     "summary": "Classify support tickets into defined teams using Choice criteria, probability distributions, confidence, and a review path for ambiguous cases.",
-    "tags": ["AI", "Jev", "TypeSafe", "Choice", "Classification", "Support", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Choice",
+      "Classification",
+      "Support",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -59,7 +115,15 @@
     "file": "Jev_Part4_Score.html",
     "title": "Score in Practice: Rating Ticket Severity with Jev",
     "summary": "Design an ordered severity rubric and interpret Score values, level probabilities, confidence, and review thresholds.",
-    "tags": ["AI", "Jev", "TypeSafe", "Score", "Rubric", "Confidence", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Score",
+      "Rubric",
+      "Confidence",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -67,7 +131,15 @@
     "file": "Jev_Part3_Noul.html",
     "title": "Noul in Practice: Detecting Refund Requests with Jev",
     "summary": "Build a yes/no refund-request detector with explicit true and false criteria, application thresholds, and human review for uncertain cases.",
-    "tags": ["AI", "Jev", "TypeSafe", "Noul", "Classification", "Support", "Tutorial"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Noul",
+      "Classification",
+      "Support",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -75,7 +147,15 @@
     "file": "Jev_Part2_Quickstart.html",
     "title": "Your First Jev Evaluation: Playground, API, and Python",
     "summary": "Try a Jev evaluation in the Playground and Python SDK, configure an API key, and understand the state, question, and answer fields.",
-    "tags": ["AI", "Jev", "TypeSafe", "Python", "API", "Quickstart", "Beginner"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "Python",
+      "API",
+      "Quickstart",
+      "Beginner"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -83,7 +163,15 @@
     "file": "Jev_Part1_Introduction.html",
     "title": "What Is Jev? A Practical Introduction to System One Models",
     "summary": "Meet Jev, TypeSafe's System One model for structured decisions. Learn how it differs from generative LLMs, where it fits in software, and what to expect from this six-part series.",
-    "tags": ["AI", "Jev", "TypeSafe", "System One", "LLM", "Tutorial", "Beginner"],
+    "tags": [
+      "AI",
+      "Jev",
+      "TypeSafe",
+      "System One",
+      "LLM",
+      "Tutorial",
+      "Beginner"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -91,7 +179,19 @@
     "file": "Memory_Agents_Part3_Mem0_Semantic.html",
     "title": "Memory Management in Agentic Systems Part 3: Cross-Session Memory with mem0, LangMem & Semantic Caching",
     "summary": "Complete the memory journey by adding cross-session semantic memory using mem0 with Google ADK and LangMem with LangChain. Learn how embeddings enable semantic matching, how LangCache eliminates redundant LLM calls, and how to wire an async full-stack pipeline that knows your users across every session.",
-    "tags": ["AI", "Agents", "Memory", "mem0", "LangMem", "Semantic Search", "Caching", "Embeddings", "Google ADK", "LangChain", "Tutorial"],
+    "tags": [
+      "AI",
+      "Agents",
+      "Memory",
+      "mem0",
+      "LangMem",
+      "Semantic Search",
+      "Caching",
+      "Embeddings",
+      "Google ADK",
+      "LangChain",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -99,7 +199,19 @@
     "file": "Memory_Agents_Part2_Redis.html",
     "title": "Memory Management in Agentic Systems Part 2: Short-Term & Long-Term Memory with Redis",
     "summary": "Upgrade your agent's memory with a two-layer Redis plus SQL architecture. Learn rolling windows and running summaries for active sessions, cold-resume for returning users, and async Redis with adk-redis (Google ADK) and redis-py (LangChain).",
-    "tags": ["AI", "Agents", "Memory", "Redis", "SQL", "Google ADK", "LangChain", "adk-redis", "Short-term", "Long-term", "Tutorial"],
+    "tags": [
+      "AI",
+      "Agents",
+      "Memory",
+      "Redis",
+      "SQL",
+      "Google ADK",
+      "LangChain",
+      "adk-redis",
+      "Short-term",
+      "Long-term",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -107,7 +219,18 @@
     "file": "Memory_Agents_Part1_SQL.html",
     "title": "Memory Management in Agentic Systems Part 1: Session Memory with SQLite",
     "summary": "Give your AI agent its first memory using SQLite. Build a customer support bot that stores and retrieves conversation history, design a sessions and messages schema, then upgrade from blocking sync I/O to async aiosqlite for concurrent users.",
-    "tags": ["AI", "Agents", "Memory", "SQL", "SQLite", "Python", "asyncio", "Google ADK", "LangChain", "Tutorial"],
+    "tags": [
+      "AI",
+      "Agents",
+      "Memory",
+      "SQL",
+      "SQLite",
+      "Python",
+      "asyncio",
+      "Google ADK",
+      "LangChain",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -115,7 +238,15 @@
     "file": "RL_Agents_Part6_Safety_Credit_Assignment.html",
     "title": "RL Agents Part 6: RLAIF, Reward Hacking, and Credit Assignment",
     "summary": "Final part of the RL agents series covering RLAIF-based critics, reward hacking failure patterns and mitigations, KL regularization, and why long-horizon credit assignment remains the hardest open problem.",
-    "tags": ["RL", "RLAIF", "Reward Hacking", "Credit Assignment", "Agents", "AI", "Tutorial"],
+    "tags": [
+      "RL",
+      "RLAIF",
+      "Reward Hacking",
+      "Credit Assignment",
+      "Agents",
+      "AI",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -123,7 +254,15 @@
     "file": "RL_Agents_Part5_Online_Learning.html",
     "title": "RL Agents Part 5: Online Learning from Agent Trajectories",
     "summary": "A practical guide to closed-loop agent improvement with live trajectory logging, replay buffers, STaR-style updates, anti-collapse safeguards, and diversity-aware redeployment.",
-    "tags": ["RL", "Online Learning", "STaR", "Agents", "Trajectory", "AI", "Tutorial"],
+    "tags": [
+      "RL",
+      "Online Learning",
+      "STaR",
+      "Agents",
+      "Trajectory",
+      "AI",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -131,7 +270,15 @@
     "file": "RL_Agents_Part4_GRPO_MCTS.html",
     "title": "RL Agents Part 4: PPO, GRPO, and Search-Time Reasoning",
     "summary": "Understand PPO clipping, GRPO group-relative baselines, and MCTS-like reasoning search with runnable examples that connect training-time optimization and inference-time planning.",
-    "tags": ["RL", "PPO", "GRPO", "MCTS", "Reasoning", "Agents", "Tutorial"],
+    "tags": [
+      "RL",
+      "PPO",
+      "GRPO",
+      "MCTS",
+      "Reasoning",
+      "Agents",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -139,7 +286,15 @@
     "file": "RL_Agents_Part3_ORM_vs_PRM.html",
     "title": "RL Agents Part 3: Outcome vs Process Rewards",
     "summary": "Learn the practical tradeoffs between outcome reward models and process reward models, with a clear view of why dense step-level signals are essential for long-horizon agent tasks.",
-    "tags": ["RL", "ORM", "PRM", "Reward Modeling", "Agents", "AI", "Tutorial"],
+    "tags": [
+      "RL",
+      "ORM",
+      "PRM",
+      "Reward Modeling",
+      "Agents",
+      "AI",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -147,7 +302,15 @@
     "file": "RL_Agents_Part2_RLVR_Deep_Dive.html",
     "title": "RL Agents Part 2: RLVR Deep Dive",
     "summary": "A detailed walkthrough of verifiable rewards in math, code, SQL, and tool-use tasks, including verifier design principles, failure cases, and practical rollout considerations.",
-    "tags": ["RL", "RLVR", "Verifiers", "Agents", "AI", "LLM", "Tutorial"],
+    "tags": [
+      "RL",
+      "RLVR",
+      "Verifiers",
+      "Agents",
+      "AI",
+      "LLM",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -155,7 +318,15 @@
     "file": "RL_Agents_Part1_RLHF_RLVR.html",
     "title": "RL Agents Part 1: RLHF to RLVR Foundations",
     "summary": "A beginner-friendly practical walkthrough of the RLHF pipeline, its scaling limits for long-horizon agents, and the shift to RLVR with objective verifiable rewards in code, math, SQL, and tool-use tasks.",
-    "tags": ["RL", "RLHF", "RLVR", "Agents", "LLM", "AI", "Tutorial"],
+    "tags": [
+      "RL",
+      "RLHF",
+      "RLVR",
+      "Agents",
+      "LLM",
+      "AI",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -163,31 +334,66 @@
     "file": "Hallucination_Detection.html",
     "title": "Detecting LLM Hallucinations: From Cheap to Accurate Methods",
     "summary": "A practical guide to six hallucination detection methods ranked from fastest and cheapest to most accurate, covering Internal State, Semantic Entropy, SelfCheckGPT, SAFE, FActScore, and LLM-as-Judge, with Python code for each and a final comparison table.",
-    "tags": ["LLM", "Hallucination", "AI Safety", "NLP", "Python", "Evaluation", "Tutorial"],
+    "tags": [
+      "LLM",
+      "Hallucination",
+      "AI Safety",
+      "NLP",
+      "Python",
+      "Evaluation",
+      "Tutorial"
+    ],
     "topic": "AI",
     "contributor": "Pulkit Dhingra"
   },
   {
     "file": "Python_Concurrency_Project_Part3.html",
     "title": "Python Concurrency Part 6: Embeddings, Orchestrator & End-to-End Walkthrough",
-    "summary": "Complete the concurrent research agent with a ProcessPoolExecutor embedding agent for CPU-bound numpy work, a LangChain + Ollama orchestrator that coordinates all agents, and a step-by-step end-to-end walkthrough of every pipeline stage.",
-    "tags": ["Python", "asyncio", "ProcessPoolExecutor", "LangChain", "Ollama", "Embeddings", "Concurrency", "Tutorial"],
+    "summary": "Complete the Research Agent with process-pool embedding generation, LangChain + Ollama orchestration, source-ID citations, deterministic citation audits, LLM-assisted claim-support review, and offline tests.",
+    "tags": [
+      "Python",
+      "asyncio",
+      "ProcessPoolExecutor",
+      "LangChain",
+      "Ollama",
+      "Embeddings",
+      "Concurrency",
+      "Tutorial"
+    ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
   },
   {
     "file": "Python_Concurrency_Project_Part2.html",
     "title": "Python Concurrency Part 5: Memory Agent, Token Optimizer & Analysis Agent",
-    "summary": "Build the threading-based SQLite memory agent with fire-and-forget state sync, a rolling LLM token optimizer that compresses conversation history, and the subprocess-based analysis agent with hard timeout enforcement and JSON pipe protocol.",
-    "tags": ["Python", "threading", "subprocess", "asyncio", "SQLite", "LangChain", "Concurrency", "Tutorial"],
+    "summary": "Build the Research Agent's SQLite memory layer with ordered thread-executor writes, rolling conversation summarization, and isolated subprocess analysis with hard timeouts.",
+    "tags": [
+      "Python",
+      "threading",
+      "subprocess",
+      "asyncio",
+      "SQLite",
+      "LangChain",
+      "Concurrency",
+      "Tutorial"
+    ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
   },
   {
     "file": "Python_Concurrency_Project_Part1.html",
     "title": "Python Concurrency Part 4: Research Agent  Architecture & Async Fetch Agent",
-    "summary": "Build a concurrent agentic research bot in Python. Part 4 covers the project architecture, core data models, session registry, and the asyncio-powered fetch agent that queries Wikipedia and HackerNews in parallel with asyncio.gather().",
-    "tags": ["Python", "asyncio", "aiohttp", "LangChain", "Ollama", "Concurrency", "Multi-Agent", "Tutorial"],
+    "summary": "Build a concurrent agentic research bot in Python. Covers the architecture, multi-query planning, asyncio fan-out across Wikipedia and Hacker News, URL deduplication, and the current runnable LangChain + Ollama project.",
+    "tags": [
+      "Python",
+      "asyncio",
+      "aiohttp",
+      "LangChain",
+      "Ollama",
+      "Concurrency",
+      "Multi-Agent",
+      "Tutorial"
+    ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
   },
@@ -195,7 +401,15 @@
     "file": "Python_Threading.html",
     "title": "Python Concurrency Part 3: Threading  ThreadPoolExecutor & the GIL",
     "summary": "Master Python threading: understand the GIL, when threads beat async for blocking libraries, ThreadPoolExecutor, loop.run_in_executor(), thread-safe patterns with Lock and RLock, and thread-local storage  with real examples from the research agent memory layer.",
-    "tags": ["Python", "threading", "ThreadPoolExecutor", "GIL", "Concurrency", "SQLite", "Tutorial"],
+    "tags": [
+      "Python",
+      "threading",
+      "ThreadPoolExecutor",
+      "GIL",
+      "Concurrency",
+      "SQLite",
+      "Tutorial"
+    ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
   },
@@ -203,7 +417,14 @@
     "file": "Python_Subprocess.html",
     "title": "Python Concurrency Part 2: Subprocess  Process Isolation & Async Pipes",
     "summary": "Learn when and how to use Python subprocesses: subprocess.run(), Popen(), asyncio.create_subprocess_exec(), the JSON stdin/stdout pipe protocol, hard timeouts with asyncio.wait_for(), and why isolation matters for agentic systems.",
-    "tags": ["Python", "subprocess", "asyncio", "Process", "Concurrency", "Tutorial"],
+    "tags": [
+      "Python",
+      "subprocess",
+      "asyncio",
+      "Process",
+      "Concurrency",
+      "Tutorial"
+    ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
   },
@@ -211,7 +432,14 @@
     "file": "Python_Asyncio.html",
     "title": "Python Concurrency Part 1: asyncio  Coroutines, Tasks & Synchronisation",
     "summary": "A complete asyncio guide: coroutines, the event loop, async/await, create_task, gather, TaskGroup, Futures, and all four synchronisation primitives (Lock, Semaphore, Event, Condition)  with runnable notebook examples throughout.",
-    "tags": ["Python", "asyncio", "Coroutines", "Concurrency", "Event Loop", "Tutorial"],
+    "tags": [
+      "Python",
+      "asyncio",
+      "Coroutines",
+      "Concurrency",
+      "Event Loop",
+      "Tutorial"
+    ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
   },
@@ -219,7 +447,19 @@
     "file": "Google_ADK_Extras.html",
     "title": "Google ADK Part 6: Extras  LiteLLM, Memory, GCP Deployment, Evals & More",
     "summary": "Go beyond the basics with Google ADK: connect Ollama and third-party LLMs via LiteLLM, manage session memory and state, deploy to GCP with Cloud Run or Vertex AI Agent Engine, evaluate model performance with adk eval, and explore callbacks, artifacts, structured output, and guardrails.",
-    "tags": ["AI", "Google ADK", "Ollama", "LiteLLM", "GCP", "Cloud Run", "Vertex AI", "Evaluation", "Callbacks", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Ollama",
+      "LiteLLM",
+      "GCP",
+      "Cloud Run",
+      "Vertex AI",
+      "Evaluation",
+      "Callbacks",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -227,7 +467,16 @@
     "file": "Google_ADK_Parallel_Agent.html",
     "title": "Google ADK Part 5: Parallel Agents  Concurrent Multi-Agent Execution",
     "summary": "Learn how to run multiple AI agents concurrently with Google ADK's ParallelAgent. Speed up workflows by executing independent sub-agents simultaneously and aggregating their results into a unified report.",
-    "tags": ["AI", "Google ADK", "Agents", "Parallel Agent", "Workflow", "Gemini", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Agents",
+      "Parallel Agent",
+      "Workflow",
+      "Gemini",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -235,7 +484,16 @@
     "file": "Google_ADK_Loop_Agent.html",
     "title": "Google ADK Part 4: Loop Agents  Iterative Processing with ADK",
     "summary": "Learn how to build iterative agent workflows with Google ADK's LoopAgent. Run agents in a loop, control max iterations, and signal early completion  perfect for content refinement, retries, and quality-gating.",
-    "tags": ["AI", "Google ADK", "Agents", "Loop Agent", "Workflow", "Gemini", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Agents",
+      "Loop Agent",
+      "Workflow",
+      "Gemini",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -243,7 +501,16 @@
     "file": "Google_ADK_Sequential_Agent.html",
     "title": "Google ADK Part 3: Sequential Agents  Building Step-by-Step Pipelines",
     "summary": "Learn how to build deterministic agent pipelines with Google ADK's SequentialAgent. Chain multiple agents in a fixed order, pass structured data via shared state, and replace LLM routing with guaranteed step execution.",
-    "tags": ["AI", "Google ADK", "Agents", "Sequential Agent", "Workflow", "Gemini", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Agents",
+      "Sequential Agent",
+      "Workflow",
+      "Gemini",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -251,7 +518,15 @@
     "file": "Google_ADK_Multi_Agent.html",
     "title": "Google ADK Part 2: Multi-Agent Systems with Sub-Agents",
     "summary": "Learn how to build a multi-agent system with Google ADK. Create specialised sub-agents with their own tools and wire them into an orchestrator agent that delegates tasks automatically using Gemini.",
-    "tags": ["AI", "Google ADK", "Agents", "Multi-Agent", "Gemini", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Agents",
+      "Multi-Agent",
+      "Gemini",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -259,7 +534,14 @@
     "file": "Google_ADK.html",
     "title": "Google ADK: Building AI Agents with Google's Agent Development Kit",
     "summary": "Get started with Google's Agent Development Kit (ADK): install it, learn the key CLI commands, build a sample agent, create a custom tool, and run your agent via terminal and the web UI.",
-    "tags": ["AI", "Google ADK", "Agents", "Gemini", "Python", "Tutorial"],
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Agents",
+      "Gemini",
+      "Python",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -267,7 +549,15 @@
     "file": "Pricing_Insights_Blog.html",
     "title": "Pricing Insights: Analyzing E-commerce Price Trends & Dynamic Pricing",
     "summary": "A deep dive into building a production-ready analytics pipeline for e-commerce price trends, dynamic pricing, and business intelligence using SQL, Python, and Plotly.",
-    "tags": ["Data Engineering", "SQL", "Python", "Tableau", "E-commerce", "Business Intelligence", "Analytics"],
+    "tags": [
+      "Data Engineering",
+      "SQL",
+      "Python",
+      "Tableau",
+      "E-commerce",
+      "Business Intelligence",
+      "Analytics"
+    ],
     "topic": "Data Science",
     "contributor": "Pulkit Dhingra"
   },
@@ -275,7 +565,14 @@
     "file": "Hitlog_Processing_Blog.html",
     "title": "Hitlog Processing: Analyzing User Journeys to Identify Influential Content",
     "summary": "Build a production-ready Python application to analyze user journeys and identify which articles drive registrations. Explore timestamp-based and graph-based approaches with clean architecture.",
-    "tags": ["Python", "Data Engineering", "Graph Algorithms", "Production", "Testing", "Architecture"],
+    "tags": [
+      "Python",
+      "Data Engineering",
+      "Graph Algorithms",
+      "Production",
+      "Testing",
+      "Architecture"
+    ],
     "topic": "Data Science",
     "contributor": "Pulkit Dhingra"
   },
@@ -283,7 +580,14 @@
     "file": "NumPy_Complete_Guide.html",
     "title": "NumPy Complete Guide: From Arrays to Advanced Computing",
     "summary": "Master NumPy from basics to advanced: arrays, operations, indexing, slicing, broadcasting, linear algebra, and performance optimization for numerical computing in Python.",
-    "tags": ["Python", "NumPy", "Data Science", "Linear Algebra", "Tutorial", "Scientific Computing"],
+    "tags": [
+      "Python",
+      "NumPy",
+      "Data Science",
+      "Linear Algebra",
+      "Tutorial",
+      "Scientific Computing"
+    ],
     "topic": "Data Science",
     "contributor": "Pulkit Dhingra"
   },
@@ -291,7 +595,13 @@
     "file": "Pandas_Part3_Advanced.html",
     "title": "Pandas Part 3: Advanced Data Engineering",
     "summary": "Master advanced Pandas techniques: data partitioning, chunking, memory optimization, parallel processing, vectorization, and production-ready best practices for data engineering.",
-    "tags": ["Python", "Pandas", "Data Engineering", "Tutorial", "Advanced"],
+    "tags": [
+      "Python",
+      "Pandas",
+      "Data Engineering",
+      "Tutorial",
+      "Advanced"
+    ],
     "topic": "Data Science",
     "contributor": "Pulkit Dhingra"
   },
@@ -299,7 +609,13 @@
     "file": "Pandas_Part2_Joins_GroupBy.html",
     "title": "Pandas Part 2: Joins and GroupBy Operations",
     "summary": "Master Pandas joins, merges, and GroupBy operations: inner/left/right/outer joins, multi-key merges, aggregations, transforms, pivot tables, and window functions.",
-    "tags": ["Python", "Pandas", "Data Science", "Tutorial", "Intermediate"],
+    "tags": [
+      "Python",
+      "Pandas",
+      "Data Science",
+      "Tutorial",
+      "Intermediate"
+    ],
     "topic": "Data Science",
     "contributor": "Pulkit Dhingra"
   },
@@ -307,7 +623,13 @@
     "file": "Pandas_Part1_Basics.html",
     "title": "Pandas Part 1: From Installation to Data Cleaning",
     "summary": "Master Pandas fundamentals: installation, data structures, reading/writing files, data cleaning, and filtering operations for effective data manipulation in Python.",
-    "tags": ["Python", "Pandas", "Data Science", "Tutorial", "Beginner"],
+    "tags": [
+      "Python",
+      "Pandas",
+      "Data Science",
+      "Tutorial",
+      "Beginner"
+    ],
     "topic": "Data Science",
     "contributor": "Pulkit Dhingra"
   },
@@ -315,7 +637,14 @@
     "file": "Wiki_Hindi_scrapper.html",
     "title": "Deep Dive: Functions in Our Hindi Wikipedia Scraper",
     "summary": "Have you ever wondered how to automatically retrieve and clean Hindi text from Wikipedia? This post walks through the requests and BeautifulSoup modules and explains each function in a reusable scraper class, ending with the full ready-to-run code.",
-    "tags": ["Web Scraping", "Python", "BeautifulSoup", "Wikipedia", "Hindi", "Automation"],
+    "tags": [
+      "Web Scraping",
+      "Python",
+      "BeautifulSoup",
+      "Wikipedia",
+      "Hindi",
+      "Automation"
+    ],
     "topic": "Web Scraping",
     "contributor": "Pulkit Dhingra"
   },
@@ -323,7 +652,15 @@
     "file": "GitHub_Advanced.html",
     "title": "GitHub Advanced: Actions, Workflows, and Open Source Contribution",
     "summary": "Master advanced Git and GitHub: GitHub Actions, CI/CD workflows, .gitignore, pre-commit hooks, contributing to open source, releases, tags, and GitHub Packages.",
-    "tags": ["Git", "GitHub", "GitHub Actions", "CI/CD", "Open Source", "Automation", "DevOps"],
+    "tags": [
+      "Git",
+      "GitHub",
+      "GitHub Actions",
+      "CI/CD",
+      "Open Source",
+      "Automation",
+      "DevOps"
+    ],
     "topic": "Version Control",
     "contributor": "Pulkit Dhingra"
   },
@@ -331,7 +668,15 @@
     "file": "GitHub_Basics.html",
     "title": "GitHub Basics: Mastering Version Control and Collaboration",
     "summary": "Master the fundamentals of Git and GitHub: version control, repositories, branches, commits, pull requests, staging area, and essential CLI commands for modern development.",
-    "tags": ["Git", "GitHub", "Version Control", "CLI", "Collaboration", "Tutorial", "Beginner"],
+    "tags": [
+      "Git",
+      "GitHub",
+      "Version Control",
+      "CLI",
+      "Collaboration",
+      "Tutorial",
+      "Beginner"
+    ],
     "topic": "Version Control",
     "contributor": "Pulkit Dhingra"
   },
@@ -339,7 +684,15 @@
     "file": "Blog_Generation_Agent.html",
     "title": "LangGraph Agent to HTML Blog Generator: Building Blogs with AI",
     "summary": "Learn how to generate HTML blog posts from Jupyter notebooks using LangChain, LangGraph, and Ollama. This post walks through loading, retrieving, reasoning, and generating structured blog content with a full pipeline.",
-    "tags": ["AI", "LangChain", "LangGraph", "Ollama", "Agent", "Automation", "NLP"],
+    "tags": [
+      "AI",
+      "LangChain",
+      "LangGraph",
+      "Ollama",
+      "Agent",
+      "Automation",
+      "NLP"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -347,15 +700,31 @@
     "file": "RAG_with_LangGraphs.html",
     "title": "Graph-Powered RAG with LangChain, Chroma DB, and Gemma 3",
     "summary": "Build an advanced Retrieval-Augmented Generation (RAG) pipeline using LangGraph and Gemma 3 model with detailed code and visualization.",
-    "tags": ["AI", "RAG", "LangChain", "LangGraph", "ChromaDB", "LLM", "Vector Database"],
+    "tags": [
+      "AI",
+      "RAG",
+      "LangChain",
+      "LangGraph",
+      "ChromaDB",
+      "LLM",
+      "Vector Database"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
-  {  
+  {
     "file": "Building_a_RAG_Pipeline_with_PDFs.html",
     "title": "Building a RAG Pipeline with PDFs, Chroma DB, and Gemma 3",
     "summary": "Step-by-step guide to building a Retrieval-Augmented Generation pipeline using LangChain, HuggingFace embeddings, and your own PDF (resume) as a knowledge base.",
-    "tags": ["AI", "RAG", "LangChain", "PDF", "Embeddings", "HuggingFace", "LLM"],
+    "tags": [
+      "AI",
+      "RAG",
+      "LangChain",
+      "PDF",
+      "Embeddings",
+      "HuggingFace",
+      "LLM"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -363,7 +732,14 @@
     "file": "LangChain_Document_Loaders.html",
     "title": "LangChain Document Loaders: A Unified Gateway to Your Data",
     "summary": "Explore how to use LangChain's powerful document loaders to bring in data from PDFs, websites, YouTube, CSVs, Notion, and even structured JSON with just a few lines of code.",
-    "tags": ["AI", "LangChain", "Data Processing", "PDF", "Web Scraping", "Python"],
+    "tags": [
+      "AI",
+      "LangChain",
+      "Data Processing",
+      "PDF",
+      "Web Scraping",
+      "Python"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -371,7 +747,14 @@
     "file": "Langchains_with_Ollama.html",
     "title": "LangChain + Ollama: Your Gateway to LLM Apps, Explained with Code",
     "summary": "This blog walks through how to build with LangChain and Ollama covering chat vs. completion models, prompt templates, and hands-on code to get started fast.",
-    "tags": ["AI", "LangChain", "Ollama", "LLM", "Python", "Local Models"],
+    "tags": [
+      "AI",
+      "LangChain",
+      "Ollama",
+      "LLM",
+      "Python",
+      "Local Models"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -379,7 +762,14 @@
     "file": "Setting_up_Ollama.html",
     "title": "Setting Up Ollama",
     "summary": "Get started with Ollama, a no-token, local-friendly way to run LLMs on your machine. Setup steps and essential commands included.",
-    "tags": ["AI", "Ollama", "LLM", "Setup", "Local Models", "Tutorial"],
+    "tags": [
+      "AI",
+      "Ollama",
+      "LLM",
+      "Setup",
+      "Local Models",
+      "Tutorial"
+    ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
@@ -387,7 +777,14 @@
     "file": "Graphs.html",
     "title": "Grid Traversal Algorithms: BFS vs DFS Explained with Code",
     "summary": "Learn how to implement and visualize Breadth-First Search (BFS) and Depth-First Search (DFS) on a 2D matrix. This beginner-friendly guide walks you through both algorithms with code, output, and a comparison table.",
-    "tags": ["Algorithms", "Python", "BFS", "DFS", "Graph Traversal", "Data Structures"],
+    "tags": [
+      "Algorithms",
+      "Python",
+      "BFS",
+      "DFS",
+      "Graph Traversal",
+      "Data Structures"
+    ],
     "topic": "Algorithms & Data Structures",
     "contributor": "Pulkit Dhingra"
   },
@@ -395,7 +792,14 @@
     "file": "Tree.html",
     "title": "Binary Search Trees in Python: From Scratch",
     "summary": "Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, and visualization.",
-    "tags": ["Data Structures", "Python", "Trees", "BST", "Algorithms", "From Scratch"],
+    "tags": [
+      "Data Structures",
+      "Python",
+      "Trees",
+      "BST",
+      "Algorithms",
+      "From Scratch"
+    ],
     "topic": "Algorithms & Data Structures",
     "contributor": "Pulkit Dhingra"
   },
@@ -403,7 +807,14 @@
     "file": "Sorting_algos.html",
     "title": "Sorting Algorithms Demystified: Visualized and Benchmarked in Python",
     "summary": "Explore and compare Bubble, Insertion, Selection, Merge, and Quick Sort through Python code, visual benchmarks, and complexity analysis.",
-    "tags": ["Algorithms", "Python", "Sorting", "Visualization", "Performance", "Data Structures"],
+    "tags": [
+      "Algorithms",
+      "Python",
+      "Sorting",
+      "Visualization",
+      "Performance",
+      "Data Structures"
+    ],
     "topic": "Algorithms & Data Structures",
     "contributor": "Pulkit Dhingra"
   },
@@ -411,7 +822,14 @@
     "file": "Searching_algos.html",
     "title": "Exploring Search Algorithms: From Linear to Binary",
     "summary": "Learn the fundamentals of Linear and Binary Search algorithms, their implementation in Python, and when to use each. Includes step-by-step code and comparison.",
-    "tags": ["Algorithms", "Python", "Search", "Binary Search", "Linear Search", "Beginner"],
+    "tags": [
+      "Algorithms",
+      "Python",
+      "Search",
+      "Binary Search",
+      "Linear Search",
+      "Beginner"
+    ],
     "topic": "Algorithms & Data Structures",
     "contributor": "Pulkit Dhingra"
   },
@@ -419,7 +837,14 @@
     "file": "Decision_Tree_Regression_from_Scratch.html",
     "title": "Decision Tree Regressor from Scratch: Split, Predict, Repeat",
     "summary": "Explore how decision trees make predictions by learning to split data based on error reduction. This guide walks through a full tree regressor implementation in Python.",
-    "tags": ["Machine Learning", "Python", "Decision Trees", "Regression", "Algorithms", "From Scratch"],
+    "tags": [
+      "Machine Learning",
+      "Python",
+      "Decision Trees",
+      "Regression",
+      "Algorithms",
+      "From Scratch"
+    ],
     "topic": "Machine Learning",
     "contributor": "Pulkit Dhingra"
   },
@@ -427,7 +852,14 @@
     "file": "Lasso_Regression_from_Scratch.html",
     "title": "Lasso Regression from Scratch: Feature Selection Meets Regularization",
     "summary": "Learn how to implement Lasso Regression using Coordinate Descent from scratch, and explore how L1 regularization leads to feature selection in high-dimensional data.",
-    "tags": ["Machine Learning", "Python", "Regression", "Lasso", "Regularization", "From Scratch"],
+    "tags": [
+      "Machine Learning",
+      "Python",
+      "Regression",
+      "Lasso",
+      "Regularization",
+      "From Scratch"
+    ],
     "topic": "Machine Learning",
     "contributor": "Pulkit Dhingra"
   },
@@ -435,7 +867,14 @@
     "file": "Ridge_Regression_from_Scratch.html",
     "title": "Ridge Regression from Scratch: With Gradient Descent and L2 Regularization",
     "summary": "Explore how to implement Ridge Regression using gradient descent from scratch. Learn why regularization matters and compare performance against OLS and SGD models.",
-    "tags": ["Machine Learning", "Python", "Regression", "Ridge", "Gradient Descent", "From Scratch"],
+    "tags": [
+      "Machine Learning",
+      "Python",
+      "Regression",
+      "Ridge",
+      "Gradient Descent",
+      "From Scratch"
+    ],
     "topic": "Machine Learning",
     "contributor": "Pulkit Dhingra"
   },
@@ -443,7 +882,14 @@
     "file": "Linear_Regression_OLS.html",
     "title": "Mastering Linear Regression with OLS: A Hands-On Guide Using California Housing Data",
     "summary": "Dive deep into Ordinary Least Squares (OLS) linear regression with a real-world dataset. This blog walks you through each step from loading data to evaluating model performance.",
-    "tags": ["Machine Learning", "Python", "Regression", "OLS", "Data Science", "Tutorial"],
+    "tags": [
+      "Machine Learning",
+      "Python",
+      "Regression",
+      "OLS",
+      "Data Science",
+      "Tutorial"
+    ],
     "topic": "Machine Learning",
     "contributor": "Pulkit Dhingra"
   },
@@ -451,7 +897,14 @@
     "file": "Linear_Regression_from_Scratch.html",
     "title": "Linear Regression from Scratch: With Gradient Descent",
     "summary": "This blog breaks down gradient descent like never before and walks you through building your own predictive model from scratch. Simple, sharp, and hands-on.",
-    "tags": ["Machine Learning", "Python", "Regression", "Gradient Descent", "From Scratch", "Beginner"],
+    "tags": [
+      "Machine Learning",
+      "Python",
+      "Regression",
+      "Gradient Descent",
+      "From Scratch",
+      "Beginner"
+    ],
     "topic": "Machine Learning",
     "contributor": "Pulkit Dhingra"
   },
@@ -459,7 +912,14 @@
     "file": "Ruff_Linter_Formatter.html",
     "title": "Ruff: The Blazingly Fast Python Linter and Formatter",
     "summary": "Master Ruff, the all-in-one Python linting and formatting tool that's 10-100x faster than traditional tools. Learn how to replace Flake8, Black, isort, and more with a single command.",
-    "tags": ["Python", "Linting", "Formatting", "Ruff", "Code Quality", "Tools"],
+    "tags": [
+      "Python",
+      "Linting",
+      "Formatting",
+      "Ruff",
+      "Code Quality",
+      "Tools"
+    ],
     "topic": "Python Development",
     "contributor": "Pulkit Dhingra"
   },
@@ -467,7 +927,14 @@
     "file": "Pytest_Decorators_Guide.html",
     "title": "Mastering Pytest: A Deep Dive into Decorators and Advanced Testing",
     "summary": "Unlock the full power of pytest by mastering its decorator system. Learn @pytest.mark.parametrize, @pytest.fixture, custom markers, and 10+ essential decorators with practical examples.",
-    "tags": ["Python", "Testing", "Pytest", "Decorators", "Unit Testing", "Tutorial"],
+    "tags": [
+      "Python",
+      "Testing",
+      "Pytest",
+      "Decorators",
+      "Unit Testing",
+      "Tutorial"
+    ],
     "topic": "Python Development",
     "contributor": "Pulkit Dhingra"
   },
@@ -475,7 +942,14 @@
     "file": "UV_Package_Manager.html",
     "title": "UV: The Lightning-Fast Python Package Manager",
     "summary": "Discover UV, the blazingly fast Python package manager built in Rust. Learn how it's 10-100x faster than pip and why it's becoming the go-to tool for modern Python development.",
-    "tags": ["Python", "Package Manager", "UV", "Rust", "Tools", "Performance"],
+    "tags": [
+      "Python",
+      "Package Manager",
+      "UV",
+      "Rust",
+      "Tools",
+      "Performance"
+    ],
     "topic": "Python Development",
     "contributor": "Pulkit Dhingra"
   },
@@ -483,7 +957,14 @@
     "file": "Pyproject_TOML_Guide.html",
     "title": "Understanding pyproject.toml: The Modern Python Project Configuration File",
     "summary": "Master pyproject.toml - the unified configuration standard for Python projects. Learn structure, benefits, tool configurations, migration from setup.py, and best practices.",
-    "tags": ["Python", "Configuration", "TOML", "Project Setup", "Best Practices", "Tools"],
+    "tags": [
+      "Python",
+      "Configuration",
+      "TOML",
+      "Project Setup",
+      "Best Practices",
+      "Tools"
+    ],
     "topic": "Python Development",
     "contributor": "Pulkit Dhingra"
   },
@@ -491,7 +972,14 @@
     "file": "Python_Setup.html",
     "title": "Setting Up Your Python Environment",
     "summary": "A beginner-friendly guide to creating and managing Python virtual environments, installing packages, and using pip effectively.",
-    "tags": ["Python", "Setup", "Virtual Environment", "Beginner", "pip", "Tutorial"],
+    "tags": [
+      "Python",
+      "Setup",
+      "Virtual Environment",
+      "Beginner",
+      "pip",
+      "Tutorial"
+    ],
     "topic": "Python Development",
     "contributor": "Pulkit Dhingra"
   },
@@ -499,7 +987,11 @@
     "file": "Hello_World.html",
     "title": "Hello World! My First Blog Post",
     "summary": "Kicking off my blog with excitement and a glimpse of what's to come. Let the journey begin!",
-    "tags": ["Blog", "Introduction", "Hello World"],
+    "tags": [
+      "Blog",
+      "Introduction",
+      "Hello World"
+    ],
     "topic": "Blog",
     "contributor": "Pulkit Dhingra"
   }
