@@ -323,48 +323,51 @@ def get_connection(db_path: str) -> sqlite3.Connection:
   <h4 class="mt-5">6. Threading in the Research Agent</h4>
 
   <p>
-    In the Research Agent, <code>sqlite3</code> is used for long-term memory (persisting conversation history between sessions). Because <code>sqlite3</code> has no async API, calling it directly from the event loop would block it. The solution is a dedicated <code>ThreadPoolExecutor</code>:
+    The <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a> needs to persist conversation state between sessions. It uses Python's built-in <code>sqlite3</code> module, which is synchronous. Calling a database operation directly from an async pipeline would block the event-loop thread until the disk operation finishes. Instead of rewriting the storage layer, the project keeps the SQLite code synchronous and moves it to a dedicated <code>ThreadPoolExecutor</code>.
   </p>
-
-  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/threaded_memory/memory_agent.py" target="_blank" rel="noopener noreferrer">agents/threaded_memory/memory_agent.py</a></p>
-
-  <pre><code class="language-python"># agents/threaded_memory/memory_agent.py (excerpt)
-import asyncio
-import sqlite3
-from concurrent.futures import ThreadPoolExecutor
-
-_db_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="memory-agent")
-
-def _save_state_sync(state, db_path: str) -> None:
-    """Pure sync  runs in a worker thread, never on the event loop."""
-    conn = sqlite3.connect(db_path)
-    conn.execute("""
-        INSERT OR REPLACE INTO sessions (session_id, summary, updated_at)
-        VALUES (?, ?, ?)
-    """, (state.session_id, state.summary, "now"))
-    conn.executemany(
-        "INSERT INTO messages (session_id, role, content) VALUES (?,?,?)",
-        [(state.session_id, m.role, m.content) for m in state.messages]
-    )
-    conn.commit()
-    conn.close()
-
-async def save_state(state) -> None:
-    """Async wrapper  event loop stays free during the DB write."""
-    loop = asyncio.get_event_loop()
-
-    async def _do():
-        await loop.run_in_executor(_db_executor, _save_state_sync, state, "agent_memory.db")
-
-    asyncio.create_task(_do())    # fire-and-forget  caller doesn't wait</code></pre>
 
   <p>
-    The two-layer design is intentional: <code>_save_state_sync</code> is a pure synchronous function with no asyncio imports  it's safe to call from a thread. The <code>save_state</code> async wrapper handles scheduling and is the only interface the rest of the codebase sees.
+    There is an important detail beyond simply using a thread pool: the project creates one shared executor with a single worker. That choice preserves the order of queued database operations. Before a save is scheduled, the mutable conversation state is copied into a plain snapshot containing the session summary, messages, and retrieved articles. The worker persists that snapshot in a SQLite transaction, replacing the previous message and article rows for that session.
   </p>
 
-  <div class="alert alert-secondary py-2 px-3 small">In a chat app, saving memory to SQLite after each reply should not delay the answer reaching the user. Offloading that write to a thread keeps the conversation feeling instant while persistence happens in the background.</div>
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Implementation: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/threaded_memory/memory_agent.py" target="_blank" rel="noopener noreferrer">agents/threaded_memory/memory_agent.py</a></p>
 
-  <!-- ===================== SECTION 7 ===================== -->
+  <pre><code class="language-python"># One worker preserves the order of queued snapshots.
+_db_executor = ThreadPoolExecutor(
+    max_workers=1,
+    thread_name_prefix="memory-agent",
+)
+
+async def _persist_snapshot(snapshot):
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(
+        _db_executor, _save_state_sync, snapshot, config.db_path
+    )
+
+def schedule_save_state(state):
+    # Snapshot now, before later turns can mutate the state.
+    task = asyncio.create_task(
+        _persist_snapshot(_snapshot_state(state))
+    )
+    _pending_saves.add(task)
+    task.add_done_callback(_on_save_done)
+    return task</code></pre>
+
+  <p>
+    The snapshot is the boundary between the async application and the worker thread. Passing the live <code>ConversationState</code> object into a background task would create a race: the next user turn could mutate its messages while the database write is still running. Copying the data first gives the worker a stable view of the state at the moment the save was requested.
+  </p>
+
+  <p>
+    The write is scheduled as a background task so the orchestrator does not have to wait for disk I/O before returning the answer. That does not mean the task is abandoned: pending saves are tracked, failures are reported, and the CLI calls <code>flush_pending_saves()</code> during shutdown so scheduled writes can finish. The single-worker executor also avoids two snapshots for the same process being written out of order.
+  </p>
+
+  <p>
+    This is a practical example of using threads as an adapter for a synchronous library, not as a way to accelerate CPU-bound Python code. SQLite remains synchronous, but its blocking calls no longer occupy the event-loop thread. The implementation and its persistence/shutdown behaviour are covered by offline tests in the repository.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-book me-1"></i><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Research Agent README, configuration and tests</a></p>
+
+    <!-- ===================== SECTION 7 ===================== -->
   <h4 class="mt-5">7. Threading vs asyncio vs ProcessPoolExecutor</h4>
 
   <table class="table table-bordered table-sm mt-3">

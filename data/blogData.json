@@ -170,7 +170,7 @@
   {
     "file": "Python_Concurrency_Project_Part3.html",
     "title": "Python Concurrency Part 6: Embeddings, Orchestrator & End-to-End Walkthrough",
-    "summary": "Complete the concurrent research agent with a ProcessPoolExecutor embedding agent for CPU-bound numpy work, a LangChain + Ollama orchestrator that coordinates all agents, and a step-by-step end-to-end walkthrough of every pipeline stage.",
+    "summary": "Complete the Research Agent with process-pool embedding generation, LangChain + Ollama orchestration, source-ID citations, deterministic citation audits, LLM-assisted claim-support review, and offline regression tests. The demo uses deterministic hash-based vectors rather than a semantic embedding model.",
     "tags": ["Python", "asyncio", "ProcessPoolExecutor", "LangChain", "Ollama", "Embeddings", "Concurrency", "Tutorial"],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
@@ -178,7 +178,7 @@
   {
     "file": "Python_Concurrency_Project_Part2.html",
     "title": "Python Concurrency Part 5: Memory Agent, Token Optimizer & Analysis Agent",
-    "summary": "Build the threading-based SQLite memory agent with fire-and-forget state sync, a rolling LLM token optimizer that compresses conversation history, and the subprocess-based analysis agent with hard timeout enforcement and JSON pipe protocol.",
+    "summary": "Build the Research Agent's SQLite memory layer with ordered thread-executor writes, immutable state snapshots, rolling conversation summarization, and subprocess analysis with a configurable hard timeout.",
     "tags": ["Python", "threading", "subprocess", "asyncio", "SQLite", "LangChain", "Concurrency", "Tutorial"],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
@@ -186,7 +186,7 @@
   {
     "file": "Python_Concurrency_Project_Part1.html",
     "title": "Python Concurrency Part 4: Research Agent  Architecture & Async Fetch Agent",
-    "summary": "Build a concurrent agentic research bot in Python. Part 4 covers the project architecture, core data models, session registry, and the asyncio-powered fetch agent that queries Wikipedia and HackerNews in parallel with asyncio.gather().",
+    "summary": "Build a concurrent agentic research bot in Python. Part 4 covers the project architecture, multi-query planning, asyncio fan-out across Wikipedia and Hacker News, URL deduplication, and the current runnable LangChain + Ollama pipeline.",
     "tags": ["Python", "asyncio", "aiohttp", "LangChain", "Ollama", "Concurrency", "Multi-Agent", "Tutorial"],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"

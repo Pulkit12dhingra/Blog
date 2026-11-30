@@ -327,41 +327,47 @@ asyncio.run(main())
   <h4 class="mt-5">7. subprocess in the Research Agent</h4>
 
   <p>
-    In the Research Agent project, the <code>analysis_agent</code> uses exactly this pattern. The orchestrator calls <code>run_analysis(articles)</code>, which spawns <code>analysis_script.py</code> in an isolated subprocess, sends article data via stdin as JSON, and reads the stats report back from stdout.
+    The <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a> uses a child process for its article-analysis step. The orchestrator already has the retrieved articles in memory, but it does not run the analysis script inside its own process. Instead, it serializes the article records to JSON, starts <code>analysis_script.py</code> with the same Python interpreter, and sends the payload through the child's standard input.
   </p>
-
-  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_agent.py" target="_blank" rel="noopener noreferrer">agents/subprocess_analysis/analysis_agent.py</a></p>
-
-  <pre><code class="language-python"># agents/subprocess_analysis/analysis_agent.py (excerpt)
-import asyncio, json, sys
-from pathlib import Path
-
-_SCRIPT_PATH = Path(__file__).parent / "analysis_script.py"
-
-async def run_analysis(articles: list) -> dict:
-    proc = await asyncio.create_subprocess_exec(
-        sys.executable, str(_SCRIPT_PATH),
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    payload = json.dumps([a.to_dict() for a in articles]).encode()
-    try:
-        stdout, stderr = await asyncio.wait_for(
-            proc.communicate(input=payload),
-            timeout=15,           # hard kill if script hangs
-        )
-    except asyncio.TimeoutError:
-        proc.kill()
-        await proc.wait()
-        return {}                 # safe default  orchestrator continues
-    return json.loads(stdout.decode())</code></pre>
 
   <p>
-    The analysis script itself (<a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_script.py" target="_blank" rel="noopener noreferrer">analysis_script.py</a>) is completely standalone  it imports nothing from the main project, reads from stdin, and writes to stdout. This isolation means a bug in the analysis logic can never corrupt the orchestrator's state.
+    The child writes a structured JSON result to standard output. The parent awaits <code>communicate()</code> through <code>asyncio.wait_for()</code>, using a configurable timeout (15 seconds by default). If the deadline expires, the parent kills the child and waits for it to exit before returning a safe empty analysis report. A non-zero exit code is also handled without treating the child output as a successful result.
   </p>
 
-  <!-- ===================== SECTION 8 ===================== -->
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Implementation: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_agent.py" target="_blank" rel="noopener noreferrer">agents/subprocess_analysis/analysis_agent.py</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_script.py" target="_blank" rel="noopener noreferrer">analysis_script.py</a></p>
+
+  <pre><code class="language-python">proc = await asyncio.create_subprocess_exec(
+    sys.executable,
+    str(_SCRIPT_PATH),
+    stdin=asyncio.subprocess.PIPE,
+    stdout=asyncio.subprocess.PIPE,
+    stderr=asyncio.subprocess.PIPE,
+)
+
+try:
+    stdout, stderr = await asyncio.wait_for(
+        proc.communicate(input=payload),
+        timeout=config.subprocess_timeout_seconds,
+    )
+except asyncio.TimeoutError:
+    proc.kill()
+    await proc.wait()
+    return AnalysisReport(
+        article_count=len(articles), by_source={},
+        avg_relevance=0.0, top_articles=[], top_keywords=[],
+    )</code></pre>
+
+  <p>
+    This design gives the analysis code a separate address space and lets the parent terminate a process that exceeds its deadline. It is a useful fault-containment boundary for this deterministic analysis task. However, process separation alone should not be described as a complete sandbox for arbitrary or hostile code. If the child ever executes untrusted or model-generated programs, production deployment must add operating-system controls such as a restricted user, filesystem and network permissions, resource limits, and a dedicated sandbox or container.
+  </p>
+
+  <p>
+    The orchestrator runs this analysis step alongside embedding generation after retrieval has completed. The two jobs have different performance characteristics: analysis is isolated in a subprocess, while CPU-bound embedding generation is handled by a process pool. This illustrates why the choice is not simply “threads versus processes”; the required isolation and the shape of the workload matter too.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-book me-1"></i><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Research Agent README and test instructions</a></p>
+
+    <!-- ===================== SECTION 8 ===================== -->
   <h4 class="mt-5">8. When to Use subprocess</h4>
 
   <table class="table table-bordered table-sm mt-3">

@@ -60,11 +60,21 @@
 
   <hr />
 
+  <!-- Series Nav -->
+  <div class="alert alert-info mb-4">
+    <strong>Research Agent Build Series:</strong>
+    <a href="Python_Concurrency_Project_Part1.html">Part 4: Architecture &amp; Async Fetch</a> &nbsp;|&nbsp;
+    <strong>Part 5: Memory &amp; Analysis</strong> &nbsp;|&nbsp;
+    <a href="Python_Concurrency_Project_Part3.html">Part 6: Embeddings &amp; Orchestration</a>
+  </div>
+
   <p>
     In <a href="./Python_Concurrency_Project_Part1.html">Part 4</a> we built the project skeleton and the asyncio fetch agent. Now we build the two agents that complement it: the <strong>memory agent</strong> which uses threading to persist conversations to SQLite without blocking the event loop, and the <strong>analysis agent</strong> which runs in a subprocess for complete isolation and hard timeout guarantees. Between them sits the <strong>token optimizer</strong>, which keeps the conversation history from growing indefinitely.
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+    
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. The Memory Architecture  Two Tiers</h4>
@@ -487,7 +497,31 @@ if __name__ == "__main__":
   </p>
 
   <!-- ===================== SECTION 6 ===================== -->
-  <h4 class="mt-5">6. Conclusion</h4>
+  <h4 class="mt-5">6. How Persistence and Background Work Are Handled Today</h4>
+
+  <p>
+    In the current <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent repository</a>, the memory layer has been tightened around a simple rule: copy the state first, then let the worker thread persist that immutable snapshot. This avoids a subtle race in which a later conversation turn could mutate the in-memory message list while a background database write is still reading it.
+  </p>
+
+  <p>
+    A single-worker <code>ThreadPoolExecutor</code> handles SQLite operations, preserving the order in which snapshots are queued. Each save updates the session summary and replaces that session's message and article rows inside a transaction. The asynchronous wrapper schedules persistence without holding up the answer, tracks outstanding tasks, and flushes them when the CLI shuts down normally.
+  </p>
+
+  <p>
+    The token optimizer also participates in the persistence lifecycle. Once the configured message threshold is reached, older turns are summarized with the local LLM and the most recent messages remain verbatim. The compacted state is then what gets snapshotted for storage, so the database reflects the shorter history rather than retaining stale pre-compaction messages.
+  </p>
+
+  <p>
+    The analysis agent remains a separate process. It receives article data over a JSON pipe and is bounded by the configured subprocess timeout. These are intentionally different boundaries: threads keep synchronous SQLite calls off the event loop, while a subprocess gives the analysis task its own process and a killable deadline. Neither mechanism should be mistaken for a general-purpose sandbox for untrusted code.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Current source: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/threaded_memory/memory_agent.py" target="_blank" rel="noopener noreferrer">memory agent</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/utils/token_optimizer.py" target="_blank" rel="noopener noreferrer">token optimizer</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_agent.py" target="_blank" rel="noopener noreferrer">analysis agent</a></p>
+
+  <p>
+    The test suite exercises the concurrency boundaries and persistence behaviour without requiring a running model server or live web APIs. From the project directory, run <code>python -m pytest -q</code> to execute the deterministic regression tests.
+  </p>
+
+    <h4 class="mt-5">7. Conclusion</h4>
 
   <p>
     We now have three of the four concurrency layers working: asyncio for fetching, threading for persistence, and subprocess for analysis. Each agent can run concurrently with the others because they communicate through well-defined interfaces (SQLite schema, JSON pipe protocol, in-memory state) rather than shared mutable data structures.

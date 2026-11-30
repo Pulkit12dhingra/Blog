@@ -60,11 +60,21 @@
 
   <hr />
 
+  <!-- Series Nav -->
+  <div class="alert alert-info mb-4">
+    <strong>Research Agent Build Series:</strong>
+    <a href="Python_Concurrency_Project_Part1.html">Part 4: Architecture &amp; Async Fetch</a> &nbsp;|&nbsp;
+    <a href="Python_Concurrency_Project_Part2.html">Part 5: Memory &amp; Analysis</a> &nbsp;|&nbsp;
+    <strong>Part 6: Embeddings &amp; Orchestration</strong>
+  </div>
+
   <p>
     We've built the fetch agent (asyncio), the memory agent (threading), and the analysis agent (subprocess). In this final part we add the fourth concurrency primitive  <strong>ProcessPoolExecutor</strong> for CPU-bound embedding generation  and then wire everything together in the <strong>LangChain + Ollama orchestrator</strong>. We close with a complete end-to-end walkthrough of a single user turn.
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+    
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. Embedding Agent  ProcessPoolExecutor for CPU-Bound Work</h4>
@@ -442,7 +452,27 @@ python main.py --demo</code></pre>
   </p>
 
   <!-- ===================== SECTION 7 ===================== -->
-  <h4 class="mt-5">7. Series Recap</h4>
+  <h4 class="mt-5">7. What the Current Repository Adds</h4>
+
+  <p>
+    The current <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a> brings the four concurrency patterns together in one runnable pipeline. After retrieval, the orchestrator starts article analysis in a subprocess and embedding generation in a <code>ProcessPoolExecutor</code> concurrently. It then embeds the user's question, selects the most relevant articles, and passes the selected evidence, analysis report, and conversation history to the local Ollama model for answer synthesis.
+  </p>
+
+  <p>
+    One implementation detail is worth calling out: the demo's embedding utility uses deterministic hash-based vectors. This keeps the concurrency example reproducible and avoids requiring a paid or hosted embedding API, but it is not a semantic embedding model and should not be interpreted as production-quality semantic retrieval. A real deployment would replace that utility with an appropriate embedding model and evaluate retrieval quality on representative queries.
+  </p>
+
+  <p>
+    The answer pipeline also adds evidence traceability. Retrieved sources receive stable IDs such as <code>[S1]</code>; a deterministic audit checks that cited IDs exist and reports citation coverage. A second LLM-assisted pass classifies claims as supported, unsupported, or uncertain and requires a verbatim evidence excerpt for a supported assessment. These checks are useful guardrails, but they do not establish semantic entailment: the same local model performs synthesis and review, and a quoted passage can still be insufficient to support the full claim.
+  </p>
+
+  <p>
+    The tests cover deterministic behaviour around the process-pool boundary, subprocess analysis, multi-query fan-out, URL deduplication, session restoration, SQLite persistence, and citation parsing. They run offline and do not need an active Ollama server or live external APIs. The full implementation, setup instructions, and configuration are maintained in the repository README.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Explore the current implementation: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/utils/embeddings.py" target="_blank" rel="noopener noreferrer">embedding utility</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/orchestrator/pipeline.py" target="_blank" rel="noopener noreferrer">orchestrator</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md#citation-and-evidence-checks" target="_blank" rel="noopener noreferrer">evidence checks</a> · <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">complete repository</a></p>
+
+    <h4 class="mt-5">8. Series Recap</h4>
 
   <p>
     This six-part series started from theory and ended with a running multi-agent system. Here's how the pieces connect:
