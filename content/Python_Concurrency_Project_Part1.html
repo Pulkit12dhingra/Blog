@@ -69,6 +69,16 @@
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+  <div class="alert alert-info mt-4">
+    <strong>Repository update — current implementation:</strong> The runnable project has since evolved beyond the initial tutorial skeleton. The planner can produce up to three focused search queries; the fetch agent fans them out with asyncio and retrieves Wikipedia summaries, Wikipedia search results, and Hacker News items concurrently. Results are deduplicated by URL and ranked by relevance. The repository README documents the current architecture, configuration, installation, demo mode, and offline test suite.
+    <ul class="mb-2 mt-2">
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/orchestrator/pipeline.py" target="_blank" rel="noopener noreferrer">Orchestrator pipeline</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/async_fetch/fetch_agent.py" target="_blank" rel="noopener noreferrer">Async retrieval agent</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Full README and setup instructions</a></li>
+    </ul>
+    The current implementation uses a local Ollama model through LangChain. Run <code>python main.py</code> for interactive use or <code>python main.py --demo</code> for the preset walkthrough.
+  </div>
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. What We're Building</h4>
