@@ -65,6 +65,17 @@
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+  <div class="alert alert-info mt-4">
+    <strong>Repository update — current implementation:</strong> The latest project version uses a <code>ProcessPoolExecutor</code> for CPU-bound embedding generation, while the orchestrator handles planning, retrieval, synthesis, and evidence review. The demo uses deterministic hash-based vectors rather than a hosted embedding service. The answer pipeline assigns stable source IDs, checks citation-ID integrity and citation coverage deterministically, then performs an LLM-assisted claim-support review. These checks improve traceability but do not prove semantic entailment; the review uses the same local model as synthesis and is not independent fact-checking.
+    <ul class="mb-2 mt-2">
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/utils/embeddings.py" target="_blank" rel="noopener noreferrer">Process-pool embedding utility</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/orchestrator/pipeline.py" target="_blank" rel="noopener noreferrer">End-to-end orchestration and evidence review</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md#citation-and-evidence-checks" target="_blank" rel="noopener noreferrer">Citation and evidence-check details</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Complete repository</a></li>
+    </ul>
+    The repository also includes deterministic offline tests for the concurrency boundaries, state restoration, retrieval fan-out, persistence, and citation parsers. Run <code>python -m pytest -q</code> from the project directory; the test suite does not require a running Ollama server or live external APIs.
+  </div>
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. Embedding Agent  ProcessPoolExecutor for CPU-Bound Work</h4>
