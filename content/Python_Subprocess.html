@@ -78,6 +78,11 @@
   </ul>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+  <div class="alert alert-info mt-4">
+    <strong>Current project implementation:</strong> The <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a> runs its analysis script in a separate process, exchanging article data through JSON on stdin/stdout. The orchestrator wraps <code>proc.communicate()</code> in <code>asyncio.wait_for()</code> and kills and reaps the child if the timeout expires. This provides process isolation and a hard execution boundary for the demo; a subprocess alone is <em>not</em> a complete security sandbox for hostile code. Production isolation also requires OS-level permissions, resource limits, and an appropriate sandbox/container.
+    <div class="mt-2"><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_agent.py" target="_blank" rel="noopener noreferrer">View the current analysis agent</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_script.py" target="_blank" rel="noopener noreferrer">View the child script</a></div>
+  </div>
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. Why Subprocess?</h4>
