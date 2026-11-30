@@ -588,7 +588,7 @@ adk deploy cloud_run \
   --region=us-central1 \
   --service_name=my-agent-service \
   my_agent_folder/ -- \
-  --set-secrets="GOOGLE_API_KEY=GOOGLE_API_KEY:latest" \
+  --set-env-vars="ENV=production" \
   --no-allow-unauthenticated
   </code></pre>
 
