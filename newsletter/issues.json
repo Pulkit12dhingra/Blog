@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-01T00:00:00+05:30",
+  "issues": [
+    {
+      "date": "2026-12-01",
+      "title": "From Seeing Files to Delivering Work",
+      "summary": "Multimodal agents are being evaluated on professional outputs, while local runtimes, agent workspaces, and desktop benchmarks continue to evolve.",
+      "readingMinutes": 9,
+      "wordCount": 2318,
+      "href": "issues/2026-12-01.html",
+      "topics": [
+        "Multimodal agents",
+        "Agent evaluation",
+        "Open-source runtimes",
+        "Evidence-based workflows"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    }
+  ]
+}
