@@ -25,9 +25,9 @@ Only use independently verified sources needed for a specific technical claim. D
 
 ## Sensitive-output scanning
 
-Before publishing a new or materially changed article, scan its full rendered HTML and any generated local assets for high-confidence secrets and personal/financial identifiers. A positive finding blocks publication and reports only the category and line/file location; never echo the matched value. Placeholder examples should use reserved domains such as `example.com`.
+Before merging any PR, scan every changed repository text file (including articles, metadata, Markdown, scripts, workflows, SQL migrations, tests, and configuration) for high-confidence secrets and personal/financial identifiers. Also scan the changed file path itself. Unsupported binary files and non-UTF-8 files fail closed. A positive finding blocks publication and reports only the category and line/file location; never echo the matched value. Placeholder examples should use reserved domains such as `example.com`.
 
-Regex scanning is a defence-in-depth check, not proof that content contains no personal or financial data. Source selection, data minimisation, provenance review, and fail-closed editorial review remain mandatory.
+Regex scanning is a defence-in-depth check, not proof that content contains no personal or financial data. Raster illustrations under `img/` are not OCR'd because static pixel scanning is not reliable; permit only generated abstract illustrations/diagrams, never screenshots, photographs, scans, IDs, invoices, bank statements, or personal documents. Source selection, data minimisation, provenance review, and fail-closed editorial review remain mandatory.
 
 ## Supabase boundary
 
