@@ -60,17 +60,20 @@
 
   <hr />
 
-  <p>
-    In <a href="./Python_Concurrency_Project_Part1.html">Part 4</a> we built the project skeleton and the asyncio fetch agent. Now we build the two agents that complement it: the <strong>memory agent</strong> which uses threading to persist conversations to SQLite without blocking the event loop, and the <strong>analysis agent</strong> which runs in a subprocess for complete isolation and hard timeout guarantees. Between them sits the <strong>token optimizer</strong>, which keeps the conversation history from growing indefinitely.
-  </p>
-
-  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
-    <div class="alert alert-info mb-4">
+  <!-- Series Nav -->
+<div class="alert alert-info mb-4">
     <strong>Research Agent Build Series:</strong>
     <a href="Python_Concurrency_Project_Part1.html">Part 4: Architecture &amp; Async Fetch</a> &nbsp;|&nbsp;
     <strong>Part 5: Memory &amp; Analysis</strong> &nbsp;|&nbsp;
     <a href="Python_Concurrency_Project_Part3.html">Part 6: Embeddings &amp; Orchestration</a>
   </div>
+
+  <p>
+    In <a href="./Python_Concurrency_Project_Part1.html">Part 4</a> we built the project skeleton and the asyncio fetch agent. Now we build the two agents that complement it: the <strong>memory agent</strong> which uses threading to persist conversations to SQLite without blocking the event loop, and the <strong>analysis agent</strong> which runs in a subprocess for complete isolation and hard timeout guarantees. Between them sits the <strong>token optimizer</strong>, which keeps the conversation history from growing indefinitely.
+  </p>
+
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+    
 
 
   <!-- ===================== SECTION 1 ===================== -->
