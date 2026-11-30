@@ -739,14 +739,8 @@ print(response)
 
   <h4 class="mt-4">Running the Evaluation</h4>
   <pre><code class="language-python">
-# Basic eval run
-adk eval my_agent_folder/ eval_data.json
-
-# Save results to a file
-adk eval my_agent_folder/ eval_data.json --output=eval_results.json
-
-# Run with verbose output (shows each query result)
-adk eval my_agent_folder/ eval_data.json --verbose
+# Run the evaluation set and print detailed results
+adk eval my_agent_folder/ eval_data.json --print_detailed_results
   </code></pre>
 
   <h5>Sample output</h5>
