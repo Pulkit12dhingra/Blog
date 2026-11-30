@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 460" role="img" aria-labelledby="title desc">
+<title id="title">ADK session state and memory lifetimes</title><desc id="desc">A session contains event history and session state, with user, app and temporary state scopes. Long-term memory is separate and requires explicit ingestion and retrieval through a memory service.</desc>
+<defs><style>.bg{fill:#f6f8fc}.p{fill:#fff;stroke:#71809a;stroke-width:2;rx:16}.blue{fill:#e8f0ff;stroke:#3268bd;stroke-width:2;rx:12}.teal{fill:#e5f5f2;stroke:#218777;stroke-width:2;rx:12}.amber{fill:#fff3dd;stroke:#bd8426;stroke-width:2;rx:12}.t{font:600 21px Arial;fill:#17243b}.s{font:16px Arial;fill:#42536d}.l{stroke:#536987;stroke-width:3;fill:none;marker-end:url(#ar)}</style><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6" fill="#536987"/></marker></defs>
+<rect class="bg" width="1100" height="460" rx="22"/>
+<rect class="p" x="35" y="50" width="600" height="350"/><text class="t" x="335" y="90" text-anchor="middle">Session (one conversation)</text>
+<rect class="blue" x="75" y="130" width="235" height="100"/><text class="t" x="192" y="170" text-anchor="middle">Event history</text><text class="s" x="192" y="200" text-anchor="middle">Messages and events</text>
+<rect class="blue" x="350" y="130" width="235" height="100"/><text class="t" x="467" y="170" text-anchor="middle">State</text><text class="s" x="467" y="200" text-anchor="middle">Structured key/value data</text>
+<rect class="teal" x="75" y="275" width="150" height="80"/><text class="t" x="150" y="308" text-anchor="middle">session</text><text class="s" x="150" y="333" text-anchor="middle">one session</text>
+<rect class="teal" x="260" y="275" width="150" height="80"/><text class="t" x="335" y="308" text-anchor="middle">user:</text><text class="s" x="335" y="333" text-anchor="middle">user + app</text>
+<rect class="teal" x="445" y="275" width="150" height="80"/><text class="t" x="520" y="308" text-anchor="middle">app:</text><text class="s" x="520" y="333" text-anchor="middle">all app users</text>
+<rect class="p" x="720" y="50" width="345" height="350"/><text class="t" x="892" y="90" text-anchor="middle">Long-term memory</text>
+<rect class="amber" x="770" y="145" width="245" height="80"/><text class="t" x="892" y="178" text-anchor="middle">MemoryService</text><text class="s" x="892" y="204" text-anchor="middle">persistent retrieval store</text>
+<text class="s" x="892" y="280" text-anchor="middle">Explicit ingestion</text><text class="s" x="892" y="310" text-anchor="middle">Explicit search</text><text class="s" x="892" y="340" text-anchor="middle">User/app scoped access</text>
+<path class="l" d="M635 225 H720"/><text class="s" x="677" y="210" text-anchor="middle">selected</text>
+</svg>
