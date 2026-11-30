@@ -1,4 +1,4 @@
-.PHONY: serve serve-port clean validate validate-newsletter help default
+.PHONY: serve serve-port clean validate validate-blog validate-newsletter test-blog help default
 
 default: help
 
@@ -19,9 +19,16 @@ clean:
 	find . -name ".DS_Store" -delete
 	@echo "Done!"
 
-validate: validate-newsletter
-	@echo "Validating blogData.json..."
-	python3 -m json.tool data/blogData.json > /dev/null && echo "✓ blogData.json is valid"
+validate: validate-blog validate-newsletter
+	@echo "All blog and newsletter validation checks passed."
+
+validate-blog:
+	@echo "Validating blog catalogue and article files..."
+	python3 scripts/validate_blog.py
+
+test-blog:
+	@echo "Running blog governance and security tests..."
+	python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 validate-newsletter:
 	@echo "Validating newsletter archive..."
@@ -33,7 +40,9 @@ help:
 	@echo "Available targets:"
 	@echo "  make serve               - Start local server on port 8000"
 	@echo "  make serve-port PORT=..  - Start local server on a custom port"
-	@echo "  make validate            - Validate blog metadata and newsletter archive"
+	@echo "  make validate            - Validate blog content and newsletter archive"
+	@echo "  make validate-blog       - Validate article catalogue and files"
+	@echo "  make test-blog           - Run blog governance/security tests"
 	@echo "  make validate-newsletter - Validate newsletter manifest, issue files, and sitemap"
 	@echo "  make clean               - Remove Python cache files and .DS_Store files"
 	@echo "  make help                - Show this help message"

@@ -1,0 +1,66 @@
+name: Blog content validation
+
+on:
+  pull_request:
+    paths:
+      - "content/**"
+      - "data/blogData.json"
+      - "data/series.json"
+      - "series/**"
+      - "img/**"
+      - "scripts/blog_engine/**"
+      - "scripts/validate_blog.py"
+      - "scripts/check_public_content.py"
+      - "tests/**"
+      - "AGENTS.md"
+      - "Makefile"
+      - "docs/blog-engine-security.md"
+      - "README.md"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/blog-content-validation.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "content/**"
+      - "data/blogData.json"
+      - "data/series.json"
+      - "series/**"
+      - "img/**"
+      - "scripts/blog_engine/**"
+      - "scripts/validate_blog.py"
+      - "scripts/check_public_content.py"
+      - "tests/**"
+      - "AGENTS.md"
+      - "Makefile"
+      - "docs/blog-engine-security.md"
+      - "README.md"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/blog-content-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-blog:
+    name: Validate blog content and guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check Python syntax
+        run: python3 -m py_compile scripts/validate_blog.py scripts/check_public_content.py scripts/blog_engine/security.py
+      - name: Run blog governance and regression tests
+        run: make validate-blog test-blog
+      - name: Scan changed public content for sensitive data
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_public_content.py --base "$BASE_SHA" --head "$HEAD_SHA"

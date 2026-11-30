@@ -18,7 +18,7 @@ The public BSBA site hosts technical articles and a separate daily AI/ML newslet
 ├── docs/
 ├── img/
 ├── notebooks/
-├── scripts/validate_newsletter.py
+├── scripts/
 ├── supabase/
 └── sitemap.xml
 ```
@@ -46,3 +46,11 @@ Public email sign-ups are not open yet. The private Supabase consent ledger is p
 Start the static site with `make serve`. Run `make validate` to validate blog metadata and the newsletter archive. The newsletter validator checks manifest structure, unique/sorted dates, strict relative issue paths, referenced file existence, homepage navigation, and sitemap entries; it uses only the Python standard library.
 
 The site uses Bootstrap 5, Bootstrap Icons, and Inter from public CDNs. Google Analytics remains deferred and uses the existing site property.
+
+## Technical blog engine
+
+The editorial automation is separate from the daily newsletter. It maintains an approved-project inventory, a personal-exploration backlog, article health assessments, and series progress. Its weekly run selects at most one material content task: a verified article correction/update/retirement or a new article based on approved engineering work or personally explored technology. It may skip a week; there is no publication quota.
+
+Repository eligibility is default-deny and is held in the private Supabase `blog_private` schema. A repository must be explicitly approved with a non-empty scope before its code can be inspected for article discovery. The private allowlist and exclusion reasons are not stored in this public repository. Existing articles are first inventoried as `unassessed`; age alone is not an outdated-content signal.
+
+Read [the blog-engine security boundary](docs/blog-engine-security.md). Run `make validate-blog test-blog` to validate the article catalogue and policy/security helpers. The weekly publishing workflow creates a PR as an audit trail and only merges after the required checks and independent editorial/security review pass.
