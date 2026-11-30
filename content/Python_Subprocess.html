@@ -352,7 +352,10 @@ try:
 except asyncio.TimeoutError:
     proc.kill()
     await proc.wait()
-    return empty_analysis_report()</code></pre>
+    return AnalysisReport(
+        article_count=len(articles), by_source={},
+        avg_relevance=0.0, top_articles=[], top_keywords=[],
+    )</code></pre>
 
   <p>
     This design gives the analysis code a separate address space and lets the parent terminate a process that exceeds its deadline. It is a useful fault-containment boundary for this deterministic analysis task. However, process separation alone should not be described as a complete sandbox for arbitrary or hostile code. If the child ever executes untrusted or model-generated programs, production deployment must add operating-system controls such as a restricted user, filesystem and network permissions, resource limits, and a dedicated sandbox or container.
