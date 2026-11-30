@@ -1,0 +1,30 @@
+# Blog repository contributor instructions
+
+These instructions apply to every change in this repository, especially new or edited articles under `content/`.
+
+## Required reading
+
+Before writing or revising a post, read [the editorial and writing guide](docs/blog-writing-guidelines.md). It is the source of truth for article tone, structure, prose/code balance, HTML conventions, series navigation, technical accuracy, and review.
+
+## Non-negotiable rules
+
+- Match the existing Byte-Sized Brilliance blog design and conventions. Do not introduce a new visual system or rewrite unrelated site components.
+- Write for a technically curious developer. Explain the problem, concepts, decisions, trade-offs, and implications in clear prose; do not turn the article into a sequence of code dumps.
+- Every substantial code example must be introduced and then explained. Include expected output or observable behaviour when it helps the reader verify the example.
+- Use semantic, correctly nested HTML and the shared stylesheets. Use `<h4>` for main article sections and `<h5>` for subsections, consistent with current posts.
+- Keep code examples focused, runnable in the stated context, language-labelled in Prism blocks, and consistent with the repository or library version being discussed.
+- Distinguish verified behaviour from assumptions, simplified demonstrations, mock data, and production recommendations. State limitations and security caveats explicitly.
+- For a series, preserve the established series identity and add accurate, consistent previous/next navigation. Do not invent links.
+- Keep article metadata, canonical URL, Open Graph/Twitter metadata, and the matching `data/blogData.json` entry in sync when adding or materially retitling a post.
+- Link to the actual runnable repository files, notebooks, references, and related posts. Verify every link and anchor before committing.
+- Do not silently change unrelated articles, styles, analytics, or site behaviour as part of an editorial change.
+
+## Before opening a PR
+
+1. Read the editorial guide and inspect at least two relevant existing posts, including a recent high-quality post or the closest matching series.
+2. Verify technical claims, commands, dependency versions, code, outputs, and source links against the current implementation or authoritative references.
+3. Check HTML nesting, heading hierarchy, code-language labels, metadata, navigation, spelling, and mobile-friendly structure.
+4. Parse `data/blogData.json` after editing it and confirm the post is discoverable from the homepage.
+5. Summarize the article-level changes and list any checks that could not be run. Never claim an example was executed unless it was.
+
+When instructions conflict, preserve technical correctness and reader clarity first, then follow the detailed editorial guide and the established site design.
