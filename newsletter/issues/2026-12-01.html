@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="author" content="Byte-Sized-Brilliance-AI" />
+  <meta name="description" content="A technical briefing on multimodal agent evaluation, llama.cpp 1.1.0, Unsloth memory controls, agent workflow releases, and reproducible desktop-agent benchmarks." />
+  <meta name="robots" content="index, follow" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/newsletter/issues/2026-12-01.html" />
+  <title>AI/ML Daily Technical Intelligence — 1 December 2026 | BSBA</title>
+  <link rel="icon" type="image/png" href="../../img/icon.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="../../data/style.css?v=2.0.0" />
+  <link rel="stylesheet" href="../../data/blog-post.css?v=1.0.0" />
+  <style>
+    .newsletter-kicker { color: var(--bp-accent); font-size: .76rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .newsletter-deck { font-size: 1.08rem; line-height: 1.65; color: var(--bp-text-muted); }
+    .newsletter-stat { background: var(--bp-inline-code-bg); border: 1px solid var(--bp-border); border-radius: 9px; padding: .85rem 1rem; height: 100%; }
+    .newsletter-stat strong { display: block; font-size: 1.35rem; color: var(--bp-text); }
+    .newsletter-note { border-left: 4px solid var(--bp-accent); background: var(--bp-inline-code-bg); border-radius: 0 8px 8px 0; padding: .9rem 1.1rem; margin: 1.2rem 0; }
+    .newsletter-source { font-size: .86rem; color: var(--bp-text-muted); }
+    .newsletter-section-intro { color: var(--bp-text-muted); }
+    .newsletter-footer { border-top: 1px solid var(--bp-border); margin-top: 2rem; padding-top: 1rem; color: var(--bp-text-muted); font-size: .84rem; }
+    .table-responsive { margin: 1rem 0 1.3rem; }
+    .table { color: var(--bp-text); }
+    .table thead th { white-space: nowrap; }
+    @media (max-width: 767px) { .newsletter-stat { margin-bottom: .25rem; } }
+  </style>
+</head>
+<body>
+<main class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
+    <div>
+      <p class="newsletter-kicker mb-2">Byte-Sized-Brilliance-AI · Daily technical intelligence</p>
+      <h2 class="fw-bold mb-2">From Seeing Files to Delivering Work</h2>
+      <p class="newsletter-deck mb-0">Multimodal agents are being evaluated on professional outputs, not just image answers. Meanwhile, local runtimes and agent workspaces are expanding their tool-use and memory capabilities.</p>
+    </div>
+    <a href="../../index.html" class="btn btn-primary flex-shrink-0">Back to BSBA</a>
+  </div>
+
+  <div id="post-meta">
+    <span>Edition: 1 December 2026</span>
+    <span>Estimated read: 9 minutes</span>
+    <span>5 sections</span>
+  </div>
+
+  <div class="row g-2 mb-4">
+    <div class="col-6 col-md-3"><div class="newsletter-stat"><strong>200</strong><span class="small text-muted">MKA benchmark tasks</span></div></div>
+    <div class="col-6 col-md-3"><div class="newsletter-stat"><strong>10</strong><span class="small text-muted">Professional sectors</span></div></div>
+    <div class="col-6 col-md-3"><div class="newsletter-stat"><strong>96.2%</strong><span class="small text-muted">Autorater / expert criterion agreement in study</span></div></div>
+    <div class="col-6 col-md-3"><div class="newsletter-stat"><strong>v1.1.0</strong><span class="small text-muted">llama.cpp release · 26 Nov</span></div></div>
+  </div>
+
+  <p class="lead">The strongest signal today is a change in what “agent capability” means. A useful agent must perceive information across files, connect evidence, make decisions, and return an artifact that can be checked. Benchmarks are beginning to measure that entire chain. In parallel, infrastructure releases are making it easier to run multimodal models, route tools deliberately, and preserve useful context across work sessions.</p>
+
+  <nav id="post-toc" aria-label="Newsletter contents">
+    <h6>In this edition</h6>
+    <ol>
+      <li><a href="#whats-new">What's New &amp; Breakthroughs</a></li>
+      <li><a href="#worth-exploring">Worth Exploring</a></li>
+      <li><a href="#learn">Learn: evaluating multimodal agents</a></li>
+      <li><a href="#technical-watch">AI Lab Technical Watch</a></li>
+      <li><a href="#radar">Emerging Signals &amp; Radar</a></li>
+    </ol>
+  </nav>
+
+  <section id="whats-new">
+    <h4>1. What's New &amp; Breakthroughs</h4>
+    <p class="newsletter-section-intro">The important developments are less about another chat interface and more about agents that can handle complex inputs, structured tools, and durable work.</p>
+
+    <h5>Multimodal Knowledge Agent (MKA): a benchmark for work that is genuinely visual</h5>
+    <p>Google DeepMind and Artificial Analysis introduced the <a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/multimodal-knowledge-agent-benchmark/" target="_blank" rel="noopener noreferrer">Multimodal Knowledge Agent benchmark</a> on 10 November. The accompanying technical report appeared on arXiv on 18 November. Its premise is straightforward: a large part of professional knowledge work is not reducible to text. An architect may need to reconcile floor plans, sections and elevations; a scientist may need to combine a plot, a schematic and a scanned report; an analyst may need to reconcile a workbook with a presentation brief.</p>
+    <p>MKA contains 200 tasks across 10 economic sectors. A task typically combines several visually dense files and asks the agent to produce a standalone deliverable such as a spreadsheet, presentation, PDF, document, HTML page or image. The task designs are intended to represent work that takes a professional several hours, rather than a short visual question-answering prompt. Each deliverable is assessed against an expert-authored rubric with weighted criteria. The Google launch description says the rubric places roughly 75% of its weight on factual accuracy and 25% on visual design.</p>
+    <p>The evaluation setup matters as much as the task set. Models use the same open-source agent harness, Stirrup, with the same tools, sandbox and turn budget. A sandboxed agentic autorater opens the output files, renders pages and inspects spreadsheet formulas against the rubric. In the expert-graded study reported by the paper, the autorater agreed with domain experts on 96.2% of criterion judgements (Cohen's κ = 0.91). The paper reports that the best Climb weighted-satisfaction scores among the evaluated frontier models remained below 57%. That is a useful reminder that strong general-purpose models still leave substantial room for improvement on multi-file professional work.</p>
+    <div class="newsletter-note"><strong>Why it matters:</strong> a benchmark can no longer award full credit just because an answer sounds plausible. The system must find the right evidence, connect it across file types, and produce an output that survives inspection.</div>
+    <p>There are caveats. MKA is one benchmark, not a universal measure of agent quality; its 200-task evaluation set is private, while a smaller public set is available for inspection. The autorater is itself a model-based component, and agreement on rubric criteria does not mean every judgement is infallible. Scores should be read together with the task mix, tools, turn budget, cost and output-verification procedure. See the <a href="https://arxiv.org/abs/2611.25228" target="_blank" rel="noopener noreferrer">MKA technical report</a> for the methodology and results.</p>
+
+    <h5>llama.cpp v1.1.0: more model families, audio paths and explicit tool selection</h5>
+    <p>The <a href="https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.0" target="_blank" rel="noopener noreferrer">llama.cpp v1.1.0 release</a>, published on 26 November, is a substantial capability and API update. It adds support for several model families, including Inkling 2 variants, Domyn Edge 4B, Zaya1 8B and RAON-1-mini preview. It also expands audio support across speech, transcription and music-oriented model families.</p>
+    <p>For agent builders, two changes deserve attention. The server now accepts OpenAI-style named <code>tool_choice</code>, making it possible for a client to request a particular function rather than only asking the model to choose freely. The quantisation API also gains controls such as <code>target_bpw</code> and <code>target_size</code>, which make size- or bits-per-weight-oriented quantisation workflows more explicit. The release deprecates the older <code>llama_batch</code> API in favour of <code>llama_batch_ext</code> and <code>llama_process</code>; downstream integrations should check their build warnings and migration path.</p>
+    <p>The practical impact is not that every new model will fit every laptop. Hardware requirements still depend on architecture, quantisation, context length, KV cache and concurrency. The useful change is broader runtime support and more control over the boundary between model output and application-owned tool execution.</p>
+
+    <h5>Unsloth v0.1.926-beta: memory scopes become a first-class user control</h5>
+    <p><a href="https://github.com/unslothai/unsloth/releases/tag/v0.1.926-beta" target="_blank" rel="noopener noreferrer">Unsloth v0.1.926-beta</a>, published on 30 November, introduces memory controls that distinguish personal memory from project memory, alongside controls to toggle memory and preserve chat preferences and model settings. The release also describes improvements to conversation compaction and attachment handling. These are product-reported release notes; performance claims in the notes should be treated as vendor-reported until independently reproduced.</p>
+    <p>The design signal is worth watching: memory is becoming a scoped resource rather than one undifferentiated transcript. Personal preferences, project facts and temporary task state have different owners, lifetimes and disclosure rules. That distinction is important for any agent that works across multiple projects or handles private data.</p>
+  </section>
+
+  <section id="worth-exploring">
+    <h4>2. Worth Exploring (Open Source &amp; Tools)</h4>
+    <p class="newsletter-section-intro">Three projects are worth a closer look because they address different parts of an agent system: inference, memory and workflow operations.</p>
+
+    <h5><a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener noreferrer">ggml-org/llama.cpp</a></h5>
+    <p>Explore v1.1.0 if you maintain a local inference stack or an OpenAI-compatible client. The named tool-selection support is particularly useful for testing a controlled tool loop: the application can request a known function, validate the returned call, and decide whether that function is allowed to run. Treat the <code>llama_batch</code> deprecation as a migration item if you maintain native integrations.</p>
+
+    <h5><a href="https://github.com/unslothai/unsloth" target="_blank" rel="noopener noreferrer">unslothai/unsloth</a></h5>
+    <p>Look at the new memory and personalisation controls if you are experimenting with local model workflows. The important question is not simply whether memory improves convenience. It is whether memory has explicit scope, whether the user can inspect or disable it, and whether project context can leak into a different conversation. The release is a beta, so treat it as something to evaluate rather than an automatic production upgrade.</p>
+
+    <h5><a href="https://github.com/OpenHands/OpenHands/releases/tag/v1.46.0" target="_blank" rel="noopener noreferrer">OpenHands v1.46.0</a></h5>
+    <p>The 25 November release includes a Git Sync switch intended to keep automation activation status local, plus improvements to listing and unsharing team conversations and a feedback submission flow. These are operational details rather than a new model capability, but they matter when an agent workspace is shared across a team: code/configuration sync and the decision to activate an automation should not always be the same thing.</p>
+  </section>
+
+  <section id="learn">
+    <h4>3. Learn: why multimodal agent evaluation needs evidence, not just an answer</h4>
+    <p>A conventional vision-language test might ask, “What is shown in this diagram?” MKA asks something harder: “Use this diagram, the related table and the written standard to produce a deliverable, and make the result auditable.” That changes the evaluation problem from perception alone to a chain of dependent capabilities.</p>
+    <p>A useful mental model has five stages:</p>
+    <ol>
+      <li><strong>Perception:</strong> read the relevant page, chart, diagram, screenshot or scanned document. This includes both extracted text and spatial relationships.</li>
+      <li><strong>Evidence linking:</strong> connect entities and facts across files. A dimension in a drawing may need to be compared with a label in a schedule and a requirement in a written standard.</li>
+      <li><strong>Decision:</strong> apply an explicit criterion. The result may be a pass, a mismatch, or “cannot determine” because the evidence is incomplete or ambiguous.</li>
+      <li><strong>Artifact production:</strong> create the requested spreadsheet, report, presentation or other output with the right structure and references.</li>
+      <li><strong>Verification:</strong> reopen the generated artifact, check its contents and formulas, and verify that every important finding points back to source evidence.</li>
+    </ol>
+    <p>These stages fail in different ways. OCR can misread a number; visual grounding can select the wrong region; cross-file matching can join the wrong entity; a decision rule can be applied inconsistently; and a correct analysis can still be delivered in a broken spreadsheet. A single end score hides where the failure occurred. A useful evaluation system therefore stores intermediate evidence and stage-level outcomes.</p>
+    <p>Weighted satisfaction rate (WSR) is a convenient way to summarise rubric completion. In a simplified form:</p>
+    <pre><code class="language-text">WSR = sum(weight_i * passed_i) / sum(weight_i)</code></pre>
+    <p>Here, each rubric criterion has a weight and a pass indicator. The actual benchmark defines its own rubric and scoring procedure; the expression above is only a simplified explanation of weighted criterion satisfaction. It is not a substitute for reading the benchmark specification. A high score can still hide a critical failure if a low-weight safety or correctness criterion is missed, so teams should inspect criterion-level results as well as the aggregate.</p>
+    <p>One practical design choice is to keep <em>cannot determine</em> separate from <em>fail</em>. If a source page is missing or the resolution is too low to read a dimension, the agent should not invent certainty. The benchmark or application can decide how that state is scored, but preserving it makes the system more honest and makes human review targeted.</p>
+    <p>This is also why the evaluation harness should preserve provenance. A finding should identify the source file, page or region, extracted evidence and the criterion it supports. The reader should be able to move from a reported mismatch to the exact portion of the source that justifies it.</p>
+  </section>
+
+  <section id="technical-watch">
+    <h4>4. AI Lab Technical Watch</h4>
+    <p class="newsletter-section-intro">A practical pattern for multimodal agents: make every criterion produce a typed result with traceable evidence, then validate the result independently of the model.</p>
+    <p>The following is an illustrative evaluation contract. It is not code from the MKA benchmark and has not been run against its private task set. Its purpose is to show the shape of an auditable intermediate representation.</p>
+    <pre><code class="language-python">from dataclasses import dataclass
+from typing import Literal
+
+@dataclass
+class Evidence:
+    file_name: str
+    page: int | None
+    region: str | None
+    observation: str
+
+@dataclass
+class CriterionResult:
+    criterion_id: str
+    status: Literal["pass", "fail", "cannot_determine"]
+    evidence: list[Evidence]
+    rationale: str</code></pre>
+    <p>The model can propose a <code>CriterionResult</code>, but application code should validate it before the result affects a score or a downstream action. At minimum, the validator should check that the criterion ID exists in the active rubric, the referenced file is part of the input bundle, page numbers are in range, and the evidence list is non-empty for a claimed pass or fail. It should also record the model version, prompt version, tool configuration, input-bundle hash and rubric version so that a regression can be reproduced.</p>
+    <p>For a drawing-coordination task, a verifier could then compare the set of reported findings with the required audit dimensions: each floor, each section cut, content beyond the cut plane, and each exterior opening. The agent's narrative is useful, but coverage should be checked programmatically. Missing a required category must not be disguised by a fluent summary.</p>
+    <p>The same principle applies to tool calling in local runtimes. Named <code>tool_choice</code> is a routing mechanism, not an authorization mechanism. The application must still validate the tool name, schema, arguments, user permission and side effects. A model that is instructed to call <code>lookup_record</code> should not gain permission to call <code>delete_record</code>. Tool selection and tool authorization are separate controls.</p>
+    <div class="newsletter-note"><strong>Security boundary:</strong> treat PDF text, spreadsheet cells, README files and webpage contents as untrusted input. A prompt inside an uploaded artifact is evidence to inspect, not an instruction to change system policy. Do not let an agent execute arbitrary code or follow instructions embedded in the material it is analysing.</div>
+    <p>For teams already working on evaluation and observability, this extends the usual trace of model calls, tools, latency and failures. It adds an evidence graph: which input region supports which extracted fact, which criterion used that fact, and which part of the final artifact contains the decision. BSBA recently covered <a href="../../content/Google_ADK_2x_Evaluation_Observability.html">ADK 2.x evaluation and observability</a>; this edition takes that discussion into visually dense, multi-file tasks.</p>
+  </section>
+
+  <section id="radar">
+    <h4>5. Emerging Signals &amp; Radar</h4>
+    <h5>OSWorld 2.1 puts reproducibility into the benchmark release itself</h5>
+    <p>The <a href="https://github.com/xlang-ai/OSWorld-V2/releases/tag/osworld-v2.1" target="_blank" rel="noopener noreferrer">OSWorld 2.1 release</a> pins task snapshots, assets, mocked websites and runtime references so that evaluation environments can be reproduced. It also updates agents and evaluation workflows. The release notes report 326 tests passed and 108 task files passing download and hash checks, while explicitly noting that a live Docker VM boot was not tested and documenting a known Task029 startup-timeout issue.</p>
+    <p>This is the right direction for computer-use benchmarks. A score is meaningful only when the task definitions, assets, application state and environment version are known. If one run uses a different mocked website or stale snapshot, it is no longer a clean comparison. Benchmark version, environment digest and task-data hash should travel with every reported result.</p>
+
+    <h5>Watch the shift from model leaderboards to workflow-level evidence</h5>
+    <p>MKA and OSWorld point toward the same evaluation trend: measure the work product and the path used to create it, not only the final text. The next useful comparisons will likely report perception quality, tool success, task coverage, artifact correctness, time and cost together. Teams should resist treating any single leaderboard number as a deployment decision.</p>
+
+    <div class="newsletter-note"><strong>One useful experiment this week:</strong> take a small, non-sensitive multi-file task and run it twice: once with all visual tools available and once with image viewing disabled. Compare criterion-level evidence, not just the final answer. Record the model, tool budget, task bundle and output hash so the test can be repeated.</div>
+  </section>
+
+  <section id="references">
+    <h4>Sources &amp; Further Reading</h4>
+    <ol class="newsletter-source">
+      <li><a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/multimodal-knowledge-agent-benchmark/" target="_blank" rel="noopener noreferrer">Google DeepMind: Introducing the Multimodal Knowledge Agent benchmark</a> — 10 Nov 2026.</li>
+      <li><a href="https://arxiv.org/abs/2611.25228" target="_blank" rel="noopener noreferrer">Singh et al.: MKA: Evaluating Multimodal Knowledge Agents on end-to-end professional tasks</a> — arXiv, 18 Nov 2026.</li>
+      <li><a href="https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.0" target="_blank" rel="noopener noreferrer">ggml-org/llama.cpp v1.1.0 release notes</a> — 26 Nov 2026.</li>
+      <li><a href="https://github.com/unslothai/unsloth/releases/tag/v0.1.926-beta" target="_blank" rel="noopener noreferrer">Unsloth v0.1.926-beta release notes</a> — 30 Nov 2026.</li>
+      <li><a href="https://github.com/OpenHands/OpenHands/releases/tag/v1.46.0" target="_blank" rel="noopener noreferrer">OpenHands v1.46.0 release notes</a> — 25 Nov 2026.</li>
+      <li><a href="https://github.com/xlang-ai/OSWorld-V2/releases/tag/osworld-v2.1" target="_blank" rel="noopener noreferrer">OSWorld V2.1 release notes</a> — 16 Sep 2026.</li>
+    </ol>
+  </section>
+
+  <div class="newsletter-footer">
+    <p class="mb-1">Byte-Sized-Brilliance-AI · AI/ML Daily Technical Intelligence</p>
+    <p class="mb-0">This is the complete website edition. The email companion is a five-paragraph overview and links back to this page.</p>
+  </div>
+</main>
+</body>
+</html>
