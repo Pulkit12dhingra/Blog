@@ -124,7 +124,6 @@ async def read_status(node_input: dict) -> dict:
 <h4 class="mt-4">4. Failure tests</h4><ul><li>Permanent errors are not retried.</li><li>Transient failures stop at the configured attempt count.</li><li>Timeout and cancellation clean up the run.</li><li>Duplicate idempotency keys with different payloads are rejected.</li><li>Resume after a checkpoint does not repeat completed work.</li><li>Approval denial never executes the protected operation.</li></ul>
 <pre><code class="language-bash">uv run --no-sync python -m pytest tests/test_resilience.py -q</code></pre>
 <h4 class="mt-4">References</h4><ul><li><a href="https://adk.dev/workflows/human-input/" target="_blank" rel="noopener noreferrer">Human input and approval</a></li><li><a href="https://adk.dev/workflows/retry/" target="_blank" rel="noopener noreferrer">Retry and timeout configuration</a></li><li><a href="https://github.com/Pulkit12dhingra/adk-guide/tree/master/adk-guide/examples/resilience" target="_blank" rel="noopener noreferrer">Resilience examples</a></li></ul>
-<div class="d-flex justify-content-between border-top pt-3 mt-5"><span><a href="Google_ADK_2x_State_Sessions_Memory.html">← Previous article</a></span><span><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Next article →</a></span></div>
 </div>
 
 <!-- Footer -->
