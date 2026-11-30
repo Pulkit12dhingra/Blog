@@ -96,7 +96,7 @@
 uv run python -m scripts.evaluate_agents compare \
   evaluation/baselines/adk_core_v1.json \
   evaluation/results/latest_mock.json</code></pre><p>These tests are deterministic and credential-free, but do not claim to measure generated answer quality. The live evaluation adapter is opt-in and requires a bounded budget.</p>
-<h4 class="mt-4">3. Instrument runs with traces</h4><p>ADK integrates with OpenTelemetry. The companion examples use a local SQLite span exporter and a plugin that records metadata such as model/tool names, duration, status, token usage, and optional cost estimates.</p><pre><code class="language-python">from examples.observability.tracing import install_sqlite_tracing
+<h4 class="mt-4">3. Instrument runs with traces</h4><p>ADK integrates with OpenTelemetry. The companion examples use a local SQLite span exporter and a plugin that records metadata such as model/tool names, duration, status, token usage, and optional cost estimates. The following lifecycle excerpt assumes the application run is placed between provider installation and shutdown; use a <code>try/finally</code> block in the application so flush and shutdown also occur after an exception.</p><pre><code class="language-python">from examples.observability.tracing import install_sqlite_tracing
 
 provider, exporter = install_sqlite_tracing(
     "data/observability/traces.sqlite"
