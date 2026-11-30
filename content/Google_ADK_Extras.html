@@ -621,7 +621,7 @@ adk deploy agent_engine \
   my_agent_folder/
   </code></pre>
   <p>
-    Agent Engine automatically uses <code>VertexAiSessionService</code> for session storage  no database configuration needed. It also integrates with Cloud Trace, Cloud Logging, and Cloud Monitoring out of the box.
+    Configure the session, artifact, and memory service URIs supported by the deployment target. Do not assume a default in-memory service is durable across instance restarts; consult the current <a href="https://adk.dev/deploy/" target="_blank" rel="noopener noreferrer">deployment documentation</a> for service-specific behaviour.
   </p>
 
   <h5>Programmatic deployment (for CI/CD)</h5>
