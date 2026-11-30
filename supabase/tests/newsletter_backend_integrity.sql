@@ -63,4 +63,29 @@ begin
   if exists (select 1 from newsletter_private.subscribers) then
     raise exception 'Subscriber table must remain empty until the signup flow is launched';
   end if;
+
+  if (
+    select count(*)
+    from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'newsletter_private'
+      and t.tgname in (
+        'runs_touch_updated_at',
+        'issues_touch_updated_at',
+        'curriculum_topics_touch_updated_at',
+        'subscribers_touch_updated_at',
+        'email_deliveries_touch_updated_at'
+      )
+      and not t.tgisinternal
+  ) <> 5 then
+    raise exception 'Expected updated_at triggers on all five mutable tables';
+  end if;
+
+  if not has_table_privilege('service_role', 'newsletter_private.run_events', 'INSERT')
+     or not has_table_privilege('service_role', 'newsletter_private.run_events', 'SELECT')
+     or has_table_privilege('service_role', 'newsletter_private.run_events', 'UPDATE')
+     or has_table_privilege('service_role', 'newsletter_private.run_events', 'DELETE') then
+    raise exception 'run_events must be readable/insertable but append-only for service_role';
+  end if;
 end $$;
