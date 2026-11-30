@@ -795,33 +795,16 @@ All cases passed.
   </p>
   <pre><code class="language-python">
 from google.adk.evaluation import AgentEvaluator
+import pytest
 
-evaluator = AgentEvaluator()
-
-# Load your test cases
-test_cases = [
-    {
-        "query": "What is 15 * 7?",
-        "expected_tool_use": [{"tool_name": "calculate", "tool_input": {"expression": "15 * 7"}}],
-        "reference": "105",
-    },
-]
-
-# Run evaluation
-results = evaluator.evaluate(
-    agent_module="my_agent_folder",
-    eval_dataset=test_cases,
-)
-
-# Check results and fail CI if below threshold
-tool_accuracy = results["tool_use_accuracy"]
-response_sim = results["response_similarity"]
-
-print(f"Tool accuracy: {tool_accuracy:.1%}")
-print(f"Response similarity: {response_sim:.2f}")
-
-if tool_accuracy < 0.90 or response_sim < 0.75:
-    raise SystemExit("Agent quality below threshold  deployment blocked.")
+@pytest.mark.asyncio
+async def test_agent_against_recorded_eval_set():
+    await AgentEvaluator.evaluate(
+        agent_module="my_agent_folder",
+        eval_dataset_file_path_or_dir=(
+            "my_agent_folder/my_agent_eval_set.evalset.json"
+        ),
+    )
   </code></pre>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
