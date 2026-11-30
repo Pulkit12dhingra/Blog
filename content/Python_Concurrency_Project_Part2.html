@@ -65,6 +65,16 @@
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+  <div class="alert alert-info mt-4">
+    <strong>Repository update — current implementation:</strong> The current <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a> combines two distinct background-work patterns. Conversation state is copied into an immutable snapshot and persisted to SQLite using a single-worker thread executor, while the analysis agent runs in an isolated subprocess with a 15-second hard timeout. A token optimizer periodically compresses older conversation messages into a rolling summary while retaining the most recent turns verbatim. Pending SQLite writes are flushed during normal CLI shutdown.
+    <ul class="mb-2 mt-2">
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/threaded_memory/memory_agent.py" target="_blank" rel="noopener noreferrer">SQLite memory agent</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_agent.py" target="_blank" rel="noopener noreferrer">Subprocess analysis agent</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/utils/token_optimizer.py" target="_blank" rel="noopener noreferrer">Token optimizer</a></li>
+      <li><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Current configuration and setup</a></li>
+    </ul>
+  </div>
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. The Memory Architecture  Two Tiers</h4>
