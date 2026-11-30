@@ -48,7 +48,7 @@ All operational tables live under the non-exposed newsletter_private schema.
 
 ### Security model
 
-The custom schema is not granted to anon or authenticated, and it is not intended to be added to the Supabase Data API exposed schemas. RLS is enabled on every table. There are deliberately no browser-role policies: access is denied at the schema and table grant layers, while the service role is reserved for server-side/orchestrator operations. Never put the service-role key in a browser, public file, or GitHub Actions log.
+The custom schema is not granted to anon or authenticated, and it is not intended to be added to the Supabase Data API exposed schemas. RLS is enabled on every table. There are deliberately no browser-role policies: access is denied at the schema and table grant layers. The ChatGPT automation uses the connected Supabase database SQL tool through its authorized control-plane context; it does not call the browser Data API and does not need a service-role key. The explicit service_role grants are retained for a future server-side runtime, but a service-role key must never be placed in a browser, public file, email, prompt, or GitHub Actions log.
 
 The Supabase security lint may report informational “RLS enabled, no policy” entries for these tables. That is expected for this non-exposed schema and is safer than granting policies to browser roles.
 
@@ -56,7 +56,7 @@ The Supabase security lint may report informational “RLS enabled, no policy”
 
 - The daily run key is daily:YYYY-MM-DD. A completed run for the same editorial date is not re-executed.
 - The issue date is unique. A published issue is reused; it is not overwritten or committed twice.
-- A recipient fingerprint is a lowercase SHA-256 digest of the normalized address. A unique constraint on issue and fingerprint prevents duplicate delivery attempts.
+- A recipient fingerprint is a lowercase SHA-256 digest of the normalized owner-test address. It is a pseudonymous, potentially guessable identifier, not anonymization. Reuse the existing fingerprint rather than putting the raw address into SQL text or database logs. A unique constraint on issue and fingerprint prevents duplicate delivery attempts.
 - A run is not marked completed based on an attempted publish or send. GitHub content must be fetched and Gmail must return a message ID whose Sent state and single intended recipient are verified.
 - If Supabase tracking is unavailable, stop before publishing or sending; do not create an untracked issue or claim completion.
 - If the issue is published but email fails, retain the issue and record the failed delivery; a later controlled retry must inspect Gmail Sent first.
