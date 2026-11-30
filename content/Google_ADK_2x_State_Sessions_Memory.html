@@ -1,0 +1,139 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_State_Sessions_Memory.html" />
+  <meta name="description" content="Separate session events, state scopes, durable persistence, and long-term memory with privacy controls." />
+  <title>Google ADK 2.x: Sessions, State, and Long-Term Memory | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <!-- Preconnect to external domains -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Google ADK 2.x: Sessions, State, and Long-Term Memory" />
+  <meta property="og:description" content="Separate session events, state scopes, durable persistence, and long-term memory with privacy controls." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_State_Sessions_Memory.html" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Google ADK 2.x: Sessions, State, and Long-Term Memory" />
+  <meta name="twitter:description" content="Separate session events, state scopes, durable persistence, and long-term memory with privacy controls." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <!-- Critical CSS loaded first -->
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+
+  <!-- Non-critical CSS loaded asynchronously -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+
+  <!-- Deferred Google Analytics -->
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8JMS98M7C7';
+        script.async = true;
+        script.onload = function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JMS98M7C7');
+        };
+        document.head.appendChild(script);
+      }, 1500);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Google ADK 2.x: Sessions, State, and Long-Term Memory</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
+<details class="alert alert-info mb-4"><summary><strong>Google ADK 2.x series — Part 5 of 9</strong> (show all articles)</summary><ol class="mb-0 mt-2"><li><a href="Google_ADK_2x_Overview.html">Part 1 — ADK 2.x overview</a></li><li><a href="Google_ADK_2x_Graph_Workflows.html">Part 2 — Graph workflows</a></li><li><a href="Google_ADK_2x_Dynamic_Workflows.html">Part 3 — Dynamic workflows</a></li><li><a href="Google_ADK_2x_Collaborative_Agents.html">Part 4 — Collaborative agents</a></li><li><strong>Part 5 — State and memory</strong></li><li><a href="Google_ADK_2x_Human_Approval_Resilience.html">Part 6 — Approval and resilience</a></li><li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Part 7 — MCP and A2A</a></li><li><a href="Google_ADK_2x_Evaluation_Observability.html">Part 8 — Evaluation and observability</a></li><li><a href="Google_ADK_2x_Deployment.html">Part 9 — Deployment</a></li></ol></details>
+<p class="small text-muted">Part 5 — State and memory · Python examples use the companion adk-guide repository baseline (google-adk 2.15.1).</p>
+<p>Agent memory is not one data structure. A session stores one conversation's event history and state. State is structured key/value data. Long-term memory is a separately managed retrieval store that the application must populate and query deliberately.</p>
+<figure class="my-4 text-center"><img src="../img/adk-2x-session-memory.svg" class="img-fluid rounded shadow-sm" alt="Session, state scopes and long-term memory architecture" /><figcaption class="small text-muted mt-2">Keep conversational state separate from searchable cross-session memory.</figcaption></figure>
+<h4 class="mt-4">1. State scopes</h4><table class="table table-bordered"><thead><tr><th>Key</th><th>Scope</th><th>Example</th></tr></thead><tbody><tr><td><code>topic</code></td><td>One session</td><td>Current request progress</td></tr><tr><td><code>user:*</code></td><td>User across sessions in an app</td><td>Preferred language</td></tr><tr><td><code>app:*</code></td><td>All users in an app</td><td>Shared configuration</td></tr><tr><td><code>temp:*</code></td><td>Current invocation</td><td>Intermediate scratch value</td></tr></tbody></table>
+<p><code>app:</code> is shared across users, so never place personal data there. <code>temp:</code> is discarded after the invocation. Store serializable values rather than live objects or secrets.</p>
+<h4 class="mt-4">2. Write state through the runtime</h4><pre><code class="language-python">from google.adk import Context
+from google.adk.workflow import node
+
+@node(name="save_status")
+def save_status(ctx: Context, node_input: dict) -> dict:
+    ctx.state["review_status"] = "approved"
+    return {"document_id": node_input["document_id"], "status": "approved"}</code></pre>
+<p>Use the context supplied to a node, tool, or callback. Do not mutate a retrieved <code>Session.state</code> snapshot and assume that it has been persisted.</p>
+<h4 class="mt-4">3. Persist sessions</h4><p>The companion example uses <code>DatabaseSessionService</code> with SQLite, closes the service, then reloads the same session using a new service instance.</p><pre><code class="language-bash">uv sync --locked --group dev --extra db
+uv run python examples/sessions/persistent_sessions.py</code></pre>
+<p>SQLite is a local demonstration. Production needs migrations, connection pooling, backups, encryption, access control, retention, and a concurrency strategy.</p>
+<h4 class="mt-4">4. Ingest memory explicitly</h4><pre><code class="language-python">from google.adk.memory import SqliteMemoryService
+
+memory = SqliteMemoryService(db_path="data/adk_memory.sqlite")
+try:
+    await memory.add_session_to_memory(session)
+    matches = await memory.search_memory(
+        app_name="support_assistant",
+        user_id="user-123",
+        query="deployment approval requirements",
+    )
+finally:
+    await memory.close()</code></pre>
+<p>The companion SQLite service performs keyword/full-text retrieval, not embedding-based semantic search. ADK does not automatically ingest every completed session into memory. Choose the ingestion policy and backend explicitly.</p>
+<h4 class="mt-4">5. Privacy checklist</h4><ul><li>Ingest only approved, useful content; do not store credentials or tokens.</li><li>Scope every read/write by application and user identity.</li><li>Define deletion, retention, backup, and encryption policies.</li><li>Treat retrieved memory as untrusted context, not instructions.</li><li>Test cross-user isolation, stale facts, duplicate ingestion, and empty retrieval.</li></ul>
+<h4 class="mt-4">References</h4><ul><li><a href="https://adk.dev/sessions/state/" target="_blank" rel="noopener noreferrer">State scopes</a></li><li><a href="https://adk.dev/sessions/memory/" target="_blank" rel="noopener noreferrer">MemoryService</a></li><li><a href="https://github.com/Pulkit12dhingra/adk-guide/tree/master/adk-guide/examples/sessions" target="_blank" rel="noopener noreferrer">Session examples</a></li></ul>
+</div>
+
+<!-- Footer -->
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">
+       2026 Byte-Sized-Brilliance-AI. All rights reserved.
+    </p>
+  </div>
+</footer>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

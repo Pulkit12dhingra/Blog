@@ -1,0 +1,144 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Overview.html" />
+  <meta name="description" content="Understand ADK 2.x architecture, choose the right orchestration style, and plan a safe migration from ADK 1.x." />
+  <title>Understanding ADK 2.x: The Workflow Runtime and Migration Path | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <!-- Preconnect to external domains -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Understanding ADK 2.x: The Workflow Runtime and Migration Path" />
+  <meta property="og:description" content="Understand ADK 2.x architecture, choose the right orchestration style, and plan a safe migration from ADK 1.x." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Overview.html" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Understanding ADK 2.x: The Workflow Runtime and Migration Path" />
+  <meta name="twitter:description" content="Understand ADK 2.x architecture, choose the right orchestration style, and plan a safe migration from ADK 1.x." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <!-- Critical CSS loaded first -->
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+
+  <!-- Non-critical CSS loaded asynchronously -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+
+  <!-- Deferred Google Analytics -->
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8JMS98M7C7';
+        script.async = true;
+        script.onload = function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JMS98M7C7');
+        };
+        document.head.appendChild(script);
+      }, 1500);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Understanding ADK 2.x: The Workflow Runtime and Migration Path</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
+<details class="alert alert-info mb-4"><summary><strong>Google ADK 2.x series — Part 1 of 9</strong> (show all articles)</summary><ol class="mb-0 mt-2"><li><strong>Part 1 — ADK 2.x overview</strong></li><li><a href="Google_ADK_2x_Graph_Workflows.html">Part 2 — Graph workflows</a></li><li><a href="Google_ADK_2x_Dynamic_Workflows.html">Part 3 — Dynamic workflows</a></li><li><a href="Google_ADK_2x_Collaborative_Agents.html">Part 4 — Collaborative agents</a></li><li><a href="Google_ADK_2x_State_Sessions_Memory.html">Part 5 — State and memory</a></li><li><a href="Google_ADK_2x_Human_Approval_Resilience.html">Part 6 — Approval and resilience</a></li><li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Part 7 — MCP and A2A</a></li><li><a href="Google_ADK_2x_Evaluation_Observability.html">Part 8 — Evaluation and observability</a></li><li><a href="Google_ADK_2x_Deployment.html">Part 9 — Deployment</a></li></ol></details>
+<p class="small text-muted">Part 1 — ADK 2.x overview · Python examples use the companion adk-guide repository baseline (google-adk 2.15.1).</p>
+<p>ADK 2.x changes how agent applications express orchestration. The key shift is to separate the model's reasoning from the application's execution plan. Agents still interpret requests and use tools; the Workflow Runtime coordinates nodes, dependencies, routing, state, pause/resume, and execution lifecycle.</p>
+<figure class="my-4 text-center"><img src="../img/adk-2x-runtime-overview.svg" class="img-fluid rounded shadow-sm" alt="ADK 2.x runtime architecture diagram" /><figcaption class="small text-muted mt-2">Orchestration, execution, state, and operations are distinct layers.</figcaption></figure>
+<h4 class="mt-4">1. What ADK 2.x adds</h4><ul><li><strong>Graph workflows:</strong> declared nodes and edges for static paths, joins, and conditional routes.</li><li><strong>Dynamic workflows:</strong> Python control flow and runtime scheduling through <code>ctx.run_node()</code>.</li><li><strong>Collaborative agents:</strong> coordinator/sub-agent patterns with explicit chat, task, and single-turn modes.</li><li><strong>Task API:</strong> delegated work can use typed input/output schemas and the built-in <code>finish_task</code> completion mechanism.</li><li><strong>Runtime capabilities:</strong> state, retries, timeouts, human input, and workflow-aware pause/resume.</li></ul>
+<h4 class="mt-4">2. Choose the orchestration model</h4><table class="table table-bordered"><thead><tr><th>Requirement</th><th>Recommended pattern</th></tr></thead><tbody><tr><td>Known sequence, parallel branches, explicit routes</td><td>Graph workflow</td></tr><tr><td>Variable steps or loops selected at runtime</td><td>Dynamic workflow</td></tr><tr><td>Model-led delegation among specialists</td><td>Collaborative agents</td></tr><tr><td>Delegated task may need clarification and structured completion</td><td><code>mode="task"</code></td></tr><tr><td>Bounded one-shot delegated work</td><td><code>mode="single_turn"</code></td></tr></tbody></table>
+<h4 class="mt-4">3. Minimal workflow example</h4><pre><code class="language-python">from google.adk import Agent, Workflow
+
+researcher = Agent(
+    name="researcher",
+    model="gemini-2.5-flash",
+    instruction="Research the supplied topic and return concise notes.",
+)
+writer = Agent(
+    name="writer",
+    model="gemini-2.5-flash",
+    instruction="Turn the supplied notes into a clear technical summary.",
+)
+
+root_workflow = Workflow(
+    name="research_and_write",
+    edges=[("START", researcher, writer)],
+)</code></pre>
+<p>This shows the core composition only. A deployable application also needs a Runner, session service, credentials, validation, evaluation, and operational controls. See <a href="Google_ADK_2x_Graph_Workflows.html">Part 2</a> for graph patterns.</p>
+<h4 class="mt-4">4. Agent Config is an additional authoring option</h4><p>Agent Config defines agents using YAML and is useful when configuration should be reviewed separately from Python. It is not exclusive to ADK 2.0: official documentation lists Python support from ADK 1.11.0.</p><pre><code class="language-yaml">name: support_agent
+model: gemini-2.5-flash
+description: Answers support policy questions.
+instruction: |
+  Answer only from the supplied support policy.
+  If evidence is missing, say so.</code></pre><p>See the <a href="https://adk.dev/agents/config/" target="_blank" rel="noopener noreferrer">Agent Config guide</a> for current loading and syntax options.</p>
+<h4 class="mt-4">5. Migration checklist</h4><ol><li>Pin the existing ADK, model SDK, and optional integration versions.</li><li>Review the official <a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">2.0 migration guide</a> for event schema, callback, exception, and runtime changes.</li><li>Plan replacements for Python/TypeScript <code>SequentialAgent</code>, <code>ParallelAgent</code>, and <code>LoopAgent</code>, which are deprecated in favour of graph workflows.</li><li>Audit custom agents, event consumers, session stores, and callbacks for assumptions about the 1.x execution model.</li><li>Re-test state persistence and event serialization with the new runtime.</li><li>Compare tool trajectories, final responses, latency, and token usage against versioned evaluation baselines.</li><li>Roll out gradually with rollback and data compatibility plans.</li></ol>
+<div class="alert alert-warning"><strong>Compatibility is not migration-free.</strong> Custom storage schemas and custom agent subclasses deserve particular attention.</div>
+<h4 class="mt-4">6. Reproducibility baseline</h4><p>Companion examples in <a href="https://github.com/Pulkit12dhingra/adk-guide" target="_blank" rel="noopener noreferrer">adk-guide</a> are locked to <code>google-adk==2.15.1</code> and <code>google-genai==2.34.0</code>. This is the tested baseline for this series, not a claim that it is the newest release.</p><pre><code class="language-bash">git clone https://github.com/Pulkit12dhingra/adk-guide.git
+cd adk-guide/adk-guide
+uv sync --locked --group dev</code></pre>
+<h4 class="mt-4">Conclusion</h4><p>Think of agents as reasoning components and the Workflow Runtime as the execution coordinator. The next articles move from static graphs to dynamic scheduling, structured delegation, durable state, integrations, evaluation, and deployment.</p>
+<h4 class="mt-4">References</h4><ul><li><a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">ADK 2.0 and migration guide</a></li><li><a href="https://adk.dev/workflows/" target="_blank" rel="noopener noreferrer">Workflow concepts</a></li><li><a href="https://adk.dev/agents/config/" target="_blank" rel="noopener noreferrer">Agent Config</a></li></ul>
+</div>
+
+<!-- Footer -->
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">
+       2026 Byte-Sized-Brilliance-AI. All rights reserved.
+    </p>
+  </div>
+</footer>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

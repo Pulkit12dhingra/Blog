@@ -100,6 +100,7 @@
   <div class="alert alert-warning mb-4">
     <strong>Version and migration note:</strong>
     <p class="mb-0">This page is preserved as part of the original Google ADK tutorial series. Its examples reflect the API and execution model used when the article was written; check the <a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">official ADK 2.0 migration guide</a> before applying snippets to a current project.</p>
+    <p class="mb-0 mt-2">For the current framework and updated examples, start with the <a href="Google_ADK_2x_Overview.html">new Google ADK 2.x series</a>.</p>
   </div>
 <p>
     By this point in the series you can build agents, wire sub-agents together, run sequential pipelines, iterate with loop agents, and fire parallel research teams. This final post covers everything that lives <em>outside</em> the agent graph itself: swapping in different LLMs, persisting memory across sessions, deploying to production on GCP, measuring your agent's quality, and a tour of the remaining ADK features worth knowing.
@@ -550,7 +551,7 @@ gcloud services enable cloudbuild.googleapis.com
 adk deploy cloud_run \
   --project=my-gcp-project \
   --region=us-central1 \
-  --service-name=my-agent-service \
+  --service_name=my-agent-service \
   my_agent_folder/
   </code></pre>
   <p>
@@ -560,7 +561,7 @@ adk deploy cloud_run \
     <li>Build a Docker image using Cloud Build</li>
     <li>Push it to Google Artifact Registry</li>
     <li>Deploy the image to Cloud Run</li>
-    <li>Print the public HTTPS URL of your agent service</li>
+    <li>Print the HTTPS URL of your agent service</li>
   </ol>
   <pre><code class="language-python">
 # The deployed service exposes a standard ADK REST API:
@@ -585,9 +586,10 @@ Content-Type: application/json
 adk deploy cloud_run \
   --project=my-gcp-project \
   --region=us-central1 \
-  --service-name=my-agent-service \
-  --set-env-vars="GOOGLE_API_KEY=your_key,ENV=production" \
-  my_agent_folder/
+  --service_name=my-agent-service \
+  my_agent_folder/ -- \
+  --set-env-vars="ENV=production" \
+  --no-allow-unauthenticated
   </code></pre>
 
   <div class="alert alert-warning mt-2">
@@ -598,18 +600,19 @@ adk deploy cloud_run \
 # Store your key in Secret Manager first
 echo -n "your_api_key" | gcloud secrets create GOOGLE_API_KEY --data-file=-
 
-# Reference it during deploy
+# Pass gcloud-only flags after the -- separator
 adk deploy cloud_run \
   --project=my-gcp-project \
   --region=us-central1 \
-  --service-name=my-agent-service \
+  --service_name=my-agent-service \
+  my_agent_folder/ -- \
   --set-secrets="GOOGLE_API_KEY=GOOGLE_API_KEY:latest" \
-  my_agent_folder/
+  --no-allow-unauthenticated
   </code></pre>
 
   <h4 class="mt-4">Option B: Deploy to Vertex AI Agent Engine</h4>
   <p>
-    Agent Engine is Google's fully managed runtime for ADK agents. It handles session persistence, scaling, monitoring, and authentication automatically. You upload your agent code; Google runs it.
+    Agent Engine is Google's managed runtime for ADK agents. It provides managed hosting, but persistence, authentication, and supported service integrations depend on the selected deployment configuration. Verify the current platform behaviour rather than assuming every service is automatically durable.
   </p>
   <pre><code class="language-python">
 adk deploy agent_engine \
@@ -618,7 +621,7 @@ adk deploy agent_engine \
   my_agent_folder/
   </code></pre>
   <p>
-    Agent Engine automatically uses <code>VertexAiSessionService</code> for session storage  no database configuration needed. It also integrates with Cloud Trace, Cloud Logging, and Cloud Monitoring out of the box.
+    Configure the session, artifact, and memory service URIs supported by the deployment target. Do not assume a default in-memory service is durable across instance restarts; consult the current <a href="https://adk.dev/deploy/" target="_blank" rel="noopener noreferrer">deployment documentation</a> for service-specific behaviour.
   </p>
 
   <h5>Programmatic deployment (for CI/CD)</h5>
@@ -736,17 +739,12 @@ print(response)
 
   <h4 class="mt-4">Running the Evaluation</h4>
   <pre><code class="language-python">
-# Basic eval run
-adk eval my_agent_folder/ eval_data.json
-
-# Save results to a file
-adk eval my_agent_folder/ eval_data.json --output=eval_results.json
-
-# Run with verbose output (shows each query result)
-adk eval my_agent_folder/ eval_data.json --verbose
+# Run the evaluation set and print detailed results
+adk eval my_agent_folder/ eval_data.json --print_detailed_results
   </code></pre>
 
-  <h5>Sample output</h5>
+  <h5>Illustrative output (not a reproduced run)</h5>
+  <p class="small text-muted">The figures below are retained only to explain the shape of an evaluation report. They are not measured results and should not be used as a quality baseline.</p>
   <pre><code class="language-python">
 ADK Evaluation Report
 =====================
@@ -798,33 +796,16 @@ All cases passed.
   </p>
   <pre><code class="language-python">
 from google.adk.evaluation import AgentEvaluator
+import pytest
 
-evaluator = AgentEvaluator()
-
-# Load your test cases
-test_cases = [
-    {
-        "query": "What is 15 * 7?",
-        "expected_tool_use": [{"tool_name": "calculate", "tool_input": {"expression": "15 * 7"}}],
-        "reference": "105",
-    },
-]
-
-# Run evaluation
-results = evaluator.evaluate(
-    agent_module="my_agent_folder",
-    eval_dataset=test_cases,
-)
-
-# Check results and fail CI if below threshold
-tool_accuracy = results["tool_use_accuracy"]
-response_sim = results["response_similarity"]
-
-print(f"Tool accuracy: {tool_accuracy:.1%}")
-print(f"Response similarity: {response_sim:.2f}")
-
-if tool_accuracy < 0.90 or response_sim < 0.75:
-    raise SystemExit("Agent quality below threshold  deployment blocked.")
+@pytest.mark.asyncio
+async def test_agent_against_recorded_eval_set():
+    await AgentEvaluator.evaluate(
+        agent_module="my_agent_folder",
+        eval_dataset_file_path_or_dir=(
+            "my_agent_folder/my_agent_eval_set.evalset.json"
+        ),
+    )
   </code></pre>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
@@ -1031,7 +1012,7 @@ curl -X POST http://localhost:8000/run \
   <!-- ── Auth for external tools ────────────────────────────────────── -->
   <h4 class="mt-4">Authentication for External Tools</h4>
   <p>
-    When your tools need to call external APIs that require authentication  OAuth 2.0, API keys, service accounts  ADK provides a structured way to handle credentials via <code>ToolAuthContext</code>. This keeps credentials out of your tool code and out of the conversation history.
+    When a tool needs external API authentication, ADK's <code>ToolContext</code> exposes state and authentication helpers such as <code>request_credential()</code> and <code>get_auth_response()</code>. The code below is a simpler environment-variable example; it does not implement ADK's interactive OAuth flow. For managed OAuth/OIDC, follow the <a href="https://adk.dev/tools/authentication/" target="_blank" rel="noopener noreferrer">current ADK authentication guide</a>.
   </p>
   <pre><code class="language-python">
 import os

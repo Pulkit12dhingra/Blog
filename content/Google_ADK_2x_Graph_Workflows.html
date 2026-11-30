@@ -1,0 +1,505 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Graph_Workflows.html" />
+  <meta name="description" content="Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops." />
+  <title>Google ADK 2.x: Building Graph-Based Workflows with Python | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <!-- Preconnect to external domains -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Google ADK 2.x: Building Graph-Based Workflows with Python" />
+  <meta property="og:description" content="Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Graph_Workflows.html" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Google ADK 2.x: Building Graph-Based Workflows with Python" />
+  <meta name="twitter:description" content="Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <!-- Critical CSS loaded first -->
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+
+  <!-- Non-critical CSS loaded asynchronously -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+
+  <!-- Deferred Google Analytics -->
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8JMS98M7C7';
+        script.async = true;
+        script.onload = function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JMS98M7C7');
+        };
+        document.head.appendChild(script);
+      }, 1500);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Google ADK 2.x: Building Graph-Based Workflows with Python</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+
+  <details class="alert alert-info mb-4"><summary><strong>Google ADK 2.x series — Part 2 of 9</strong> (show all articles)</summary><ol class="mb-0 mt-2"><li><a href="Google_ADK_2x_Overview.html">Part 1 — ADK 2.x overview</a></li><li><strong>Part 2 — Graph workflows</strong></li><li><a href="Google_ADK_2x_Dynamic_Workflows.html">Part 3 — Dynamic workflows</a></li><li><a href="Google_ADK_2x_Collaborative_Agents.html">Part 4 — Collaborative agents</a></li><li><a href="Google_ADK_2x_State_Sessions_Memory.html">Part 5 — State and memory</a></li><li><a href="Google_ADK_2x_Human_Approval_Resilience.html">Part 6 — Approval and resilience</a></li><li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Part 7 — MCP and A2A</a></li><li><a href="Google_ADK_2x_Evaluation_Observability.html">Part 8 — Evaluation and observability</a></li><li><a href="Google_ADK_2x_Deployment.html">Part 9 — Deployment</a></li></ol></details>
+  <div class="my-4 text-center"><img src="../img/adk-2x-graph-patterns.svg" class="img-fluid rounded shadow-sm" alt="Sequential, parallel, conditional, and bounded-loop workflow graph patterns" /><p class="small text-muted mt-2">Common graph structures: sequential, fan-out/fan-in, conditional routing, and bounded loops.</p></div>
+
+  <p>
+    A multi-step agent application often needs more than a model deciding what to do next. Some steps should always run in order. Independent tasks should run concurrently. Certain requests should follow different paths, and iterative work needs a clear stopping condition. Those are workflow problems: they need an execution plan that is understandable, testable, and separate from the model's reasoning.
+  </p>
+
+  <p>
+    Google ADK 2.x introduces a graph-based <strong>Workflow</strong> runtime for expressing that plan. Instead of representing every deterministic sequence as a hierarchy of special-purpose workflow agents, we define nodes for the work and edges for the transitions. A node can be a Python function, an agent, a tool, or another workflow. The runtime schedules nodes when their dependencies are satisfied, including parallel branches and conditional routes.
+  </p>
+
+  <p>
+    We'll build four patterns with the current Python API: a sequential pipeline, parallel fan-out/fan-in, conditional routing, and a bounded refinement loop. The examples use deterministic Python functions, so they can be run and tested without model credentials. The complete implementation is in the <a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/examples/workflows/workflow_patterns.py" target="_blank" rel="noopener noreferrer">adk-guide workflow example</a>.
+  </p>
+
+  <h4 class="mt-4">1. What a workflow graph represents</h4>
+  <p>
+    A workflow graph describes three things: <strong>the work</strong> (nodes), <strong>the dependencies</strong> (edges), and <strong>the values passed between steps</strong> (node inputs and outputs). This is more expressive than a fixed sequence because the same graph can include parallel branches, conditional routes, and bounded cycles.
+  </p>
+  <ul>
+    <li><strong>Node:</strong> one unit of work, such as a Python function or an LLM agent.</li>
+    <li><strong>Edge:</strong> a dependency that says which node can run after another.</li>
+    <li><strong>START:</strong> the entry point used to connect the first node or nodes.</li>
+    <li><strong>JoinNode:</strong> a synchronization point that waits for its incoming branches and combines their outputs for the next step.</li>
+    <li><strong>Context:</strong> the workflow execution context. A routing function can set <code>ctx.route</code> to select a conditional edge.</li>
+  </ul>
+
+  <p>
+    A useful distinction: a workflow is a directed graph, but it is not necessarily a directed acyclic graph. A conditional edge can form a loop when the route has a well-defined exit. An unconditional cycle is rejected because it has no declared way to finish.
+  </p>
+
+  <p>
+    Python functions can be used directly as nodes. ADK wraps them as function nodes and passes the previous node's output through the <code>node_input</code> parameter. Type annotations help ADK infer input and output schemas; compatible types are important when connecting nodes. The <code>@node</code> decorator is optional and is useful when you need to configure a node with settings such as a timeout or retry policy.
+  </p>
+
+  <h4 class="mt-4">2. Set up a reproducible environment</h4>
+  <p>
+    The examples in <code>adk-guide</code> target Python 3.11 or newer. The repository lockfile resolved <code>google-adk==2.15.1</code> and <code>google-genai==2.34.0</code> when this article was verified. Use the committed lockfile rather than installing an unconstrained latest version when reproducing the results.
+  </p>
+  <pre><code class="language-bash">git clone https://github.com/Pulkit12dhingra/adk-guide.git
+cd adk-guide/adk-guide
+
+# Install the locked core and development dependencies
+uv sync --locked --group dev</code></pre>
+  <p>
+    No API key is required for the graph examples in this article. They use local Python functions and an in-memory session service. Model-backed workflow nodes are useful too, but we will keep the first walkthrough deterministic so that graph execution can be tested independently of a provider.
+  </p>
+
+  <h4 class="mt-4">3. Build a sequential pipeline</h4>
+  <p>
+    Start with a three-step release-planning pipeline. The first function normalizes the request, the second converts it into a small plan, and the third formats the result. Each step receives the output from the step before it.
+  </p>
+  <pre><code class="language-python">from typing import Any
+
+from google.adk.workflow import START, Workflow
+
+
+def normalize_request(node_input: str) -> str:
+    return " ".join(node_input.split())
+
+
+def create_plan(node_input: str) -> dict[str, Any]:
+    return {
+        "request": node_input,
+        "steps": [
+            "understand requirements",
+            "identify dependencies",
+            "deliver result",
+        ],
+    }
+
+
+def render_plan(node_input: dict[str, Any]) -> str:
+    steps = " -> ".join(node_input["steps"])
+    return f"Plan for: {node_input['request']}\nSteps: {steps}"
+
+
+workflow = Workflow(
+    name="sequential_plan_workflow",
+    edges=[(START, normalize_request, create_plan, render_plan)],
+)</code></pre>
+  <p>
+    The tuple in <code>edges</code> is a compact way to declare a chain. ADK interprets each adjacent pair as a dependency: <code>START</code> leads to <code>normalize_request</code>, whose output becomes the input to <code>create_plan</code>, and so on. The functions remain ordinary Python and can be unit-tested without invoking the workflow runtime.
+  </p>
+  <p>
+    Notice that the plan is passed as a structured dictionary, not written into a shared conversation transcript and later recovered by parsing text. Explicit outputs make the data contract between steps easier to inspect and test.
+  </p>
+
+  <h4 class="mt-4">4. Run independent branches in parallel</h4>
+  <p>
+    Now imagine that a request needs three independent analyses: count its words, extract keywords, and create an uppercase version. None of these tasks depends on the output of another, so a sequential chain would add unnecessary waiting. Put the three functions in a tuple to fan out from the same predecessor, then use a <code>JoinNode</code> to wait for all branches before aggregation.
+  </p>
+  <pre><code class="language-python">from typing import Any
+
+from google.adk.workflow import START, JoinNode, Workflow
+
+
+def count_words(node_input: str) -> int:
+    return len(node_input.split())
+
+
+def extract_keywords(node_input: str) -> list[str]:
+    ignored = {"the", "and", "for", "with", "from", "that", "this"}
+    return list(
+        dict.fromkeys(
+            word.strip(".,!?;:").lower()
+            for word in node_input.split()
+            if len(word.strip(".,!?;:")) > 3
+            and word.strip(".,!?;:").lower() not in ignored
+        )
+    )
+
+
+def uppercase_text(node_input: str) -> str:
+    return node_input.upper()
+
+
+def combine_analysis(node_input: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "word_count": node_input["count_words"],
+        "keywords": node_input["extract_keywords"],
+        "uppercase": node_input["uppercase_text"],
+    }
+
+
+join = JoinNode(
+    name="analysis_join",
+    description="Waits for all analysis branches.",
+)
+
+workflow = Workflow(
+    name="parallel_analysis_workflow",
+    edges=[
+        (
+            START,
+            (count_words, extract_keywords, uppercase_text),
+            join,
+            combine_analysis,
+        )
+    ],
+    max_concurrency=3,
+)</code></pre>
+  <p>
+    The join receives the completed branch outputs as a mapping keyed by node name. The aggregation function can therefore refer to <code>count_words</code>, <code>extract_keywords</code>, and <code>uppercase_text</code> without relying on whichever branch happened to finish first. <code>max_concurrency</code> caps the number of graph-scheduled nodes running at the same time; it is a resource limit, not a promise that every workload will become faster.
+  </p>
+  <p>
+    Avoid having parallel branches write competing values to the same mutable state key. Prefer independent outputs and combine them after the join. This makes dependencies explicit and avoids order-dependent results.
+  </p>
+
+  <h4 class="mt-4">5. Add conditional routing</h4>
+  <p>
+    Some workflows need to choose a path based on the input. A function node can inspect its input, set <code>ctx.route</code>, and return a result. The outgoing edge map connects route names to the functions that should run. Include <code>DEFAULT_ROUTE</code> when you want a fallback for an unrecognised route.
+  </p>
+  <pre><code class="language-python">from google.adk import Context
+from google.adk.workflow import DEFAULT_ROUTE, START, Workflow
+
+
+def classify_priority(ctx: Context, node_input: str) -> str:
+    text = node_input.casefold()
+    if any(
+        term in text
+        for term in ("urgent", "outage", "cannot access", "security incident")
+    ):
+        ctx.route = "urgent"
+        return "Request classified as urgent."
+
+    ctx.route = "standard"
+    return "Request classified as standard."
+
+
+def escalate_urgent(node_input: str) -> str:
+    return f"URGENT REVIEW REQUIRED: {node_input}"
+
+
+def handle_standard(node_input: str) -> str:
+    return f"STANDARD QUEUE: {node_input}"
+
+
+def handle_unclassified(node_input: str) -> str:
+    return f"MANUAL TRIAGE: {node_input}"
+
+
+workflow = Workflow(
+    name="priority_routing_workflow",
+    edges=[
+        (
+            START,
+            classify_priority,
+            {
+                "urgent": escalate_urgent,
+                "standard": handle_standard,
+                DEFAULT_ROUTE: handle_unclassified,
+            },
+        )
+    ],
+)</code></pre>
+  <p>
+    This example deliberately uses a deterministic rule rather than an LLM classifier. That makes the routing behaviour reproducible and lets us test the graph separately from model quality. In an application, an agent could classify a request and emit a structured result, while the graph still owns the deterministic routing and downstream execution.
+  </p>
+
+  <h4 class="mt-4">6. Model iteration as a bounded conditional cycle</h4>
+  <p>
+    A refinement workflow can return to an earlier node when a quality gate says more work is needed. The important part is the explicit counter and exit route. In this example, the draft is refined twice and then sent to the final node.
+  </p>
+  <pre><code class="language-python">from typing import Any
+
+from google.adk import Context
+from google.adk.workflow import START, Workflow
+
+
+def start_draft(node_input: str) -> dict[str, Any]:
+    return {"text": " ".join(node_input.split()), "iterations": 0}
+
+
+def refine_draft(node_input: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "text": f"{node_input['text']} [refined]",
+        "iterations": node_input["iterations"] + 1,
+    }
+
+
+def quality_gate(
+    ctx: Context,
+    node_input: dict[str, Any],
+) -> dict[str, Any]:
+    ctx.route = "revise" if node_input["iterations"] < 2 else "complete"
+    return node_input
+
+
+def finalise_draft(node_input: dict[str, Any]) -> str:
+    return (
+        f"{node_input['text']}\n"
+        f"Refinement passes: {node_input['iterations']}"
+    )
+
+
+workflow = Workflow(
+    name="bounded_refinement_workflow",
+    edges=[
+        (
+            START,
+            start_draft,
+            quality_gate,
+            {
+                "revise": refine_draft,
+                "complete": finalise_draft,
+            },
+        ),
+        (refine_draft, quality_gate),
+    ],
+)</code></pre>
+  <p>
+    The edge from <code>refine_draft</code> returns to <code>quality_gate</code>, creating a cycle. It is safe here because the gate changes its route when the counter reaches the configured bound. Do not rely on a prompt instruction such as "stop after a few attempts" as the only termination control. The limit belongs in executable logic and should have a test.
+  </p>
+
+  <h4 class="mt-4">7. Execute a workflow with the ADK Runner</h4>
+  <p>
+    A <code>Workflow</code> is itself an executable node, so it is passed to the ADK <code>Runner</code> in the same way as an agent. The repository helper below creates an in-memory session, runs the workflow, and collects emitted node outputs.
+  </p>
+  <pre><code class="language-python">import asyncio
+
+from google.adk.workflow import Workflow
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+
+
+async def run_workflow(workflow: Workflow, prompt: str) -> list[str]:
+    session_service = InMemorySessionService()
+    session = await session_service.create_session(
+        app_name="workflow_demo",
+        user_id="workflow_reader",
+    )
+    runner = Runner(
+        node=workflow,
+        app_name="workflow_demo",
+        session_service=session_service,
+    )
+
+    outputs = []
+    async for event in runner.run_async(
+        user_id="workflow_reader",
+        session_id=session.id,
+        new_message=types.Content(
+            role="user",
+            parts=[types.Part(text=prompt)],
+        ),
+    ):
+        if event.output is not None:
+            outputs.append(str(event.output))
+
+    return outputs
+
+
+# Example:
+# outputs = asyncio.run(run_workflow(workflow, "Build a release plan"))
+# print(outputs[-1])</code></pre>
+  <p>
+    The full repository implementation uses this same runner pattern for all four workflows. The workflow tests assert both the final result and the number of outputs emitted, which helps catch a graph that returns the right text while accidentally skipping or repeating a step.
+  </p>
+
+  <h4 class="mt-4">8. Validate behaviour with tests</h4>
+  <p>
+    A graph that constructs successfully is not necessarily correct for every input. Construction-time validation can catch structural problems such as unreachable nodes, but it cannot prove that a routing function will emit the route your application expects or that an aggregation step handles every branch result. Test those behaviours explicitly.
+  </p>
+  <p>From the Python project directory, run:</p>
+  <pre><code class="language-bash">uv run --locked python examples/workflows/workflow_patterns.py
+
+uv run --locked python -m pytest tests/test_workflow_patterns.py -q
+
+uv run --locked ruff check examples/workflows/workflow_patterns.py tests/test_workflow_patterns.py
+uv run --locked ruff format --check examples/workflows/workflow_patterns.py tests/test_workflow_patterns.py</code></pre>
+  <p>
+    The current offline test module covers sequential hand-off, parallel joining, urgent and standard routes, bounded loop termination, graph construction, and rejection of an unreachable graph. In the locked environment used for this article, the targeted suite completed with <strong>7 passing tests</strong>; Ruff lint and formatting checks also passed.
+  </p>
+
+  <p>
+    The example output is deterministic. A shortened excerpt from the local run looks like this:
+  </p>
+  <pre><code class="language-text">=== Sequential ===
+Plan for: Build a reliable release plan
+Steps: understand requirements -> identify dependencies -> deliver result
+
+=== Conditional routing ===
+URGENT REVIEW REQUIRED: Request classified as urgent.
+
+=== Bounded loop ===
+A concise explanation of workflow graphs [refined] [refined]
+Refinement passes: 2</code></pre>
+  <p>
+    The parallel example also reports the word count, extracted keywords, and uppercase text after all three branches have completed. The output order in the example is for readability; do not use branch completion order as an application-level dependency.
+  </p>
+
+  <h4 class="mt-4">9. When should a workflow contain an agent?</h4>
+  <p>
+    The examples so far use Python functions to keep control flow predictable. ADK workflows can also include LLM agents as nodes. This is useful when one step needs language understanding or generation, while the surrounding graph controls what happens before and after it.
+  </p>
+  <p>
+    A single-turn agent is a good fit for a bounded step such as classification, extraction, or summarisation. A task-mode agent is appropriate when a step needs to interact with the user over multiple turns before it can hand a structured result to the next node. A chat-mode agent has different conversational semantics and belongs at the start of a workflow rather than in the middle of a node-input chain. See the official <a href="https://github.com/google/adk-python/blob/main/docs/guides/agents/llm_agent/single_turn.md" target="_blank" rel="noopener noreferrer">single-turn agent guide</a> for the mode details.
+  </p>
+  <p>
+    Keep the boundary clear: use the model for interpretation and generation, and use graph edges, typed outputs, and Python logic for deterministic orchestration. Tool calls still need least-privilege permissions, validation, timeouts, and approval controls where they can cause side effects. A graph makes the execution plan explicit; it does not automatically make every tool safe or every model output correct.
+  </p>
+
+  <h4 class="mt-4">10. Migrating from the older workflow agents</h4>
+  <p>
+    If you have followed the original ADK series, the concepts will look familiar. The migration is mainly about expressing orchestration in a general graph rather than choosing one of three fixed workflow wrappers.
+  </p>
+  <table class="table table-bordered table-striped">
+    <thead>
+      <tr><th>Older template pattern</th><th>Graph-based equivalent</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>SequentialAgent</code></td><td>A chain of nodes, for example <code>(START, step_a, step_b, step_c)</code></td></tr>
+      <tr><td><code>ParallelAgent</code></td><td>Parallel branches followed by a <code>JoinNode</code></td></tr>
+      <tr><td><code>LoopAgent</code></td><td>A conditional cycle with an explicit exit condition and bound</td></tr>
+      <tr><td>Custom routing agent</td><td>A function node that sets <code>Context.route</code> and declares conditional edges</td></tr>
+    </tbody>
+  </table>
+  <p>
+    The original tutorials remain available as historical references: <a href="Google_ADK_Sequential_Agent.html">sequential agents</a>, <a href="Google_ADK_Loop_Agent.html">loop agents</a>, and <a href="Google_ADK_Parallel_Agent.html">parallel agents</a>. They explain the older template API; use the graph patterns in this article for new ADK 2.x Python workflows.
+  </p>
+
+  <h4 class="mt-4">11. Practical design checklist</h4>
+  <ul>
+    <li>Give every node one clear responsibility and a documented input/output type.</li>
+    <li>Use explicit output values between nodes instead of parsing prior conversational text.</li>
+    <li>Use <code>JoinNode</code> when downstream work depends on all parallel branches.</li>
+    <li>Set a concurrency limit when the graph can schedule many branches.</li>
+    <li>Give every conditional cycle an executable termination condition and test its boundary.</li>
+    <li>Test expected routes, fallback routes, empty inputs, malformed outputs, and failure behaviour.</li>
+    <li>Keep side-effecting tools behind authorization, validation, idempotency, and confirmation controls where appropriate.</li>
+    <li>Use dynamic node execution when the set of steps cannot be declared up front; that is a separate pattern from a static graph.</li>
+  </ul>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>
+    ADK 2.x workflows make orchestration an explicit graph: functions and agents do the work, edges define dependencies, joins synchronize parallel branches, and conditional routes control decisions. That structure gives developers a clearer place to reason about data flow, test execution paths, and enforce boundaries.
+  </p>
+  <p>
+    This article covered the static graph patterns that form the foundation. The next tutorial will look at <strong>dynamic workflows</strong>, where a node can decide at runtime which additional work to schedule with <code>ctx.run_node()</code>.
+  </p>
+
+  <h4 class="mt-4">References and source code</h4>
+  <ul>
+    <li><a href="https://adk.dev/graphs/" target="_blank" rel="noopener noreferrer">Google ADK: Graph-based agent workflows</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/graph/index.md" target="_blank" rel="noopener noreferrer">ADK Python: Workflow graph guide</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/workflow/index.md" target="_blank" rel="noopener noreferrer">ADK Python: Workflow runtime</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/function_node/index.md" target="_blank" rel="noopener noreferrer">ADK Python: Function nodes</a></li>
+    <li><a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/examples/workflows/workflow_patterns.py" target="_blank" rel="noopener noreferrer">Complete runnable example in adk-guide</a></li>
+    <li><a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/tests/test_workflow_patterns.py" target="_blank" rel="noopener noreferrer">Offline workflow tests</a></li>
+  </ul>
+</div>
+
+
+<!-- Footer -->
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">
+       2026 Byte-Sized-Brilliance-AI. All rights reserved.
+    </p>
+  </div>
+</footer>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

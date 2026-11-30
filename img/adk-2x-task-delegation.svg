@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 450" role="img" aria-labelledby="title desc">
+<title id="title">ADK task delegation flow</title><desc id="desc">A coordinator agent calls a task-mode researcher with validated input. The task agent can ask the user for clarification, uses tools, returns through finish_task with a validated output schema, and hands the result back to the coordinator.</desc>
+<defs><style>.bg{fill:#f6f8fc}.p{fill:#fff;stroke:#71809a;stroke-width:2;rx:16}.a{fill:#e8f0ff;stroke:#3268bd;stroke-width:2;rx:12}.t{font:600 20px Arial;fill:#17243b}.s{font:16px Arial;fill:#42536d}.l{stroke:#536987;stroke-width:3;fill:none;marker-end:url(#ar)}</style><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6" fill="#536987"/></marker></defs>
+<rect class="bg" width="1100" height="450" rx="22"/>
+<rect class="a" x="40" y="165" width="200" height="110"/><text class="t" x="140" y="210" text-anchor="middle">Coordinator</text><text class="s" x="140" y="240" text-anchor="middle">Delegates by intent</text>
+<path class="l" d="M240 220 H340"/>
+<rect class="p" x="340" y="85" width="420" height="270"/><text class="t" x="550" y="125" text-anchor="middle">Task-mode sub-agent</text><rect class="a" x="390" y="155" width="150" height="70"/><text class="s" x="465" y="185" text-anchor="middle">Tools / reasoning</text><text class="s" x="465" y="208" text-anchor="middle">May ask questions</text><rect class="a" x="575" y="155" width="140" height="70"/><text class="s" x="645" y="185" text-anchor="middle">Clarification</text><text class="s" x="645" y="208" text-anchor="middle">if needed</text><path class="l" d="M540 190 H575"/><path class="l" d="M645 225 V270 H465 V225"/><rect class="a" x="470" y="285" width="160" height="50"/><text class="s" x="550" y="316" text-anchor="middle">finish_task()</text><path class="l" d="M465 225 V260 H550 V285"/>
+<path class="l" d="M760 220 H860"/>
+<rect class="a" x="860" y="165" width="200" height="110"/><text class="t" x="960" y="210" text-anchor="middle">Coordinator</text><text class="s" x="960" y="240" text-anchor="middle">Validated result</text>
+<text class="s" x="550" y="395" text-anchor="middle">input_schema → task execution → output_schema</text>
+</svg>

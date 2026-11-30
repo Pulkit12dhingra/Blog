@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 430" role="img" aria-labelledby="title desc">
+<title id="title">ADK MCP and A2A integration boundaries</title><desc id="desc">An ADK agent connects to MCP servers as tools and to remote A2A agents as delegated agents. MCP provides tool and resource access; A2A provides agent task collaboration. Both boundaries require authentication, allowlists, validation, timeouts and observability.</desc>
+<defs><style>.bg{fill:#f6f8fc}.p{fill:#fff;stroke:#71809a;stroke-width:2;rx:16}.b{fill:#e8f0ff;stroke:#3268bd;stroke-width:2;rx:12}.g{fill:#e5f5f2;stroke:#218777;stroke-width:2;rx:12}.y{fill:#fff3dd;stroke:#bd8426;stroke-width:2;rx:12}.t{font:600 22px Arial;fill:#17243b}.s{font:16px Arial;fill:#42536d}.l{stroke:#536987;stroke-width:3;fill:none;marker-end:url(#ar)}</style><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6" fill="#536987"/></marker></defs>
+<rect class="bg" width="1100" height="430" rx="22"/>
+<rect class="b" x="40" y="145" width="210" height="120"/><text class="t" x="145" y="190" text-anchor="middle">ADK Agent</text><text class="s" x="145" y="225" text-anchor="middle">Coordinator / client</text>
+<path class="l" d="M250 185 H390"/><path class="l" d="M250 225 H390"/>
+<rect class="g" x="390" y="55" width="280" height="125"/><text class="t" x="530" y="100" text-anchor="middle">MCP toolset</text><text class="s" x="530" y="135" text-anchor="middle">Tools • resources • prompts</text>
+<rect class="g" x="390" y="235" width="280" height="125"/><text class="t" x="530" y="280" text-anchor="middle">A2A client</text><text class="s" x="530" y="315" text-anchor="middle">Remote agent tasks</text>
+<path class="l" d="M670 115 H790"/><path class="l" d="M670 295 H790"/>
+<rect class="p" x="790" y="55" width="270" height="125"/><text class="t" x="925" y="100" text-anchor="middle">MCP Server</text><text class="s" x="925" y="135" text-anchor="middle">Constrained capabilities</text>
+<rect class="p" x="790" y="235" width="270" height="125"/><text class="t" x="925" y="280" text-anchor="middle">Remote Agent</text><text class="s" x="925" y="315" text-anchor="middle">Agent Card + tasks</text>
+<rect class="y" x="315" y="385" width="470" height="35"/><text class="s" x="550" y="409" text-anchor="middle">Trust boundary: auth • allowlists • validation • limits • logs</text>
+</svg>
