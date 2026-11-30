@@ -120,7 +120,7 @@ coordinator = Agent(
     instruction="Delegate research requests to researcher and summarise its result.",
     sub_agents=[researcher],
 )</code></pre>
-<p><code>search_internal_docs</code> is an application-owned dependency; replace it with a permission-checked search tool. Only the coordinator needs an explicit model when the child inherits from its nearest LLM-agent ancestor. The schema validates shape, not factual accuracy.</p>
+<p><code>search_internal_docs</code> is an application-owned dependency; replace it with a permission-checked search tool. The later <code>extract_text</code> name is likewise an application-owned tool in the abbreviated single-turn example. Only the coordinator needs an explicit model when the child inherits from its nearest LLM-agent ancestor. The schema validates shape, not factual accuracy.</p>
 <h4 class="mt-4">3. Single-turn specialists</h4><pre><code class="language-python">class SummaryOutput(BaseModel):
     summary: str
     word_count: int
