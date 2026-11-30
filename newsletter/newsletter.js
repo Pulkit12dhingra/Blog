@@ -8,8 +8,8 @@
   const date=typeof item.date==='string'?item.date:'',href=typeof item.href==='string'?item.href:'',match=href.match(pathPattern);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!match||match[1]!==date||Number.isNaN(Date.parse(date+'T12:00:00Z')))return null;
   if(typeof item.title!=='string'||!item.title.trim()||typeof item.summary!=='string'||!item.summary.trim())return null;
-  const minutes=Number(item.readingMinutes),words=Number(item.wordCount);
-  if(!Number.isInteger(minutes)||minutes<1||minutes>60||!Number.isInteger(words)||words<0)return null;
+  const minutes=item.readingMinutes,words=item.wordCount;
+  if(typeof minutes!=='number'||!Number.isInteger(minutes)||minutes<1||minutes>60||typeof words!=='number'||!Number.isInteger(words)||words<0)return null;
   const topics=Array.isArray(item.topics)?item.topics.filter(x=>typeof x==='string').slice(0,8):[];
   return {date,href,title:item.title,summary:item.summary,minutes,words,topics};
  }
