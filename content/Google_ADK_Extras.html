@@ -586,9 +586,10 @@ Content-Type: application/json
 adk deploy cloud_run \
   --project=my-gcp-project \
   --region=us-central1 \
-  --service-name=my-agent-service \
-  --set-env-vars="GOOGLE_API_KEY=your_key,ENV=production" \
-  my_agent_folder/
+  --service_name=my-agent-service \
+  my_agent_folder/ -- \
+  --set-secrets="GOOGLE_API_KEY=GOOGLE_API_KEY:latest" \
+  --no-allow-unauthenticated
   </code></pre>
 
   <div class="alert alert-warning mt-2">
