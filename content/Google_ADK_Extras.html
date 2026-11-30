@@ -1032,7 +1032,7 @@ curl -X POST http://localhost:8000/run \
   <!-- ── Auth for external tools ────────────────────────────────────── -->
   <h4 class="mt-4">Authentication for External Tools</h4>
   <p>
-    When your tools need to call external APIs that require authentication  OAuth 2.0, API keys, service accounts  ADK provides a structured way to handle credentials via <code>ToolAuthContext</code>. This keeps credentials out of your tool code and out of the conversation history.
+    When a tool needs external API authentication, ADK's <code>ToolContext</code> exposes state and authentication helpers such as <code>request_credential()</code> and <code>get_auth_response()</code>. The code below is a simpler environment-variable example; it does not implement ADK's interactive OAuth flow and does not use a <code>ToolAuthContext</code> class. For managed OAuth/OIDC, follow the <a href="https://adk.dev/tools/authentication/" target="_blank" rel="noopener noreferrer">current ADK authentication guide</a>.
   </p>
   <pre><code class="language-python">
 import os
