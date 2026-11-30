@@ -79,6 +79,11 @@
   </ul>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
+  <div class="alert alert-info mt-4">
+    <strong>Current project implementation:</strong> In the <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">Research Agent</a>, the threading example is a dedicated SQLite memory layer. The async caller snapshots mutable conversation state, then submits the synchronous database write through <code>loop.run_in_executor()</code>. A single-worker executor preserves write order, writes replace the session snapshot transactionally, and pending writes are flushed during normal CLI shutdown. The design keeps blocking SQLite calls off the event loop; it does not make SQLite itself asynchronous.
+    <div class="mt-2"><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/threaded_memory/memory_agent.py" target="_blank" rel="noopener noreferrer">View the current memory agent</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Architecture and setup</a></div>
+  </div>
+
 
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. The Global Interpreter Lock (GIL)</h4>
