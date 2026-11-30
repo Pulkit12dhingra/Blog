@@ -1,121 +1,16 @@
 [
   {
-    "file": "Google_ADK_2x_Overview.html",
-    "title": "Understanding ADK 2.x: The Workflow Runtime and Migration Path",
-    "summary": "A practical map of ADK 2.x: workflow runtime, graph and dynamic workflows, Task API, Agent Config, migration boundaries, and a reproducible Python baseline.",
+    "file": "Google_ADK_2x_Deployment.html",
+    "title": "Google ADK 2.x: Deploying Agents with Production Controls",
+    "summary": "Deploy Google ADK agents with Cloud Run or a custom container while accounting for authentication, secrets, durable session and artifact services, health checks, and operational limits.",
     "date": "2026-11-30",
     "tags": [
       "AI",
       "Google ADK",
       "ADK 2.x",
-      "Workflow Runtime",
-      "Migration",
-      "Python",
-      "Tutorial"
-    ],
-    "topic": "AI & LLM",
-    "contributor": "Pulkit Dhingra"
-  },
-  {
-    "file": "Google_ADK_2x_Graph_Workflows.html",
-    "title": "Google ADK 2.x: Building Graph-Based Workflows with Python",
-    "summary": "Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops.",
-    "date": "2026-11-30",
-    "tags": [
-      "AI",
-      "Google ADK",
-      "ADK 2.x",
-      "Workflow",
-      "Graph",
-      "Python",
-      "Agents",
-      "Tutorial"
-    ],
-    "topic": "AI & LLM",
-    "contributor": "Pulkit Dhingra"
-  },
-  {
-    "file": "Google_ADK_2x_Dynamic_Workflows.html",
-    "title": "Google ADK 2.x: Dynamic Workflows and Runtime Node Execution",
-    "summary": "Use Python control flow and ctx.run_node() to schedule ADK workflow nodes dynamically, including bounded iteration, checkpointing, and resume-safe execution.",
-    "date": "2026-11-30",
-    "tags": [
-      "AI",
-      "Google ADK",
-      "ADK 2.x",
-      "Dynamic Workflow",
-      "Python",
-      "Checkpointing",
-      "Tutorial"
-    ],
-    "topic": "AI & LLM",
-    "contributor": "Pulkit Dhingra"
-  },
-  {
-    "file": "Google_ADK_2x_Collaborative_Agents.html",
-    "title": "Google ADK 2.x: Collaborative Agents and the Task API",
-    "summary": "Build collaborative ADK agent systems with coordinator delegation, task-mode sub-agents, Pydantic input/output schemas, and explicit chat versus single-turn semantics.",
-    "date": "2026-11-30",
-    "tags": [
-      "AI",
-      "Google ADK",
-      "ADK 2.x",
-      "Multi-Agent",
-      "Task API",
-      "Pydantic",
-      "Tutorial"
-    ],
-    "topic": "AI & LLM",
-    "contributor": "Pulkit Dhingra"
-  },
-  {
-    "file": "Google_ADK_2x_State_Sessions_Memory.html",
-    "title": "Google ADK 2.x: Sessions, State, and Long-Term Memory",
-    "summary": "Understand ADK session history, scoped state, durable session services, and explicit long-term memory ingestion and retrieval.",
-    "date": "2026-11-30",
-    "tags": [
-      "AI",
-      "Google ADK",
-      "ADK 2.x",
-      "Sessions",
-      "State",
-      "Memory",
-      "SQLite",
-      "Tutorial"
-    ],
-    "topic": "AI & LLM",
-    "contributor": "Pulkit Dhingra"
-  },
-  {
-    "file": "Google_ADK_2x_Human_Approval_Resilience.html",
-    "title": "Google ADK 2.x: Human Approval, Retries, and Resilient Workflows",
-    "summary": "Protect side-effecting tools with ADK confirmation interrupts and design resilient workflows with bounded retries, timeouts, idempotency, checkpoints, and graceful shutdown.",
-    "date": "2026-11-30",
-    "tags": [
-      "AI",
-      "Google ADK",
-      "ADK 2.x",
-      "Human-in-the-Loop",
-      "Retries",
-      "Resilience",
-      "Security",
-      "Tutorial"
-    ],
-    "topic": "AI & LLM",
-    "contributor": "Pulkit Dhingra"
-  },
-  {
-    "file": "Google_ADK_2x_MCP_A2A_Integrations.html",
-    "title": "Google ADK 2.x: Connecting Agents with MCP and A2A",
-    "summary": "Connect Google ADK agents to external tools through MCP and delegate work to remote agents through A2A, with explicit security and operational boundaries.",
-    "date": "2026-11-30",
-    "tags": [
-      "AI",
-      "Google ADK",
-      "ADK 2.x",
-      "MCP",
-      "A2A",
-      "Integrations",
+      "Deployment",
+      "Cloud Run",
+      "Containers",
       "Security",
       "Tutorial"
     ],
@@ -141,18 +36,123 @@
     "contributor": "Pulkit Dhingra"
   },
   {
-    "file": "Google_ADK_2x_Deployment.html",
-    "title": "Google ADK 2.x: Deploying Agents with Production Controls",
-    "summary": "Deploy Google ADK agents with Cloud Run or a custom container while accounting for authentication, secrets, durable session and artifact services, health checks, and operational limits.",
+    "file": "Google_ADK_2x_MCP_A2A_Integrations.html",
+    "title": "Google ADK 2.x: Connecting Agents with MCP and A2A",
+    "summary": "Connect Google ADK agents to external tools through MCP and delegate work to remote agents through A2A, with explicit security and operational boundaries.",
     "date": "2026-11-30",
     "tags": [
       "AI",
       "Google ADK",
       "ADK 2.x",
-      "Deployment",
-      "Cloud Run",
-      "Containers",
+      "MCP",
+      "A2A",
+      "Integrations",
       "Security",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_2x_Human_Approval_Resilience.html",
+    "title": "Google ADK 2.x: Human Approval, Retries, and Resilient Workflows",
+    "summary": "Protect side-effecting tools with ADK confirmation interrupts and design resilient workflows with bounded retries, timeouts, idempotency, checkpoints, and graceful shutdown.",
+    "date": "2026-11-30",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.x",
+      "Human-in-the-Loop",
+      "Retries",
+      "Resilience",
+      "Security",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_2x_State_Sessions_Memory.html",
+    "title": "Google ADK 2.x: Sessions, State, and Long-Term Memory",
+    "summary": "Understand ADK session history, scoped state, durable session services, and explicit long-term memory ingestion and retrieval.",
+    "date": "2026-11-30",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.x",
+      "Sessions",
+      "State",
+      "Memory",
+      "SQLite",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_2x_Collaborative_Agents.html",
+    "title": "Google ADK 2.x: Collaborative Agents and the Task API",
+    "summary": "Build collaborative ADK agent systems with coordinator delegation, task-mode sub-agents, Pydantic input/output schemas, and explicit chat versus single-turn semantics.",
+    "date": "2026-11-30",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.x",
+      "Multi-Agent",
+      "Task API",
+      "Pydantic",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_2x_Dynamic_Workflows.html",
+    "title": "Google ADK 2.x: Dynamic Workflows and Runtime Node Execution",
+    "summary": "Use Python control flow and ctx.run_node() to schedule ADK workflow nodes dynamically, including bounded iteration, checkpointing, and resume-safe execution.",
+    "date": "2026-11-30",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.x",
+      "Dynamic Workflow",
+      "Python",
+      "Checkpointing",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_2x_Graph_Workflows.html",
+    "title": "Google ADK 2.x: Building Graph-Based Workflows with Python",
+    "summary": "Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops.",
+    "date": "2026-11-30",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.x",
+      "Workflow",
+      "Graph",
+      "Python",
+      "Agents",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_2x_Overview.html",
+    "title": "Understanding ADK 2.x: The Workflow Runtime and Migration Path",
+    "summary": "A practical map of ADK 2.x: workflow runtime, graph and dynamic workflows, Task API, Agent Config, migration boundaries, and a reproducible Python baseline.",
+    "date": "2026-11-30",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.x",
+      "Workflow Runtime",
+      "Migration",
+      "Python",
       "Tutorial"
     ],
     "topic": "AI & LLM",
