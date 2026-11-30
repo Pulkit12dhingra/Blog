@@ -600,13 +600,14 @@ adk deploy cloud_run \
 # Store your key in Secret Manager first
 echo -n "your_api_key" | gcloud secrets create GOOGLE_API_KEY --data-file=-
 
-# Reference it during deploy
+# Pass gcloud-only flags after the -- separator
 adk deploy cloud_run \
   --project=my-gcp-project \
   --region=us-central1 \
-  --service-name=my-agent-service \
+  --service_name=my-agent-service \
+  my_agent_folder/ -- \
   --set-secrets="GOOGLE_API_KEY=GOOGLE_API_KEY:latest" \
-  my_agent_folder/
+  --no-allow-unauthenticated
   </code></pre>
 
   <h4 class="mt-4">Option B: Deploy to Vertex AI Agent Engine</h4>
