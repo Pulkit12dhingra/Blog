@@ -1,24 +1,38 @@
 #!/usr/bin/env python3
-"""Scan changed public blog text for high-confidence sensitive-data patterns.
+"""Scan every changed repository text file for high-confidence sensitive data.
 
-Intended for GitHub Actions pull_request validation. It reports finding codes
-and line numbers only; matched values are never printed.
+Intended for GitHub Actions pull_request validation. It reports finding
+categories and line numbers only; matched values are never printed.
+Raster illustrations under img/ are not OCR'd; screenshots, photographs, scans,
+or personal documents must never be added as article assets.
 """
 from __future__ import annotations
 
 import argparse
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.blog_engine.security import SensitiveContentError, public_blog_path_is_allowed, require_public_text_is_safe  # noqa: E402
+from scripts.blog_engine.security import SensitiveContentError, require_public_text_is_safe, scan_public_text  # noqa: E402
 
-TEXT_SUFFIXES = {".html", ".json", ".xml", ".svg", ".md", ".txt"}
 MAX_TEXT_BYTES = 2 * 1024 * 1024
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
+RASTER_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
+FONT_SUFFIXES = {".woff", ".woff2", ".ttf", ".otf", ".eot"}
+
+
+def _safe_relative_path(relative: str) -> bool:
+    if not isinstance(relative, str) or not relative or "\\" in relative:
+        return False
+    parts = relative.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        return False
+    candidate = PurePosixPath(relative)
+    return not candidate.is_absolute() and candidate.as_posix() == relative
 
 
 def changed_paths(base: str, head: str) -> list[str]:
@@ -27,8 +41,7 @@ def changed_paths(base: str, head: str) -> list[str]:
     result = subprocess.run(
         [
             "git", "diff", "--name-only", "-z", "--diff-filter=ACMR",
-            f"{base}...{head}", "--", "content", "data/blogData.json",
-            "data/series.json", "series", "img",
+            f"{base}...{head}",
         ],
         cwd=ROOT,
         check=True,
@@ -40,38 +53,90 @@ def changed_paths(base: str, head: str) -> list[str]:
 
 def scan_paths(paths: list[str]) -> int:
     failures = 0
+    scanned = 0
+    images_skipped = 0
+    root = ROOT.resolve()
+
     for relative in paths:
-        if not public_blog_path_is_allowed(relative):
-            print(f"Blocked unexpected public-content path: {relative}", file=sys.stderr)
+        if not _safe_relative_path(relative):
+            print("Blocked an unsafe or malformed changed-file path.", file=sys.stderr)
             failures += 1
             continue
-        candidate = ROOT / relative
+
+        # Check the path itself: filenames can also contain private identifiers.
+        if scan_public_text(relative):
+            print("Blocked a changed-file path containing a sensitive-data pattern; path omitted.", file=sys.stderr)
+            failures += 1
+            continue
+
+        candidate = root.joinpath(*PurePosixPath(relative).parts)
+        if candidate.is_symlink():
+            print("Blocked a changed-file symlink.", file=sys.stderr)
+            failures += 1
+            continue
         try:
             resolved = candidate.resolve(strict=True)
-            resolved.relative_to(ROOT.resolve())
+            resolved.relative_to(root)
         except (OSError, ValueError):
-            print(f"Blocked missing or out-of-root public-content path: {relative}", file=sys.stderr)
+            print("Blocked a missing or out-of-repository changed file.", file=sys.stderr)
             failures += 1
             continue
-        if not resolved.is_file() or resolved.suffix.lower() not in TEXT_SUFFIXES:
-            continue
-        if resolved.stat().st_size > MAX_TEXT_BYTES:
-            print(f"Blocked oversized public text asset: {relative}", file=sys.stderr)
+        if not resolved.is_file():
+            print("Blocked a changed path that is not a regular file.", file=sys.stderr)
             failures += 1
             continue
+
+        suffix = resolved.suffix.lower()
+        if suffix in RASTER_IMAGE_SUFFIXES:
+            if not relative.startswith("img/"):
+                print("Blocked a raster image outside the approved illustration directory.", file=sys.stderr)
+                failures += 1
+                continue
+            if resolved.stat().st_size > MAX_IMAGE_BYTES:
+                print("Blocked an oversized raster illustration.", file=sys.stderr)
+                failures += 1
+                continue
+            # Static code cannot reliably inspect image pixels without OCR.
+            # Policy forbids screenshots, scans, photos, or any personal documents.
+            images_skipped += 1
+            continue
+
+        if suffix in FONT_SUFFIXES:
+            # Fonts are binary; no personal text is expected. New font additions
+            # still require separate supply-chain and licensing review.
+            print("Blocked an unreviewed binary font asset.", file=sys.stderr)
+            failures += 1
+            continue
+
+        size = resolved.stat().st_size
+        if size > MAX_TEXT_BYTES:
+            print("Blocked an oversized changed file that cannot be safely scanned.", file=sys.stderr)
+            failures += 1
+            continue
+
         try:
-            text = resolved.read_text(encoding="utf-8")
+            raw = resolved.read_bytes()
+            if b"\x00" in raw:
+                print("Blocked an unrecognised binary or non-text changed file.", file=sys.stderr)
+                failures += 1
+                continue
+            text = raw.decode("utf-8")
             require_public_text_is_safe(text, source_label=relative)
+            scanned += 1
         except UnicodeDecodeError:
-            print(f"Blocked non-UTF-8 public text asset: {relative}", file=sys.stderr)
+            print("Blocked a changed file that is not valid UTF-8 text.", file=sys.stderr)
             failures += 1
         except SensitiveContentError as exc:
             print(f"{relative}: {exc}", file=sys.stderr)
             failures += 1
+
     if failures:
         print(f"Sensitive-content scan blocked publication: {failures} finding(s)/path violation(s).", file=sys.stderr)
         return 1
-    print(f"Sensitive-content scan passed for {len(paths)} changed public text path(s).")
+    print(
+        f"Sensitive-content scan passed: {scanned} changed text file(s) scanned; "
+        f"{images_skipped} raster illustration(s) skipped under the no-screenshot/no-personal-image policy."
+    )
     return 0
 
 
