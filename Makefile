@@ -1,4 +1,4 @@
-.PHONY: serve serve-port clean validate validate-blog validate-newsletter test-blog help default
+.PHONY: serve serve-port clean validate validate-blog validate-newsletter test-blog test-newsletter-email help default
 
 default: help
 
@@ -29,6 +29,10 @@ validate-blog:
 test-blog:
 	@echo "Running blog governance and security tests..."
 	python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+test-newsletter-email:
+	@echo "Running offline BSBA email-sender safety tests..."
+	python3 -m unittest discover -s tests/newsletter -p 'test_*.py' -v
 
 validate-newsletter:
 	@echo "Validating newsletter archive..."
