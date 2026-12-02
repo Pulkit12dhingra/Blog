@@ -89,6 +89,25 @@ class SenderTests(unittest.TestCase):
             sender.deliver(message, DATE, "owner@example.com", mailbox, transport)
         transport.send.assert_called_once()
 
+    def test_accepted_send_with_sent_lookup_error_is_uncertain(self):
+        mailbox = Mock()
+        mailbox.sent_contains.side_effect = [False, sender.DeliveryError("IMAP unavailable")]
+        transport = Mock()
+        message = sender.build_message("owner@example.com", DATE, URL, SUMMARIES)
+        with self.assertRaises(sender.UncertainDelivery):
+            sender.deliver(message, DATE, "owner@example.com", mailbox, transport)
+        transport.send.assert_called_once()
+
+    def test_uncertain_send_with_sent_lookup_error_is_not_retried(self):
+        mailbox = Mock()
+        mailbox.sent_contains.side_effect = [False, sender.DeliveryError("IMAP unavailable")]
+        transport = Mock()
+        transport.send.side_effect = sender.UncertainDelivery("SMTP socket closed")
+        message = sender.build_message("owner@example.com", DATE, URL, SUMMARIES)
+        with self.assertRaises(sender.UncertainDelivery):
+            sender.deliver(message, DATE, "owner@example.com", mailbox, transport)
+        transport.send.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

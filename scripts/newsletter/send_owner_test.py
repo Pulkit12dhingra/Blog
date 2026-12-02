@@ -234,13 +234,20 @@ def deliver(message: EmailMessage, issue_date: str, recipient: str, mailbox: Mai
         raise DuplicateDelivery("A matching owner-test email already exists in Gmail Sent; duplicate prevented")
     try:
         transport.send(message)
-    except UncertainDelivery:
+    except UncertainDelivery as send_error:
         # A post-error Sent lookup resolves accepted-but-disconnected SMTP outcomes.
-        if mailbox.sent_contains(message_id, subject, issue_date):
-            return message_id
-        raise
+        try:
+            if mailbox.sent_contains(message_id, subject, issue_date):
+                return message_id
+        except DeliveryError as verify_error:
+            raise UncertainDelivery("SMTP outcome is uncertain and Gmail Sent could not be checked; do not retry") from verify_error
+        raise send_error
     # Require an exact Sent read-back after SMTP acceptance.
-    if not mailbox.sent_contains(message_id, subject, issue_date):
+    try:
+        verified = mailbox.sent_contains(message_id, subject, issue_date)
+    except DeliveryError as verify_error:
+        raise UncertainDelivery("SMTP accepted the message but Gmail Sent verification is unavailable; do not retry") from verify_error
+    if not verified:
         raise UncertainDelivery("SMTP accepted the message, but exact Sent verification failed; do not retry automatically")
     return message_id
 
