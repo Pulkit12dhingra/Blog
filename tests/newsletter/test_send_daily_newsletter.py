@@ -1,4 +1,4 @@
-"""Offline tests for the BSBA owner-test email sender safeguards."""
+"""Offline tests for the BSBA local Gmail delivery safeguards."""
 import sys
 import unittest
 from pathlib import Path
@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "newsletter"))
-import send_owner_test as sender
+import send_daily_newsletter as sender
 
 DATE = "2026-12-02"
 URL = sender.BASE_URL + DATE + ".html"
@@ -37,6 +37,8 @@ class SenderTests(unittest.TestCase):
     def test_message_is_single_recipient_and_has_plain_and_html_parts(self):
         message = sender.build_message("owner@example.com", DATE, URL, SUMMARIES)
         self.assertEqual(message["To"], "owner@example.com")
+        self.assertEqual(message["Subject"], "AI/ML Daily Technical Intelligence — " + DATE)
+        self.assertNotIn("[BSBA TEST]", message["Subject"])
         self.assertIsNone(message.get("Cc"))
         self.assertIsNone(message.get("Bcc"))
         self.assertEqual(message.get_content_type(), "multipart/alternative")
