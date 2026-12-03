@@ -1,7 +1,29 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T06:32:12+05:30",
+  "updatedAt": "2026-12-03T11:53:24+05:30",
   "issues": [
+    {
+      "date": "2026-12-03",
+      "title": "Agent Security Moves From Prompt Rules to Runtime Authority",
+      "summary": "New multimodal benchmarks expose evidence-retrieval gaps, while runtime-authorization research moves tool permissions to the execution boundary.",
+      "readingMinutes": 12,
+      "wordCount": 2986,
+      "href": "issues/2026-12-03.html",
+      "topics": [
+        "Multimodal agent evaluation",
+        "Evidence provenance",
+        "Runtime authorization",
+        "MCP security",
+        "Agent reliability"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-02",
       "title": "The Agent Stack Gets Faster, More Visual, and More Governed",
