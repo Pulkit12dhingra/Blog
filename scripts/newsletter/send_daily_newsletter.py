@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Send one BSBA owner-test email and verify the exact message in Gmail Sent.
+"""Send the BSBA daily digest through the configured local Gmail account.
 
-Safe by default: without --send this only validates and previews the message.
-The sole recipient is GMAIL_USER from the explicitly supplied local env file.
+Sending is the normal operation. The sole recipient is GMAIL_USER from the
+explicitly supplied local environment file; no subscriber list is accessed.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ SECTIONS = (
     "Emerging Signals & Radar",
 )
 BASE_URL = "https://pulkit12dhingra.github.io/Blog/newsletter/issues/"
-SUBJECT_PREFIX = "[BSBA TEST] AI/ML Daily Technical Intelligence — "
+SUBJECT_PREFIX = "AI/ML Daily Technical Intelligence — "
 
 
 class DeliveryError(RuntimeError):
@@ -175,20 +175,23 @@ class GmailIMAP:
                 headers = BytesParser(policy=policy.default).parsebytes(raw)
                 if (str(headers.get("To", "")).strip() == self.credentials.sender
                         and headers.get("Cc") is None and headers.get("Bcc") is None
-                        and str(headers.get("Message-ID", "")).strip() == message_id
-                        and str(headers.get("Subject", "")).strip() == subject):
+                        and str(headers.get("Message-ID", "")).strip() == message_id):
+                    if str(headers.get("Subject", "")).strip() != subject:
+                        raise DuplicateDelivery("This issue already has a Gmail Sent message under its previous subject; duplicate prevented")
                     return True
             # A same-issue message with a different Message-ID also blocks another send.
             # Keep the IMAP search key ASCII-safe; decode and compare the full RFC 2047 subject locally.
-            status, data = connection.search(None, "SUBJECT", '"[BSBA TEST] AI/ML Daily Technical Intelligence"', "SINCE", date.fromisoformat(issue_date).strftime("%d-%b-%Y"))
+            status, data = connection.search(None, "SUBJECT", '"AI/ML Daily Technical Intelligence"', "SINCE", date.fromisoformat(issue_date).strftime("%d-%b-%Y"))
             if status == "OK":
                 ids = data[0].split() if data and data[0] else []
                 for item_id in ids:
                     status, parts = connection.fetch(item_id, "(BODY.PEEK[HEADER.FIELDS (TO CC BCC SUBJECT)])")
                     raw = b"".join(part[1] for part in parts if isinstance(part, tuple))
                     headers = BytesParser(policy=policy.default).parsebytes(raw)
-                    if (str(headers.get("Subject", "")).strip() == subject
-                            and str(headers.get("To", "")).strip() == self.credentials.sender):
+                    found_subject = str(headers.get("Subject", "")).strip()
+                    if (found_subject in {subject, "[BSBA TEST] " + subject}
+                            and str(headers.get("To", "")).strip() == self.credentials.sender
+                            and headers.get("Cc") is None and headers.get("Bcc") is None):
                         return True
             return False
         except (imaplib.IMAP4.error, OSError, TimeoutError) as exc:
@@ -231,7 +234,7 @@ def deliver(message: EmailMessage, issue_date: str, recipient: str, mailbox: Mai
     subject = message["Subject"]
     # Preflight always runs before a send. No retries are performed here.
     if mailbox.sent_contains(message_id, subject, issue_date):
-        raise DuplicateDelivery("A matching owner-test email already exists in Gmail Sent; duplicate prevented")
+        raise DuplicateDelivery("A matching BSBA newsletter email already exists in Gmail Sent; duplicate prevented")
     try:
         transport.send(message)
     except UncertainDelivery as send_error:
@@ -257,20 +260,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--issue-date", required=True)
     parser.add_argument("--issue-url", required=True)
     parser.add_argument("--summaries-json", required=True, type=Path)
-    parser.add_argument("--env-file", required=True, type=Path, help="Existing local owner-test mail config; values are never printed")
-    parser.add_argument("--send", action="store_true", help="Actually send; otherwise perform a safe dry-run")
+    parser.add_argument("--env-file", required=True, type=Path, help="Existing local Gmail mail config; values are never printed")
     args = parser.parse_args(argv)
     try:
         summaries = json.loads(args.summaries_json.read_text(encoding="utf-8"))
         validate_issue(args.issue_date, args.issue_url, summaries)
         credentials = load_credentials(args.env_file)
         message = build_message(credentials.sender, args.issue_date, args.issue_url, summaries)
-        if not args.send:
-            print("DRY_RUN_OK: message validated and rendered; no network send attempted")
-            print("Recipient: configured owner account (redacted)")
-            print("Sections:", len(summaries))
-            print("Message-ID:", message["Message-ID"])
-            return 0
         context = _ssl_context()
         mailbox = GmailIMAP(credentials, context)
         transport = GmailSMTP(credentials, context)
