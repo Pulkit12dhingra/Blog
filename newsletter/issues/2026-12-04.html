@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="Byte-Sized-Brilliance-AI">
+<meta name="description" content="Interactive reasoning benchmarks, real-time multimodal models, and evidence-backed scientific agents point toward a new standard: systems that act, cite, and recover reliably.">
+<meta name="robots" content="index, follow">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/newsletter/issues/2026-12-04.html">
+<title>Agents Need More Than Plans: Evidence, State, and Recovery | 4 December 2026 | BSBA</title>
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../data/style.css?v=2.0.0"><link rel="stylesheet" href="../../data/blog-post.css?v=1.0.0">
+<style>
+.newsletter-kicker{color:var(--bp-accent);font-size:.76rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.newsletter-deck{font-size:1.08rem;line-height:1.65;color:var(--bp-text-muted)}
+.newsletter-stat{background:var(--bp-inline-code-bg);border:1px solid var(--bp-border);border-radius:9px;padding:.85rem 1rem;height:100%}
+.newsletter-stat strong{display:block;font-size:1.35rem;color:var(--bp-text)}
+.newsletter-note{border-left:4px solid var(--bp-accent);background:var(--bp-inline-code-bg);border-radius:0 8px 8px 0;padding:.9rem 1.1rem;margin:1.2rem 0}
+.newsletter-section-intro{color:var(--bp-text-muted)}
+.newsletter-footer{border-top:1px solid var(--bp-border);margin-top:2rem;padding-top:1rem;color:var(--bp-text-muted);font-size:.84rem}
+.newsletter-section{padding-top:.25rem;margin-top:2rem}.newsletter-section h4{margin-bottom:.9rem}.newsletter-section h5{margin-top:1.25rem}.newsletter-section li{margin-bottom:.4rem}
+@media(max-width:767px){.newsletter-stat{margin-bottom:.25rem}}
+</style></head><body><main class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3"><div>
+<p class="newsletter-kicker mb-2">Byte-Sized-Brilliance-AI · Daily technical intelligence</p>
+<h2 class="fw-bold mb-2">Agents Need More Than Plans: Evidence, State, and Recovery</h2>
+<p class="newsletter-deck mb-0">Interactive reasoning benchmarks, real-time multimodal models, and evidence-backed scientific agents point toward a new standard: systems that act, cite, and recover reliably.</p></div><a href="../../index.html" class="btn btn-primary flex-shrink-0">Back to BSBA</a></div>
+<div id="post-meta"><span>Edition: 4 December 2026</span><span>Estimated read: 10 minutes</span><span>5 sections</span></div>
+<div class="row g-2 mb-4">
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>&lt;15%</strong><span class="small text-muted">Top agents' success on human-designed TALES games</span></div></div>
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>0.39 s</strong><span class="small text-muted">Google-reported Gemini 4 Live first-audio latency</span></div></div>
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>1,036</strong><span class="small text-muted">Papers in Google's curation evaluation</span></div></div>
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>3 phases</strong><span class="small text-muted">Prepare, commit, reconcile after side effects</span></div></div>
+</div>
+<p class="lead">The agent conversation is shifting from “can it reason through the task?” to “can it preserve intent while the world changes?” A plan is only a proposal. Tools mutate external state, retries can duplicate side effects, and a correct final answer can conceal a broken execution path. Today's research and releases expose three pieces of the same engineering problem: interactive reasoning under persistent state, low-latency multimodal interaction, and scientific workflows that keep extracted claims attached to verifiable evidence.</p>
+<nav id="post-toc" aria-label="Newsletter contents"><h6>In this edition</h6><ol>
+<li><a href="#whats-new">What's New &amp; Breakthroughs</a></li><li><a href="#worth-exploring">Worth Exploring (Open Source &amp; Tools)</a></li><li><a href="#learn">Learn</a></li><li><a href="#technical-watch">AI Lab Technical Watch</a></li><li><a href="#radar">Emerging Signals &amp; Radar</a></li></ol></nav>
+
+<section id="whats-new" class="newsletter-section"><h4>What's New &amp; Breakthroughs</h4>
+<p class="newsletter-section-intro">A new interactive reasoning suite highlights the gap between benchmark-shaped play and human-authored environments; Google is pushing live audio and video closer to agent workflows.</p>
+<h5>TALES: language agents still struggle with human-designed interactive worlds</h5>
+<p>Microsoft Research published <a href="https://www.microsoft.com/en-us/research/publication/tales-text-adventure-learning-environment-suite/" target="_blank" rel="noopener noreferrer">TALES: Text Adventure Learning Environment Suite</a> on 4 December, listing it as a NeurIPS 2026 paper. The suite combines synthetic and human-written text-adventure games to test sequential decision-making over a changing environment. Instead of answering a static question, an agent must interpret a state, choose an action, observe the consequence, update its internal picture, and continue until it reaches a goal or becomes stuck.</p>
+<p>The result that stands out is the divide between the two task sources. Microsoft reports impressive performance on synthetic games, but even the top LLM-driven agents fail to achieve 15% success on games designed for human enjoyment. That is a useful warning against treating procedural task generation as a complete proxy for real interaction. Synthetic tasks can provide breadth and controlled difficulty, yet human-authored worlds often contain less regular phrasing, implicit conventions, unusual state transitions and dependencies that are difficult to capture in a narrow generator.</p>
+<p>The benchmark is not evidence that agents cannot plan. It suggests that planning quality is conditional on the environment distribution and on how faithfully the agent tracks state. A model can produce a plausible sequence of actions while misunderstanding what an earlier action changed. For production systems, this distinction matters whenever a workflow spans multiple pages, records, files or tools: the plan must be grounded in observed state after every meaningful mutation.</p>
+<div class="newsletter-note"><strong>Read the result carefully:</strong> the public summary gives the headline success gap, not a universal ranking of all agents. Treat the reported percentage as a result for the paper's task suite and evaluated systems.</div>
+<h5>Gemini 4 Live: faster voice interaction with proactive video</h5>
+<p>Google announced <a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/" target="_blank" rel="noopener noreferrer">Gemini 4 Live and Gemini 4 Live Translate</a> on 2 December. Google says Gemini 4 Live reduces time to first audio to 0.39 seconds, more than three times faster than its previous generation, and reports a 79.6% score on Tau Voice v2 at its high thinking setting. Live Translate is described as cutting initial translation wait from more than three seconds to under two across more than 70 languages.</p>
+<p>The more consequential interface change is proactive video. Rather than waiting for a user to ask about each frame, a live agent can monitor a camera or screen feed and speak when a relevant change occurs. Google reports results on OmniInteract and ProactiveVideoQA, but its methodology notes that some ProactiveVideoQA subsets were omitted for compliance reasons and that text prompts were synthesised into audio for its evaluation. Those details belong beside the headline scores when interpreting the comparison.</p>
+<p>For builders, the design problem is not simply streaming tokens faster. It is deciding when to interrupt, how to avoid repeated or low-value observations, and how to make a spoken response correspond to the current visual state. A proactive agent needs an event threshold, a freshness window, a way to suppress duplicate observations and a user-visible path to correct it. Latency is valuable only when the agent's timing is appropriate.</p>
+<h5>CellGemma: a small open model for cellular response prediction</h5>
+<p>Google DeepMind introduced <a href="https://blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/" target="_blank" rel="noopener noreferrer">CellGemma</a> on 1 December as an open model for predicting how cells respond to candidate treatments. The model is built on Gemma 4 E4B and trained on more than 564 million cell states. DeepMind describes a gene-level vocabulary of nearly 20,000 dedicated tokens, biological context from chemical structures and protein networks, and an output focused on treatment-specific changes rather than every unchanged background gene.</p>
+<p>In a research collaboration, the team reports more than a million virtual simulations across a genome-wide screen of nearly 20,000 human genes and a chemical screen of 15,000 drugs. Candidate predictions were then tested in thyroid cancer cell lines, where selected pretreatments increased a target antigen and enabled CAR T cells to clear cells in the reported laboratory experiment. This is a research proof-of-concept, not a clinical treatment recommendation or evidence of patient benefit. The model is released under Apache 2.0, with weights and a preprint linked from the announcement.</p>
+</section>
+
+<section id="worth-exploring" class="newsletter-section"><h4>Worth Exploring (Open Source &amp; Tools)</h4>
+<p class="newsletter-section-intro">Two resources are worth inspecting for different reasons: a new benchmark paper for sequential interaction, and a recently updated developer curriculum that makes orchestration choices explicit.</p>
+<h5>TALES publication and benchmark lineage</h5>
+<p>Start with the <a href="https://www.microsoft.com/en-us/research/publication/tales-text-adventure-learning-environment-suite/" target="_blank" rel="noopener noreferrer">Microsoft Research publication page</a>. It links the current work to an earlier TALES tool entry covering text-based environments such as Jericho, TextWorld, ScienceWorld and ALFWorld. Keep those artefacts distinct: the older repository description is useful background on interactive text environments, but it should not be mistaken for a fresh implementation drop accompanying the December paper. The current publication page is the right source for the new paper's claims and reported results.</p>
+<p>When evaluating an agent in an interactive environment, capture the full trajectory rather than only the final success flag: initial observation, chosen action, tool result, state change, recovery attempts and terminal condition. This makes it possible to tell whether a failure came from an incorrect world model, a poor action, an unhandled transition or a broken stopping rule. It also allows a benchmark harness to replay a failure deterministically.</p>
+<h5>Microsoft AI Agents for Beginners: December course update</h5>
+<p>The <a href="https://github.com/microsoft/ai-agents-for-beginners/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">course changelog</a> records a 2 December update to its agent-types lesson. It distinguishes Microsoft 365 declarative and custom-engine agents from Microsoft Foundry prompt, voice-based and hosted agents, and clarifies where orchestration is owned by the application versus managed by the service. It also notes that Foundry declarative workflows (preview) retired on 1 December and points new workflow development toward code-based Microsoft Agent Framework orchestration.</p>
+<p>This is useful as an architecture comparison, not as a universal recommendation. A managed harness can reduce operational work but constrains the lifecycle and extension points you control. A code-owned orchestrator gives more control over state, retries and integration contracts, but makes your team responsible for persistence, observability and recovery. Choose based on the boundary you need to own, not on the number of agent types in a product catalogue.</p>
+</section>
+
+<section id="learn" class="newsletter-section"><h4>Learn</h4>
+<p class="newsletter-section-intro">We have progressed from separating model action selection from runtime authorization. The next layer is multi-step plan enforcement and stateful transaction recovery: how to ensure a sequence remains valid after tools mutate the world, a process crashes, or a response is lost.</p>
+<h5>1. Treat a plan as a versioned proposal, not an execution script</h5>
+<p>A plan should contain explicit steps, preconditions, expected postconditions, dependencies and the resources each step may touch. Before executing a step, the orchestrator checks that its preconditions still hold against the latest observed state. After execution, it verifies the postcondition and records the resulting state version. If an earlier step changes an assumption, later steps must be revalidated rather than blindly continued.</p>
+<p>For example, “create a draft, obtain approval, then publish” is not three interchangeable tool calls. Publishing is valid only if the approved draft is the same version that was reviewed. Store a content hash or revision identifier at approval time; at publication time compare it with the current revision. If it differs, return to review. This is optimistic concurrency control applied to agent plans.</p>
+<h5>2. Give every side effect an idempotency key</h5>
+<p>Distributed systems cannot guarantee exactly-once execution merely by retrying a request. A tool may complete its mutation and lose the response before the orchestrator receives it. The caller sees a timeout, retries, and accidentally creates a second record or sends a duplicate message. Generate a stable idempotency key for each logical action, scoped to the workflow and step. The receiving service should persist the key with the outcome and return the original result when the same action is repeated.</p>
+<p>Idempotency keys must represent intent, not an individual network attempt. If a retry generates a new key, it is a new action from the server's perspective. Conversely, do not reuse one key for materially different parameters: bind it to a canonical request hash and reject a mismatch. This prevents a stale retry from changing the meaning of an earlier operation.</p>
+<h5>3. Separate prepare, commit and reconciliation</h5>
+<p>For a high-impact workflow, use a small transaction protocol. In the prepare phase, validate permissions, preconditions, target version and all required inputs without performing the irreversible action. In the commit phase, execute the side effect with an idempotency key and persist its operation identifier. In reconciliation, query the authoritative system to establish whether the effect happened and whether the resulting state matches the intended postcondition.</p>
+<p>This is not a database transaction spanning every external tool. It is a durable workflow that records what has been attempted and what is known. For a multi-system process, model each step as a state machine such as <code>planned → prepared → executing → confirmed</code>, with explicit <code>uncertain</code>, <code>failed</code> and <code>compensation_required</code> states. A timeout after submission should enter <code>uncertain</code>, not immediately return to <code>planned</code>.</p>
+<h5>4. Use checkpoints and compensating actions</h5>
+<p>Persist checkpoints after verified transitions: step identifier, input hash, external operation ID, observed output version and timestamp. On restart, load the last durable checkpoint and reconcile any in-flight operation before proceeding. Do not infer success from a local process exit or an HTTP timeout. If a later step fails after earlier steps committed, use a compensating action where the domain supports one: cancel a reservation, revoke a grant or mark a created resource as superseded. Compensation is a new audited action, not an erasure of history.</p>
+<p>Finally, enforce a monotonic authority budget across the plan. A delegated step may narrow its allowed action set, resource scope, expiry and execution budget, but must not expand them. Re-check authorization at the point of execution, because a plan that was safe when drafted can become unsafe after state changes.</p>
+<div class="newsletter-note"><strong>Practical exercise:</strong> implement a three-step “create → approve → publish” workflow. Simulate a lost response after the create call, a changed draft after approval, and a process restart during publish. A correct system should neither duplicate the resource nor publish an unapproved revision.</div>
+</section>
+
+<section id="technical-watch" class="newsletter-section"><h4>AI Lab Technical Watch</h4>
+<p class="newsletter-section-intro">Evidence traceability is moving from a research-paper citation habit into an observable system property for scientific agents and data extraction pipelines.</p>
+<h5>Google Antigravity's Scientific Literature customizations</h5>
+<p>In its 1 December announcement, Google DeepMind described two Scientific Literature skills for Antigravity: Dataset Curator and Citation Checker. Dataset Curator extracts quantitative and qualitative values from papers, figures and supplementary files while attaching each value to its source location. The viewer can jump from a structured cell to a highlighted region in the original document. Citation Checker separates reference existence from claim entailment: a reference can be real while still failing to support the sentence that cites it.</p>
+<p>The evaluation details are instructive. Google reports curation results across 12 manually curated benchmarks containing 1,036 papers, scored with precision, recall and F1 against structured ground truth. For citation existence, it describes a 17-paper sample with 969 references and reports 90.2% precision and 70.1% recall for one evaluated configuration. The claim-verification component reports separate precision, recall and accuracy measures. These are vendor-reported evaluations of specific skills and models, not an independent certification of every generated dataset or citation.</p>
+<p>The architecture is more interesting than the headline scores. First, a schema is agreed before extraction: fields, units, conditions and ontology mappings. Second, parallel workers extract normalized values while retaining the original text and coordinates. Third, deterministic checks verify that an extracted value matches the assigned source region. Finally, a human can inspect the paper context and decide whether the source really supports the interpretation. This is a hybrid pipeline: probabilistic retrieval and interpretation, followed by deterministic provenance checks and human review for semantic ambiguity.</p>
+<h5>What to instrument in your own extraction agent</h5>
+<ul>
+<li><strong>Source identity:</strong> immutable document version, page, table/figure or workbook sheet and cell.</li>
+<li><strong>Raw evidence:</strong> exact source span or value representation retained separately from normalized output.</li>
+<li><strong>Transformation:</strong> unit conversion, normalization and ontology mapping recorded as explicit steps.</li>
+<li><strong>Validation:</strong> deterministic checks for schema, range, source-span match and duplicate records.</li>
+<li><strong>Attribution:</strong> claim-to-source relation, including “insufficient evidence” rather than forced support.</li>
+<li><strong>Review:</strong> unresolved entailment or ambiguous extraction routed to a person, with the original context visible.</li>
+</ul>
+<p>This design reduces silent corruption. A plausible number with no traceable source is not a verified data point; a real paper attached to an unrelated claim is not a valid citation. Keep extraction correctness, source fidelity and interpretation quality as separate metrics so a single aggregate score cannot hide the failure mode.</p>
+</section>
+
+<section id="radar" class="newsletter-section"><h4>Emerging Signals &amp; Radar</h4>
+<p class="newsletter-section-intro">The direction of travel is toward agents that maintain state over time and make their evidence inspectable, rather than assistants that only produce fluent one-shot responses.</p>
+<h5>From benchmark completion to environment fidelity</h5>
+<p>TALES' synthetic-versus-human task gap reinforces a broader evaluation lesson: task generators can accidentally teach an agent the generator's regularities. Add human-authored and adversarially varied scenarios, preserve hidden state transitions, and report success by task family rather than only a single average. For long-running workflows, measure whether the agent's state estimate remains correct after several tool interactions, not just whether it selects the next plausible action.</p>
+<h5>Voice agents are becoming event-driven interfaces</h5>
+<p>Proactive video and low-latency speech make the interaction loop more continuous. That creates new engineering requirements: event deduplication, interruption policies, temporal grounding, explicit confidence thresholds and controls for when an agent should remain silent. The quality metric should include unnecessary interruptions and missed relevant events, not only recognition accuracy or time to first audio.</p>
+<h5>Evidence provenance is becoming part of the product surface</h5>
+<p>Scientific curation tools are making the path from a generated value back to a paper region visible. Similar patterns can apply to enterprise search, document processing and code agents: every material conclusion should carry enough provenance for a reviewer to reproduce the check. This does not eliminate judgment; it makes uncertainty and unsupported inference easier to locate.</p>
+<h5>Signals to monitor next</h5>
+<ul>
+<li>Whether interactive benchmarks publish reproducible task environments and trajectory-level traces alongside headline scores.</li>
+<li>Whether live multimodal APIs expose stable event timestamps and interruption controls to developers.</li>
+<li>Whether agent frameworks add durable workflow state, idempotency and recovery as first-class primitives rather than application-specific glue.</li>
+<li>Whether provenance viewers expand beyond scientific papers into spreadsheets, code diffs and enterprise knowledge systems.</li>
+</ul>
+<p>The practical standard is becoming clear: a capable agent should know what it observed, what it changed, what authority it used, and how to recover when the external world does not respond as expected.</p>
+</section>
+<footer class="newsletter-footer"><p>Byte-Sized-Brilliance-AI · Daily technical intelligence</p><p>Sources are linked inline. Research claims are distinguished from product availability and vendor-reported evaluation results.</p></footer>
+</main></body></html>
