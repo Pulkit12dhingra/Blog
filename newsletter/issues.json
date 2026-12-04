@@ -1,7 +1,29 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T11:53:24+05:30",
+  "updatedAt": "2026-12-04T06:30:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-04",
+      "title": "Agents Need More Than Plans: Evidence, State, and Recovery",
+      "summary": "Interactive reasoning benchmarks expose the gap between synthetic and human-designed tasks, while real-time multimodal models and scientific agents make state, provenance and recovery central to reliable work.",
+      "readingMinutes": 10,
+      "wordCount": 2720,
+      "href": "issues/2026-12-04.html",
+      "topics": [
+        "Interactive agent evaluation",
+        "Real-time multimodal systems",
+        "Scientific data provenance",
+        "Stateful workflows",
+        "Transaction recovery"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-03",
       "title": "Agent Security Moves From Prompt Rules to Runtime Authority",
