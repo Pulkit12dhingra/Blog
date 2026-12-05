@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:25:25+05:30",
+  "updatedAt": "2026-12-05T06:35:00+05:30",
   "issues": [
     {
       "date": "2026-12-05",
       "title": "Agents Must Remember the World: Research, Geometry, and Durable Work",
       "summary": "Open deep-research and spatial models meet long-horizon benchmarks. The engineering challenge is preserving state, evidence and correctness across time.",
-      "readingMinutes": 10,
-      "wordCount": 2100,
+      "readingMinutes": 12,
+      "wordCount": 2789,
       "href": "issues/2026-12-05.html",
       "topics": [
         "Deep research agents",
