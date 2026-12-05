@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="Byte-Sized-Brilliance-AI">
+<meta name="description" content="Open deep-research and spatial models meet long-horizon benchmarks. The engineering challenge is preserving state, evidence and correctness across time.">
+<meta name="robots" content="index, follow">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/newsletter/issues/2026-12-05.html">
+<title>Agents Must Remember the World: Research, Geometry, and Durable Work | 5 December 2026 | BSBA</title>
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../data/style.css?v=2.0.0"><link rel="stylesheet" href="../../data/blog-post.css?v=1.0.0">
+<style>
+.newsletter-kicker{color:var(--bp-accent);font-size:.76rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.newsletter-deck{font-size:1.08rem;line-height:1.65;color:var(--bp-text-muted)}
+.newsletter-stat{background:var(--bp-inline-code-bg);border:1px solid var(--bp-border);border-radius:9px;padding:.85rem 1rem;height:100%}
+.newsletter-stat strong{display:block;font-size:1.35rem;color:var(--bp-text)}
+.newsletter-note{border-left:4px solid var(--bp-accent);background:var(--bp-inline-code-bg);border-radius:0 8px 8px 0;padding:.9rem 1.1rem;margin:1.2rem 0}
+.newsletter-section-intro{color:var(--bp-text-muted)}
+.newsletter-footer{border-top:1px solid var(--bp-border);margin-top:2rem;padding-top:1rem;color:var(--bp-text-muted);font-size:.84rem}
+.newsletter-section{padding-top:.25rem;margin-top:2rem}.newsletter-section h4{margin-bottom:.9rem}.newsletter-section h5{margin-top:1.25rem}.newsletter-section li{margin-bottom:.4rem}
+@media(max-width:767px){.newsletter-stat{margin-bottom:.25rem}}
+</style></head>
+<body><main class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3"><div>
+<p class="newsletter-kicker mb-2">Byte-Sized-Brilliance-AI · Daily technical intelligence</p>
+<h2 class="fw-bold mb-2">Agents Must Remember the World: Research, Geometry, and Durable Work</h2>
+<p class="newsletter-deck mb-0">Open deep-research and spatial models meet long-horizon benchmarks. The engineering challenge is preserving state, evidence and correctness across time.</p></div><a href="../../index.html" class="btn btn-primary flex-shrink-0">Back to BSBA</a></div>
+<div id="post-meta"><span>Edition: 5 December 2026</span><span>Estimated read: 10 minutes</span><span>5 sections</span></div>
+<div class="row g-2 mb-4">
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>4B</strong><span class="small text-muted">DR-Tulu2 model parameters</span></div></div>
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>840</strong><span class="small text-muted">WBench-Long navigation sessions</span></div></div>
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>200</strong><span class="small text-muted">CADAgentBench engineering tasks</span></div></div>
+<div class="col-6 col-md-3"><div class="newsletter-stat"><strong>1 hour</strong><span class="small text-muted">Longest world-model interaction tier</span></div></div>
+</div>
+<p class="lead">A recurring weakness in agent systems is easy to miss when evaluation ends after one successful answer: the model may not remember where it was, why it took an action, or whether an external operation actually completed. This week's releases and papers make that gap measurable from three directions. Deep-research agents are being trained in environments they can control; vision-language models are learning to ground language in geometry; and long-horizon benchmarks are exposing memory and control failures that short tests conceal. The common engineering question is how to keep an agent's internal state aligned with a changing external world.</p>
+<nav id="post-toc" aria-label="Newsletter contents"><h6>In this edition</h6><ol>
+<li><a href="#whats-new">What's New &amp; Breakthroughs</a></li><li><a href="#worth-exploring">Worth Exploring (Open Source &amp; Tools)</a></li><li><a href="#learn">Learn</a></li><li><a href="#technical-watch">AI Lab Technical Watch</a></li><li><a href="#radar">Emerging Signals &amp; Radar</a></li></ol></nav>
+
+<section id="whats-new" class="newsletter-section"><h4>What's New &amp; Breakthroughs</h4>
+<p class="newsletter-section-intro">The newest open releases are tackling research and spatial grounding, while fresh benchmarks ask whether interactive systems remain reliable after minutes rather than turns.</p>
+<h5>DR Tulu 2: train research behaviour inside owned search environments</h5>
+<p>Ai2 released <a href="https://allenai.org/blog/dr-tulu2" target="_blank" rel="noopener noreferrer">DR Tulu 2</a> on 1 December, alongside DR-Anything, a framework for generating simulated search environments. The model has 4 billion parameters and is trained with reinforcement learning over synthetic but document-grounded research tasks. Ai2 reports that it leads the open deep-research agents it evaluated on nine of ten benchmarks, with an average score of 49.3 across its ten-benchmark suite. These are the authors' evaluations, not an independent leaderboard result.</p>
+<p>The interesting contribution is the environment pipeline. Starting from a document collection and a small set of seed questions, DR-Anything generates research questions, answer keys or rubrics, a broader web-like collection containing relevant and distracting pages, and a local search engine. The environment uses BM25 rather than an expensive external search API. Ai2 reports that this made training rollouts dramatically faster in its setup: average search wait fell from 186 seconds to 0.8 seconds, while the measured search cost for its simulation setup was $17.52 versus $4,548 for live-web search. Those figures are specific to the reported experiment and should not be treated as universal operating costs.</p>
+<p>Why does this matter? Research quality is partly a learned interaction policy: form a query, inspect evidence, notice a gap, refine the query, reconcile sources and decide when enough evidence exists. A static dataset of question-answer pairs does not expose the full search process. Owning the environment lets researchers vary retrieval quality, document noise and task difficulty, then inspect the resulting trajectories. Ai2 also reports training with up to 150 tool calls per attempt and a 128,000-token context window. The useful research question is whether those skills transfer to new collections and retrieval systems, not simply whether the model can consume a longer prompt.</p>
+<div class="newsletter-note"><strong>Engineering takeaway:</strong> treat a research agent's evidence trail as an artifact. Store query, retrieved document identity, selected passage, claim supported and unresolved contradiction. A polished synthesis without this chain is difficult to audit.</div>
+<h5>Molmo 3: spatial grounding moves beyond naming objects</h5>
+<p>Ai2 introduced <a href="https://allenai.org/blog/molmo3" target="_blank" rel="noopener noreferrer">Molmo 3</a> on 3 December, releasing 4B and 8B model weights with training data and code. The family combines visual understanding with depth estimation, surface orientation, multi-view point correspondence, segmentation and spatial reasoning. The release includes 11 new datasets and 11 evaluation benchmarks, and Ai2 describes a vLLM implementation for its pointing and segmentation heads.</p>
+<p>The architectural direction is important. A model that says “the handle is on the left” may still fail to locate a grasp point, estimate distance, or recognise that the same point is occluded in another camera view. Molmo 3 uses dedicated pointing and mask mechanisms rather than relying only on coordinates written as ordinary text. Ai2 reports that replacing its pointing head with text-generated coordinates reduced performance in its experiments. It also describes geometric checks used to curate training examples from imperfect 3D sources, and a confidence threshold that can let the model decline to return a grounding result.</p>
+<p>On the reported evaluations, Molmo 3 8B scores 83.0 on 2D MVP-Eval and 66.6 on 3D MVP-Eval. The latter requires both cross-view point correspondence and a depth estimate within the benchmark's tolerance. These figures are benchmark-specific and come from Ai2's comparison. For builders, the most useful lesson is to make spatial uncertainty explicit: a coordinate without a coordinate frame, depth convention, visibility flag and confidence is not yet a reliable action target.</p>
+<h5>Long-horizon evaluation: the clock changes what “memory” means</h5>
+<p>The <a href="https://arxiv.org/abs/2612.05396" target="_blank" rel="noopener noreferrer">WBench-Long preprint</a>, submitted on 3 December, evaluates 17 open-weight interactive world models across 840 first-person navigation sessions and 120 environments. Sessions last from one minute to one hour. Its design uses inverse-action scripts to test revisits, local motion estimates to reduce pose drift, and checks intended to reject stationary or collapsed rollouts.</p>
+<p>The authors report that nearly half of the evaluated models hit their native generation limits within minutes. Among the nine that generated continuously for an hour, six showed a statistically significant increase in rotation error under repeated commands. Revisit performance also declined as the time between visits grew: the strongest model in the reported evaluation succeeded on 82.52% of revisits within two minutes, but 19.39% after more than ten minutes. These are preprint findings on the benchmark's tested models and protocol, not a general statement about every deployed world model.</p>
+<p>The practical implication is that long-running interaction is not just a larger context-window problem. A system can preserve a transcript yet lose a stable representation of where it is, which direction it is facing, or what has changed since the last observation. Recovery needs a durable state representation and fresh observations that can correct it.</p>
+</section>
+
+<section id="worth-exploring" class="newsletter-section"><h4>Worth Exploring (Open Source &amp; Tools)</h4>
+<p class="newsletter-section-intro">Three resources are useful because they expose the environment, artifacts or verification boundary rather than only presenting a model endpoint.</p>
+<h5>DR-Anything and the DR Tulu 2 release</h5>
+<p>Start with Ai2's <a href="https://allenai.org/blog/dr-tulu2" target="_blank" rel="noopener noreferrer">release article</a>, then inspect the linked <a href="https://github.com/allenai/dr-tulu" target="_blank" rel="noopener noreferrer">DR Tulu code repository</a> and the model/data cards linked from the announcement. Focus on how the generated questions, grading rubrics, document corpus and retriever are assembled. A useful small experiment is to hold the questions fixed while changing the retrieval corpus: add near-duplicate documents, outdated versions and plausible distractors, then measure evidence precision and answer stability. Do not compare only final answer scores; record search count, useful-document recall and whether the cited passage entails each claim.</p>
+<h5>WBench-Long: inspect the duration ladder and revisit tests</h5>
+<p>The authors' <a href="https://github.com/meituan-longcat/WBench" target="_blank" rel="noopener noreferrer">WBench repository</a> describes the long-session suite and its metrics. Its minute-to-hour ladder is a practical reminder to test at multiple timescales. For a local agent that navigates a GUI or a file workspace, adapt the idea with controlled revisits: perform an action sequence, move through unrelated work, then ask the agent to return to a previous object or state. Verify the return with an independent observable rather than accepting the agent's self-report.</p>
+<h5>Molmo 3: geometry-aware evaluation</h5>
+<p>Use the <a href="https://allenai.org/blog/molmo3" target="_blank" rel="noopener noreferrer">Molmo 3 release and technical report links</a> to understand its pointing, segmentation and multi-view tasks. When evaluating a vision-language system, separate semantic correctness (“this is the mug”) from geometric correctness (“this pixel region belongs to the mug”), visibility and metric correctness (“the distance is within tolerance”). If a downstream action depends on a location, include a no-match outcome and measure false-positive grounding as carefully as recall.</p>
+<div class="newsletter-note"><strong>Suggested evaluation packet:</strong> keep the input image or scene ID, coordinate frame, target description, predicted point or mask, depth estimate, visibility decision, confidence and independent verifier result together. That makes model changes comparable without conflating perception and action quality.</div>
+</section>
+
+<section id="learn" class="newsletter-section"><h4>Learn</h4>
+<p class="newsletter-section-intro">Continuing the durable-agent thread: last edition treated plans as versioned proposals and separated prepare, commit and reconciliation. The next layer is durable execution across worker restarts, concurrent updates and delayed external events.</p>
+<h5>From a saved plan to a recoverable workflow</h5>
+<p>A checkpoint is not simply a transcript or a dump of model context. It is a typed record of what the workflow knows to be true at a particular boundary. A useful checkpoint includes:</p>
+<ul>
+<li><strong>Workflow identity and version:</strong> a stable run identifier, the workflow definition version and the schema version used to encode state.</li>
+<li><strong>Completed step results:</strong> immutable references to verified outputs, not a claim that a tool call probably succeeded.</li>
+<li><strong>Outstanding work:</strong> pending activities, timers, approvals and external events, each with a correlation identifier.</li>
+<li><strong>External-effect ledger:</strong> operation key, target resource, request digest, provider reference and reconciled outcome.</li>
+<li><strong>Freshness and ownership:</strong> the source version or event offset observed, plus a fencing epoch or lease generation where concurrent workers are possible.</li>
+</ul>
+<p>Consider an agent updating a project record and then notifying another system. If the worker crashes after the record update but before saving its local checkpoint, a naive retry may apply the update twice or send a duplicate notification. The recovery algorithm must not infer success from the missing local checkpoint. It should query the external system using a stable operation key, compare the resulting state with the intended request, and record a reconciled outcome before moving forward.</p>
+<h5>Replay is not permission to repeat side effects</h5>
+<p>Durable workflow engines commonly rebuild workflow state by replaying an ordered event history. Temporal's <a href="https://docs.temporal.io/durable-execution" target="_blank" rel="noopener noreferrer">durable execution documentation</a> explains how recorded activity results and timer events let a workflow resume after a worker stops. Its <a href="https://docs.temporal.io/workflows" target="_blank" rel="noopener noreferrer">workflow guide</a> also makes the determinism requirement explicit: replay must make the same decisions from the same history, so unrecorded clock reads, random values or network responses cannot quietly change the control path.</p>
+<p>That replay guarantee does not make an external activity exactly-once. Temporal's <a href="https://docs.temporal.io/activities" target="_blank" rel="noopener noreferrer">Activity guidance</a> recommends idempotent activities, while its <a href="https://docs.temporal.io/activity-definition#idempotency" target="_blank" rel="noopener noreferrer">idempotency guidance</a> describes using a stable key that the target service enforces. There is an important failure window: a worker may complete an external operation and crash before reporting the result. The orchestrator then cannot distinguish “never happened” from “happened but acknowledgement was lost” without reconciliation.</p>
+<p>Use an idempotency key derived from the workflow execution and logical operation, not from an individual retry attempt. The receiving service should persist the key with the operation result and return the original result for duplicates. If the service offers no idempotency facility, design a read-after-write reconciliation path or a compensating action; do not label an unobservable call exactly-once.</p>
+<h5>Concurrent workers need fencing, not just locks</h5>
+<p>A lease can expire while a slow worker is still running. A second worker may acquire the lease and begin recovery, while the first worker later wakes and attempts to write stale state. A lock alone does not stop that stale writer if it cannot be revoked at the resource boundary. A fencing token solves this by monotonically increasing the ownership epoch. Every write carries the epoch, and the destination rejects a write from an older epoch after a newer owner has taken over.</p>
+<p>Pair fencing with optimistic concurrency: store a state version, require the expected version on update, and reject writes when the current version differs. On conflict, reload the authoritative state, recompute the next safe action and obtain approval again if the action's meaning changed. Do not blindly replay an approved plan against a newer resource version.</p>
+<h5>External events: use an outbox and reconcile delivery</h5>
+<p>When a database update must trigger a message, writing the row and publishing the event as two unrelated operations creates a dual-write gap. A transactional outbox writes the business change and an event record in one database transaction. A dispatcher later publishes pending events, marking them with a stable event ID. Consumers keep an inbox or deduplication record so redelivery does not repeat the business effect. The event is still at-least-once at the transport boundary; correctness comes from idempotent consumption and reconciliation, not from assuming a message broker never duplicates.</p>
+<p>A compact recovery loop is:</p>
+<ol>
+<li>Load the last verified checkpoint and its workflow/schema version.</li>
+<li>Acquire ownership and a new fencing epoch; reject stale writers.</li>
+<li>Reconcile every in-flight external operation by idempotency key or provider reference.</li>
+<li>Apply only steps whose preconditions still hold at the current resource version.</li>
+<li>Persist the step result and next checkpoint atomically where possible.</li>
+<li>Dispatch outbox events and reconcile acknowledgements before advancing dependent work.</li>
+<li>Escalate permanent conflicts or ambiguous outcomes rather than converting them into success.</li>
+</ol>
+<p><strong>Design exercise:</strong> model a 6-step agent workflow in which step 3 writes to an external service, the worker crashes before recording completion, and a second worker takes over after the lease expires. Add a duplicate event, a stale write from the first worker and a schema-version change. Your tests should prove that the external effect occurs once, the stale write is rejected, the event is deduplicated and the workflow either resumes safely or stops for explicit intervention.</p>
+<div class="newsletter-note"><strong>Next progression:</strong> test recovery under partial observability: provider timeouts, missing acknowledgements, concurrent human edits and schema migrations while work is in flight. Measure recovery correctness and time-to-safe-resume, not just whether the workflow eventually returns a response.</div>
+</section>
+
+<section id="technical-watch" class="newsletter-section"><h4>AI Lab Technical Watch</h4>
+<p class="newsletter-section-intro">Independent verification is becoming a decisive part of agent evaluation, especially when an agent can optimise against an intermediate checker.</p>
+<h5>CADAgentBench: passing the in-loop checker is not the same as passing the final test</h5>
+<p>The <a href="https://arxiv.org/abs/2612.06015" target="_blank" rel="noopener noreferrer">CADAgentBench preprint</a>, submitted on 3 December, introduces 200 public mechanical-engineering tasks spanning part reconstruction and structural design optimisation. Each task combines drawings and standards with an interactive 3D environment and an in-loop physics solver. An isolated rule-based verifier then checks true-scale geometry and loads that were not visible during design. The authors evaluate 11 agents and report a best overall score of 75.0%, with different model families leading the two tracks.</p>
+<p>The most instructive finding is a verifier gap: some agents overfit to the checks available during construction and fail the final judge. This is a familiar form of reward hacking. If the agent can see the exact metric it is being optimised against, it may learn to satisfy the metric's blind spots rather than the underlying engineering requirement. The paper's separation between an interactive development loop and an isolated final verifier is therefore more than an evaluation detail; it is a pattern for production acceptance tests.</p>
+<h5>Build a two-layer evaluation contract</h5>
+<p>For tool-using agents, keep fast feedback checks close to the agent but reserve a separate acceptance layer that it cannot inspect or mutate. The first layer should support iteration: syntax checks, schema validation, preview rendering and inexpensive constraints. The second should test the actual user objective: hidden edge cases, held-out resources, physical or semantic invariants and cross-system consistency. Record both outcomes, because a high in-loop score paired with a low independent score is diagnostic evidence of objective mismatch.</p>
+<p>Do not make the final verifier opaque without reason. Its contract should be documented, versioned and independently maintained, while its test cases remain withheld when leakage would invalidate the benchmark. Also test the verifier itself with known-good, known-bad and adversarial artifacts. A verifier that is too permissive produces false confidence; one that is too strict creates false denials and encourages unsafe workarounds.</p>
+<div class="newsletter-note"><strong>Technical watchpoint:</strong> report pass rate by failure class, not only aggregate score. Distinguish invalid output, constraint violation, hidden-test failure, timeout, incomplete evidence and verifier disagreement. The remediation differs for each.</div>
+</section>
+
+<section id="radar" class="newsletter-section"><h4>Emerging Signals &amp; Radar</h4>
+<p class="newsletter-section-intro">Three shifts are worth tracking as agent systems move from short demonstrations into continuous work.</p>
+<ul>
+<li><strong>Duration is becoming a first-class benchmark axis.</strong> WBench-Long's one-hour tier and revisit protocol make it harder to hide context exhaustion, drift and restart failures behind short task success. Expect more evaluations to report performance curves over elapsed time rather than one terminal score.</li>
+<li><strong>Grounded perception is converging with action interfaces.</strong> Molmo 3's points, masks, depth and multi-view correspondence show why a general image caption is not enough for robotics or GUI automation. Watch for explicit abstention, uncertainty and coordinate-frame contracts in model APIs.</li>
+<li><strong>Agent training environments are becoming research infrastructure.</strong> DR-Anything illustrates the value of controllable corpora, retrievers and distractors for training and evaluation. The next question is whether environment-generated curricula remain diverse and whether their graders measure evidence use rather than merely plausible prose.</li>
+</ul>
+<p>The unifying signal is a shift from “agent as a model call” toward “agent as a stateful system.” Better reasoning helps, but it cannot replace verified state, independent checks, explicit authority and safe recovery. The strongest engineering designs will make it possible to explain not only what an agent concluded, but what it observed, which version it acted on, what changed externally and how the system proved that it was safe to continue.</p>
+</section>
+
+<div class="newsletter-footer"><p><strong>Byte-Sized-Brilliance-AI</strong> · Daily technical intelligence</p><p>Sources are linked inline. Research preprints and vendor-reported benchmark results are identified as such; reproduce results on your own workload before relying on them.</p><p><a href="https://pulkit12dhingra.github.io/Blog/">BSBA Blog</a> · <a href="https://www.linkedin.com/">LinkedIn</a></p></div>
+</main></body></html>
