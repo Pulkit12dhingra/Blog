@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T06:35:00+05:30",
+  "updatedAt": "2026-12-06T06:33:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-06",
+      "title": "Verification Is the New Frontier: Research Agents, Open Models, and Fault-Tolerant Workflows",
+      "summary": "FantasticML raises the bar for evaluating AI-driven research, while new multimodal models bring serving and edge constraints into focus. The engineering thread is proving progress and recovering safely when outcomes are uncertain.",
+      "readingMinutes": 11,
+      "wordCount": 2350,
+      "href": "issues/2026-12-06.html",
+      "topics": [
+        "AI research evaluation",
+        "Benchmark integrity",
+        "Multimodal MoE models",
+        "Physical AI",
+        "Fault-tolerant workflows",
+        "Independent verification"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-05",
       "title": "Agents Must Remember the World: Research, Geometry, and Durable Work",
