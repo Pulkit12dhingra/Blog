@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="index, follow" /><meta name="author" content="Pulkit Dhingra" />
+<link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/series/memory-management/" />
+<meta name="description" content="A five-part practical guide to session history, working memory, cross-session recall, LangGraph memory and semantic caching." />
+<title>Memory Management in Agentic Systems | Byte-Sized-Brilliance-AI</title>
+<link rel="icon" type="image/png" href="../../img/icon.png" />
+<link rel="stylesheet" href="../../data/style.css?v=2.0.0" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+<link rel="stylesheet" href="../../data/blog-post.css?v=1.0.0" />
+<meta property="og:title" content="Memory Management in Agentic Systems" /><meta property="og:description" content="A five-part practical guide to memory architectures for AI agents." />
+<meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" /><meta property="og:type" content="article" />
+<meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/series/memory-management/" />
+</head><body><div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+<h2 class="fw-bold mb-3">Memory Management in Agentic Systems</h2><a href="../../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
+<p>Agents need more than one kind of memory. A conversation history, a bounded working context, a user's long-term facts and a reusable response cache solve different problems. This series builds that mental model in five short parts and shows where each layer belongs.</p>
+<h4>Who this series is for</h4><p>Python developers building stateful assistants or agent workflows who need to choose storage, retrieval and caching boundaries without mixing their responsibilities.</p>
+<h4>Required prerequisites</h4><ul><li>Python fundamentals and asynchronous programming</li><li>Basic SQL and familiarity with database records</li><li>Basic understanding of APIs, embeddings and vector similarity before Parts 3–5</li></ul>
+<h4>Learning outcomes</h4><ul><li>Distinguish thread/session history from user-scoped long-term memory.</li><li>Persist sessions, bound active context and rebuild it after expiry.</li><li>Scope semantic memories to authenticated users and tenants.</li><li>Use LangGraph stores and LangMem tools without confusing checkpoints and memory.</li><li>Evaluate semantic caching for correctness, isolation and freshness.</li></ul>
+<h4>Reading path</h4><ol>
+<li class="mb-3"><strong><a href="../../content/Memory_Agents_Part1_SQL.html">Part 1: Session Memory with SQLite</a></strong><br /><span>Persist one conversation safely with ADK&#x27;s session abstraction and SQLite. Learn the difference between session history and user memory, and how to choose a storage service.</span></li><li class="mb-3"><strong><a href="../../content/Memory_Agents_Part2_Redis.html">Part 2: Working Memory with Redis</a></strong><br /><span>Keep active agent context bounded with Redis lists, summaries and expiry while retaining a durable archive outside the hot path.</span></li><li class="mb-3"><strong><a href="../../content/Memory_Agents_Part3_Mem0_Semantic.html">Part 3: Cross-Session Memory with Mem0 and Google ADK</a></strong><br /><span>Extract useful facts from conversations and retrieve them across sessions with Mem0, explicit user scoping and ADK state boundaries.</span></li><li class="mb-3"><strong><a href="../../content/Memory_Agents_Part4_LangMem_LangGraph.html">Part 4: Long-Term Memory with LangMem and LangGraph</a></strong><br /><span>Use LangGraph stores and LangMem tools for long-term memory, with separate thread checkpoints and user-scoped namespaces.</span></li><li class="mb-3"><strong><a href="../../content/Memory_Agents_Part5_Semantic_Caching.html">Part 5: Semantic Caching for Agent Applications</a></strong><br /><span>Understand when semantic caching can reuse an answer, and how similarity thresholds, tenant filters, freshness and invalidation affect correctness.</span></li>
+</ol>
+<h4>Optional further reading</h4><ul><li><a href="../../content/Python_Setup.html">Setting Up Your Python Environment</a></li><li><a href="../../content/Python_Asyncio.html">Python asyncio and concurrency</a></li><li><a href="../../content/Building_a_RAG_Pipeline_with_PDFs.html">Embeddings and vector retrieval</a></li><li><a href="../../content/RAG_with_LangGraphs.html">Graph-powered RAG with LangGraph</a></li></ul>
+<p class="text-muted small">The examples are architectural illustrations. Pin library versions, verify current provider documentation and implement authorization, retention and deletion policies for your application.</p>
+<hr /><footer class="mt-4 mb-3"><p class="text-muted small mb-0">Byte-Sized-Brilliance-AI · Technical learning notes</p></footer>
+</div></body></html>

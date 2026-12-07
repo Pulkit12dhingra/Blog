@@ -1,5 +1,21 @@
 [
   {
+    "file": "Memory_Agents_Part5_Semantic_Caching.html",
+    "title": "Part 5: Semantic Caching for Agent Applications",
+    "summary": "Learn how semantic caches reuse responses and how tenant filters, thresholds, freshness and invalidation protect correctness.",
+    "tags": ["AI", "Agents", "Memory", "Semantic Cache", "Redis", "Embeddings", "Tutorial", "Agent Memory"],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Memory_Agents_Part4_LangMem_LangGraph.html",
+    "title": "Part 4: Long-Term Memory with LangMem and LangGraph",
+    "summary": "Use LangMem tools with LangGraph stores to manage long-term memories across threads, with separate checkpoints and user namespaces.",
+    "tags": ["AI", "Agents", "Memory", "LangMem", "LangGraph", "Python", "Tutorial", "Agent Memory"],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Plugins_Tools_Integrations_MCP.html",
     "title": "Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions",
     "summary": "Understand how plugins, tools, integrations, connectors, skills, and MCP fit together in AI applications, with architecture examples and security trade-offs.",
@@ -266,25 +282,25 @@
   },
   {
     "file": "Memory_Agents_Part3_Mem0_Semantic.html",
-    "title": "Memory Management in Agentic Systems Part 3: Cross-Session Memory with mem0, LangMem & Semantic Caching",
-    "summary": "Complete the memory journey by adding cross-session semantic memory using mem0 with Google ADK and LangMem with LangChain. Learn how embeddings enable semantic matching, how LangCache eliminates redundant LLM calls, and how to wire an async full-stack pipeline that knows your users across every session.",
-    "tags": ["AI", "Agents", "Memory", "mem0", "LangMem", "Semantic Search", "Caching", "Embeddings", "Google ADK", "LangChain", "Tutorial"],
+    "title": "Part 3: Cross-Session Memory with Mem0 and Google ADK",
+    "summary": "Add cross-session semantic recall with Mem0 and Google ADK. Learn user-scoped writes, filtered retrieval and safe memory lifecycle practices.",
+    "tags": ["AI", "Agents", "Memory", "mem0", "Semantic Search", "Embeddings", "Google ADK", "Tutorial", "Agent Memory"],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
   {
     "file": "Memory_Agents_Part2_Redis.html",
-    "title": "Memory Management in Agentic Systems Part 2: Short-Term & Long-Term Memory with Redis",
-    "summary": "Upgrade your agent's memory with a two-layer Redis plus SQL architecture. Learn rolling windows and running summaries for active sessions, cold-resume for returning users, and async Redis with adk-redis (Google ADK) and redis-py (LangChain).",
-    "tags": ["AI", "Agents", "Memory", "Redis", "SQL", "Google ADK", "LangChain", "adk-redis", "Short-term", "Long-term", "Tutorial"],
+    "title": "Part 2: Working Memory with Redis",
+    "summary": "Bound active agent context with Redis rolling windows, summaries and expiry while retaining a durable conversation archive.",
+    "tags": ["AI", "Agents", "Memory", "Redis", "SQL", "Python", "Google ADK", "Tutorial", "Agent Memory"],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },
   {
     "file": "Memory_Agents_Part1_SQL.html",
-    "title": "Memory Management in Agentic Systems Part 1: Session Memory with SQLite",
-    "summary": "Give your AI agent its first memory using SQLite. Build a customer support bot that stores and retrieves conversation history, design a sessions and messages schema, then upgrade from blocking sync I/O to async aiosqlite for concurrent users.",
-    "tags": ["AI", "Agents", "Memory", "SQL", "SQLite", "Python", "asyncio", "Google ADK", "LangChain", "Tutorial"],
+    "title": "Part 1: Session Memory with SQLite",
+    "summary": "Understand ADK sessions, SQLite persistence, event history and state scopes. Learn where session memory ends and long-term user memory begins.",
+    "tags": ["AI", "Agents", "Memory", "SQL", "SQLite", "Python", "Google ADK", "Tutorial", "Agent Memory"],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
   },

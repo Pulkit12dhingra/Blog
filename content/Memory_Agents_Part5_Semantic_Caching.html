@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Memory_Agents_Part5_Semantic_Caching.html" />
+  <meta name="description" content="Understand when semantic caching can reuse an answer, and how similarity thresholds, tenant filters, freshness and invalidation affect correctness." />
+  <title>Memory Management in Agentic Systems Part 5: Semantic Caching for Agent Applications | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Memory Management in Agentic Systems Part 5: Semantic Caching for Agent Applications" />
+  <meta property="og:description" content="Understand when semantic caching can reuse an answer, and how similarity thresholds, tenant filters, freshness and invalidation affect correctness." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Memory_Agents_Part5_Semantic_Caching.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Memory Management in Agentic Systems Part 5: Semantic Caching for Agent Applications" />
+  <meta name="twitter:description" content="Understand when semantic caching can reuse an answer, and how similarity thresholds, tenant filters, freshness and invalidation affect correctness." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Memory Management in Agentic Systems Part 5: Semantic Caching for Agent Applications</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <div class="alert alert-info mb-4">
+    <strong>Memory Management in Agentic Systems:</strong> <a href="../series/memory-management/index.html">Overview</a><br />
+    <a href="Memory_Agents_Part1_SQL.html">Part 1: Session Memory with SQLite</a> &nbsp;|&nbsp; <a href="Memory_Agents_Part2_Redis.html">Part 2: Working Memory with Redis</a> &nbsp;|&nbsp; <a href="Memory_Agents_Part3_Mem0_Semantic.html">Part 3: Cross-Session Memory with Mem0 and Google ADK</a> &nbsp;|&nbsp; <a href="Memory_Agents_Part4_LangMem_LangGraph.html">Part 4: Long-Term Memory with LangMem and LangGraph</a> &nbsp;|&nbsp; <strong>Part 5: Semantic Caching for Agent Applications</strong>
+  </div>
+  <main class="article-content">
+    <p><strong>Required prerequisites:</strong></p><ul><li><a href="Python_Setup.html">Python</a></li><li>Embeddings and vector search (no dedicated BSBA primer is currently available)</li><li>Basic caching concepts (no dedicated BSBA primer is currently available)</li></ul>
+
+<p>Long-term memory answers “what useful facts should this agent recall?” A semantic cache answers a narrower question: “have we already produced a response that is safe to reuse for a sufficiently similar request?” Both may use embeddings, but their purposes and correctness rules differ. A cache is an optimization, not a source of truth.</p>
+<h4>1. What a semantic cache does</h4>
+<p>A conventional cache matches an exact key. A semantic cache embeds an incoming request and searches for previously cached prompts whose vectors are close under a configured metric. If a candidate passes the threshold and all metadata filters, the application may return its stored response. Otherwise, it calls the model and may cache the new result.</p>
+<p>This can help with repeated, stable questions such as public product documentation or a fixed FAQ. It is risky for requests whose answer depends on current account state, permissions, prices, inventory, time, user history or recent policy changes. Similar wording does not mean identical intent or identical answer context.</p>
+<h4>2. Filter before reusing an answer</h4>
+<p>Store metadata alongside the prompt and response: tenant, locale, model or prompt version, data freshness and safety category. Apply those filters as part of the vector search, before a cached response can be returned. Do not search globally and rely on application code to notice a tenant mismatch afterwards.</p>
+<p>For a personalized assistant, the cache key or filter must include the appropriate user scope. A response generated for one user must not be served to another merely because their questions are close in embedding space. If authorization or source data has changed, invalidate the entry or bypass the cache.</p>
+<h4>3. Calibrate the threshold</h4>
+<p>Similarity thresholds are not universal percentages of meaning. Some systems expose cosine similarity, others expose distance, and the direction and range differ. Build a test set of pairs labelled “safe to reuse” or “must regenerate.” Include near-duplicate questions with different entities, dates, locations, account states and negations. Choose a threshold that controls false hits, not one that maximizes the number of cache hits.</p>
+<p>False hits are usually more damaging than misses: a miss costs another model call, while a false hit can return an incorrect or unauthorized answer. Track both, and make the default behaviour a miss whenever the candidate is ambiguous.</p>
+<h4>4. Expire and invalidate deliberately</h4>
+<p>Use a time-to-live that reflects how quickly the underlying answer can change. TTL alone is not enough when a source changes immediately; connect cache invalidation to content or policy updates where possible. Include model and prompt versions in metadata so a deployment does not silently reuse responses produced under a different instruction set.</p>
+<p>Redis documents semantic caching with vector search and metadata pre-filters. Its ADK integration also offers cache providers, including a self-hosted RedisVL provider and a managed LangCache provider. These are implementation options; verify the package version, backend, metric and filter semantics before relying on them.</p>
+<h4>5. Measure the whole path</h4>
+<p>A cache hit is not automatically faster or cheaper end to end. Embedding, vector search, network calls, response size, cache-hit rate and invalidation all contribute. Measure representative workloads and report hit rate alongside false-hit rate, stale-hit rate, latency percentiles and model calls avoided. Do not quote a universal speedup from a toy example.</p>
+<p>Start with deterministic, non-personalized answers. Add tenant-aware filters, freshness checks and replay tests before caching dynamic responses. Keep a bypass switch and a safe miss path so a cache outage does not make the agent unusable.</p>
+<h4>How the five layers fit</h4>
+<p>SQLite stores session history; Redis bounds active context; Mem0 or LangMem retrieves selected facts across sessions; semantic caching may reuse a response when its scope and freshness are valid. They solve different problems. Choose each layer only when the product needs it, and keep authorization, retention and correctness outside the similarity score.</p>
+
+    <h4 class="mt-4">Optional further reading</h4>
+    <ul><li><a href="Memory_Agents_Part3_Mem0_Semantic.html">Memory Agents Part3 Mem0 Semantic</a></li><li><a href="Memory_Agents_Part4_LangMem_LangGraph.html">Memory Agents Part4 LangMem LangGraph</a></li><li><a href="Building_a_RAG_Pipeline_with_PDFs.html">Building a RAG Pipeline with PDFs</a></li></ul>
+    <h4 class="mt-4">References</h4>
+    <ul><li><a href="https://redis.io/docs/latest/develop/use-cases/semantic-cache/" target="_blank" rel="noopener noreferrer">redis.io reference</a></li><li><a href="https://adk.dev/integrations/redis/" target="_blank" rel="noopener noreferrer">adk.dev reference</a></li><li><a href="https://redis.io/docs/latest/develop/data-types/" target="_blank" rel="noopener noreferrer">redis.io reference</a></li></ul>
+  </main>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 mb-4"><a href="Memory_Agents_Part4_LangMem_LangGraph.html">← Part 4</a><a href="../series/memory-management/index.html">Series overview</a><span class="text-muted">End of series</span></div>
+  <hr />
+  <footer class="mt-4 mb-3">
+    <p class="text-muted small mb-0">Byte-Sized-Brilliance-AI · Technical learning notes</p>
+  </footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

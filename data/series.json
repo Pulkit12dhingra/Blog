@@ -1,0 +1,42 @@
+[
+  {
+    "id": "memory-management-agentic-systems",
+    "title": "Memory Management in Agentic Systems",
+    "description": "A five-part practical guide to session history, working memory, cross-session recall, LangGraph memory and semantic caching.",
+    "overview": "series/memory-management/index.html",
+    "audience": "Python developers building stateful AI agents",
+    "prerequisites": [
+      "Python fundamentals",
+      "Basic SQL",
+      "Asynchronous programming",
+      "Embeddings and vector search for Parts 3–5"
+    ],
+    "articles": [
+      {
+        "part": 1,
+        "file": "content/Memory_Agents_Part1_SQL.html",
+        "title": "Part 1: Session Memory with SQLite"
+      },
+      {
+        "part": 2,
+        "file": "content/Memory_Agents_Part2_Redis.html",
+        "title": "Part 2: Working Memory with Redis"
+      },
+      {
+        "part": 3,
+        "file": "content/Memory_Agents_Part3_Mem0_Semantic.html",
+        "title": "Part 3: Cross-Session Memory with Mem0 and Google ADK"
+      },
+      {
+        "part": 4,
+        "file": "content/Memory_Agents_Part4_LangMem_LangGraph.html",
+        "title": "Part 4: Long-Term Memory with LangMem and LangGraph"
+      },
+      {
+        "part": 5,
+        "file": "content/Memory_Agents_Part5_Semantic_Caching.html",
+        "title": "Part 5: Semantic Caching for Agent Applications"
+      }
+    ]
+  }
+]

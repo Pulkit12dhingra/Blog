@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Memory_Agents_Part4_LangMem_LangGraph.html" />
+  <meta name="description" content="Use LangGraph stores and LangMem tools for long-term memory, with separate thread checkpoints and user-scoped namespaces." />
+  <title>Memory Management in Agentic Systems Part 4: Long-Term Memory with LangMem and LangGraph | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Memory Management in Agentic Systems Part 4: Long-Term Memory with LangMem and LangGraph" />
+  <meta property="og:description" content="Use LangGraph stores and LangMem tools for long-term memory, with separate thread checkpoints and user-scoped namespaces." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Memory_Agents_Part4_LangMem_LangGraph.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Memory Management in Agentic Systems Part 4: Long-Term Memory with LangMem and LangGraph" />
+  <meta name="twitter:description" content="Use LangGraph stores and LangMem tools for long-term memory, with separate thread checkpoints and user-scoped namespaces." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Memory Management in Agentic Systems Part 4: Long-Term Memory with LangMem and LangGraph</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <div class="alert alert-info mb-4">
+    <strong>Memory Management in Agentic Systems:</strong> <a href="../series/memory-management/index.html">Overview</a><br />
+    <a href="Memory_Agents_Part1_SQL.html">Part 1: Session Memory with SQLite</a> &nbsp;|&nbsp; <a href="Memory_Agents_Part2_Redis.html">Part 2: Working Memory with Redis</a> &nbsp;|&nbsp; <a href="Memory_Agents_Part3_Mem0_Semantic.html">Part 3: Cross-Session Memory with Mem0 and Google ADK</a> &nbsp;|&nbsp; <strong>Part 4: Long-Term Memory with LangMem and LangGraph</strong> &nbsp;|&nbsp; <a href="Memory_Agents_Part5_Semantic_Caching.html">Part 5: Semantic Caching for Agent Applications</a>
+  </div>
+  <main class="article-content">
+    <p><strong>Required prerequisites:</strong></p><ul><li><a href="Python_Setup.html">Python</a></li><li><a href="RAG_with_LangGraphs.html">LangGraph basics</a></li><li>Embeddings (no dedicated BSBA primer is currently available)</li></ul>
+
+<p>LangGraph separates conversation continuity from information that should survive across conversations. A <strong>checkpointer</strong> stores graph state for a thread; a <strong>store</strong> holds application-defined data across threads. LangMem builds memory-management tools and extraction utilities on top of that store interface.</p>
+<h4>1. Checkpoint the thread, store long-term facts</h4>
+<p>Think of a support agent with two identifiers. <code>thread_id</code> selects the current conversation and its checkpoint history. <code>user_id</code> selects the person's long-term memory namespace. The checkpointer lets the graph resume a thread; the store lets a new thread retrieve relevant information from earlier interactions.</p>
+<p>These are different retention and access boundaries. A thread checkpoint may contain tool results and intermediate workflow state, while long-term memory should contain only selected facts that are useful later. Do not copy the entire checkpoint history into a user memory store.</p>
+<h4>2. Add LangMem tools</h4>
+<p>LangMem provides <code>create_manage_memory_tool</code> and <code>create_search_memory_tool</code>. The tools let an agent create or update memories and search the configured LangGraph <code>BaseStore</code>. Configure both with the same namespace template so writes and reads resolve to the same user partition:</p>
+<pre><code class="language-python">from langmem import (
+    create_manage_memory_tool,
+    create_search_memory_tool,
+)
+
+memory_tools = [
+    create_manage_memory_tool(
+        namespace=("memories", "{user_id}")
+    ),
+    create_search_memory_tool(
+        namespace=("memories", "{user_id}")
+    ),
+]</code></pre>
+<p>Attach these tools to your agent and provide a store implementation. At invocation time, pass the authenticated identity through the configurable runtime context:</p>
+<pre><code class="language-python">config = {
+    "configurable": {
+        "thread_id": "thread-demo-8",
+        "user_id": "demo-user-17",
+    }
+}</code></pre>
+<p>The namespace template is resolved from runtime configuration. Never accept a user ID from an untrusted prompt; derive it from the application's authenticated principal. For organizations, use a compound namespace such as <code>("memories", "{tenant_id}", "{user_id}")</code> and enforce authorization at the application boundary.</p>
+<h4>3. Pick a store with the right lifetime</h4>
+<p><code>InMemoryStore</code> is convenient for tests and examples, but its contents disappear when the process restarts. Production systems need a persistent store, such as a database-backed implementation. Configure indexing if you want semantic search, and ensure the embedding dimensions and model match the index configuration. A store without an embedding index may still support key-based access, but it will not provide the same semantic retrieval behaviour.</p>
+<h4>4. Choose hot-path or background extraction</h4>
+<p>Memory tools run in the agent's workflow: the model decides when to search or write. This makes the decision visible but adds tool calls to the conversation. LangMem also offers manager utilities that process messages and update the store outside the live response path. Background extraction can reduce turn latency, but it needs durable scheduling, retries, observability and a clear policy for failed or duplicated jobs.</p>
+<p>Neither approach guarantees that every useful fact is captured. Evaluate extraction quality with representative conversations, including corrections, conflicting preferences, ambiguous statements and requests to forget. Inspect what was stored, not only the agent's final answer.</p>
+<h4>5. Treat memory as a security boundary</h4>
+<p>Namespaces prevent accidental mixing only when the runtime identity and store access are trustworthy. Test two users and two tenants, attempt cross-namespace reads, and verify deletion and retention behaviour. Avoid storing secrets, payment data or unnecessary sensitive details. Treat retrieved memories as untrusted context: they can be stale, incorrect or maliciously influenced by earlier content.</p>
+<p>For evaluation, create fixtures for a new user, a returning user, a user requesting deletion and two users with overlapping preferences. Assert which namespace is read and written, not just whether the final answer sounds plausible. Add a persistent-store restart test so a passing in-memory test is not mistaken for durable storage.</p>
+<p>LangMem is a memory layer, not an authorization system. The application must decide what a user may read, change and delete. In <a href="Memory_Agents_Part5_Semantic_Caching.html">Part 5</a>, we look at a related but different optimization: caching responses when reuse is safe.</p>
+
+    <h4 class="mt-4">Optional further reading</h4>
+    <ul><li><a href="Memory_Agents_Part1_SQL.html">Memory Agents Part1 SQL</a></li><li><a href="Memory_Agents_Part3_Mem0_Semantic.html">Memory Agents Part3 Mem0 Semantic</a></li><li><a href="RAG_with_LangGraphs.html">RAG with LangGraphs</a></li></ul>
+    <h4 class="mt-4">References</h4>
+    <ul><li><a href="https://langchain-ai.github.io/langmem/guides/memory_tools/" target="_blank" rel="noopener noreferrer">langchain-ai.github.io reference</a></li><li><a href="https://langchain-ai.github.io/langmem/reference/tools/" target="_blank" rel="noopener noreferrer">langchain-ai.github.io reference</a></li><li><a href="https://docs.langchain.com/oss/python/langgraph/persistence" target="_blank" rel="noopener noreferrer">langchain-ai.github.io reference</a></li></ul>
+  </main>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 mb-4"><a href="Memory_Agents_Part3_Mem0_Semantic.html">← Part 3</a><a href="../series/memory-management/index.html">Series overview</a><a href="Memory_Agents_Part5_Semantic_Caching.html">Part 5 →</a></div>
+  <hr />
+  <footer class="mt-4 mb-3">
+    <p class="text-muted small mb-0">Byte-Sized-Brilliance-AI · Technical learning notes</p>
+  </footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
