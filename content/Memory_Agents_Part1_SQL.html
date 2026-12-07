@@ -59,13 +59,123 @@
 <a href="../index.html" class="btn btn-outline-secondary btn-sm mb-3">← Back to Blog</a>
 <h2 class="fw-bold mb-3">Memory Management in Agentic Systems Part 1: Session Memory with SQLite</h2>
 <details class="alert alert-info mb-4" open><summary><strong>Memory Management series — Part 1 of 5</strong> (show all parts)</summary><ol class="mb-0 mt-2"><li><strong>Memory Management in Agentic Systems Part 1: Session Memory with SQLite</strong></li><li><a href="Memory_Agents_Part2_Redis.html">Memory Management in Agentic Systems Part 2: Working Memory with Redis</a></li><li><a href="Memory_Agents_Part3_Mem0_Semantic.html">Memory Management in Agentic Systems Part 3: Cross-Session Memory with Mem0</a></li><li><a href="Memory_Agents_Part4_LangMem.html">Memory Management in Agentic Systems Part 4: Agent Memory with LangMem</a></li><li><a href="Memory_Agents_Part5_Semantic_Caching.html">Memory Management in Agentic Systems Part 5: Semantic Caching for Agents</a></li></ol><p class="small mb-0 mt-2"><a href="../series/memory-management/index.html">Series overview</a></p></details>
-<p class="text-muted"><strong>Required prerequisites:</strong> Python fundamentals, basic HTTP/API concepts and the previous part where applicable. <strong>Optional further reading:</strong> <a href="Python_Asyncio.html">Python asyncio</a> for asynchronous integrations.</p>
-<h3 class="fw-bold mt-4">1. The boundary: a conversation is not a memory</h3><p>An agent needs a stable record of what happened in a session, but the model context should not be treated as the database. Keep the transcript outside the prompt and select only the messages needed for the next turn. A session identifier groups one conversation; an authenticated application user owns that session. Never let a client choose another user’s storage namespace.</p>
-<h3 class="fw-bold mt-4">2. A small relational model</h3><p>Use separate session and message records. A session stores its owner, creation time and optional expiry. Messages store a session foreign key, role, content and timestamp. Add an index on the session key and timestamp so history can be loaded in order. Store structured tool results separately if they need different retention or access controls.</p>
-<h3 class="fw-bold mt-4">3. Write atomically</h3><p>Insert a user message and the corresponding assistant response as one logical unit. A transaction prevents a half-written turn if the process fails between writes. SQLite automatically wraps individual statements in transactions, while explicit BEGIN/COMMIT lets the application group related statements. Handle SQLITE_BUSY with bounded retry and avoid holding a write transaction while waiting for a model response.</p>
-<h3 class="fw-bold mt-4">4. Async does not mean shared connections</h3><p>For an async application, aiosqlite moves SQLite operations behind an asynchronous interface, but it does not make one connection safe for unlimited concurrent writes. Use a controlled connection lifecycle, short transactions and a bounded writer strategy. Keep model calls outside database transactions.</p>
-<h3 class="fw-bold mt-4">5. Operational checklist</h3><p>Back up the database, test restore procedures, define retention and deletion, and use parameterized SQL. WAL mode can improve reader/writer coexistence but does not remove SQLite’s single-writer constraint. For multi-host workloads or sustained concurrent writes, move the durable store to a server database.</p>
-<h3 class="fw-bold mt-4">Key takeaways</h3><ul><li>Keep durable history, working context, extracted memory and semantic cache as distinct layers.</li><li>Derive ownership scope from authenticated application context and enforce it on every read and write.</li><li>Set explicit limits for retention, size, retries, freshness and deletion.</li><li>Test failure, recovery and cross-user isolation rather than assuming a storage abstraction provides them.</li></ul><h4 class="mt-4">References</h4><ul><li><a href="https://www.sqlite.org/lang_transaction.html" target="_blank" rel="noopener noreferrer">www.sqlite.org — official documentation</a></li><li><a href="https://www.sqlite.org/wal.html" target="_blank" rel="noopener noreferrer">www.sqlite.org — official documentation</a></li><li><a href="https://docs.python.org/3/library/sqlite3.html" target="_blank" rel="noopener noreferrer">docs.python.org — official documentation</a></li><li><a href="https://aiosqlite.omnilib.dev/en/stable/" target="_blank" rel="noopener noreferrer">aiosqlite.omnilib.dev — official documentation</a></li></ul><p class="mt-4">Continue with the next part using the series navigation above. The examples describe architectural boundaries; verify provider APIs against the versions pinned by your application.</p>
+<p class="text-muted"><strong>Required prerequisites:</strong> Python fundamentals, basic HTTP/API concepts and familiarity with relational tables. <strong>Optional further reading:</strong> <a href="Python_Asyncio.html">Python asyncio</a> for asynchronous integrations.</p>
+<h4 class="mt-4">Why an agent needs a durable session record</h4>
+<p>A conversation transcript is the record of what happened; it is not the same thing as the context that should be sent to a model on the next turn. A transcript may contain every user message, assistant response, tool call, tool result, retry and intermediate event. The model usually needs only a carefully selected subset. Keeping the full record outside the prompt lets the application replay a session, investigate failures, apply retention rules and build a smaller context window without losing the original history.</p>
+<p>SQLite is a useful starting point when an agent service runs on one host or when a local application needs a compact durable store. It provides transactions, indexes, constraints and a single-file database without requiring a separate database server. That simplicity is valuable, but it should not be mistaken for unlimited concurrency or automatic multi-tenant security. SQLite can persist a transcript reliably while the application still makes incorrect decisions about who owns a session, what belongs in a prompt or when data should be deleted.</p>
+<h4 class="mt-4">Separate the four memory layers</h4>
+<p>Give each kind of state a distinct job. Session history is the durable sequence of events. Working memory is a bounded view of recent turns plus any summary needed to continue the current task. Long-term memory contains selected facts that may be useful in later sessions. A semantic cache stores reusable outputs for requests judged sufficiently similar. These layers have different retention, access and correctness requirements; using one table or vector index for all of them makes those requirements harder to enforce.</p>
+<p>This article focuses on the first layer. A session record should answer who owns the conversation, when it began, whether it is active and what retention policy applies. A message record should answer what happened and in what order. Avoid storing a mutable “latest prompt” as the only source of truth. If a summary is generated later, keep it as a derived artefact with a version and the message range it covers, rather than silently replacing the transcript.</p>
+<h4 class="mt-4">Model ownership in the schema</h4>
+<p>A common mistake is to create a sessions table with a globally unique session identifier and then trust that identifier as authorization. Random identifiers reduce accidental guessing, but they are not access control. Every read and write should be scoped by the authenticated principal resolved by the server. The browser may send a session identifier, but the application must verify that the authenticated user owns that session before returning its messages or appending a new turn.</p>
+<p>The schema below repeats the owner identifier on each message and uses a composite foreign key. That duplication is deliberate: it allows the database to reject a message whose owner and session pair do not match. SQLite foreign-key enforcement must be enabled on each connection. Without that pragma, declaring a foreign key in the schema does not guarantee that the relationship is enforced. The owner identifier should come from the authentication layer, not from a field in the conversation text or an untrusted request body.</p>
+<pre><code class="language-sql">PRAGMA foreign_keys = ON;
+
+CREATE TABLE sessions (
+    user_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT,
+    PRIMARY KEY (user_id, session_id)
+);
+
+CREATE TABLE messages (
+    message_id INTEGER PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id, session_id)
+      REFERENCES sessions(user_id, session_id)
+      ON DELETE CASCADE
+);
+
+CREATE INDEX messages_by_session_time
+ON messages(user_id, session_id, message_id);</code></pre>
+<p>The composite key makes the ownership relationship explicit, while the index supports the common query: retrieve one user's messages for one session in insertion order. The role constraint catches malformed records early. In a larger design, tool calls and tool outputs may deserve separate columns or tables for structured arguments, execution status and retention. Do not store arbitrary Python objects in the transcript; serialize a documented event shape and version it so older records remain readable after the application evolves.</p>
+<h4 class="mt-4">Write a turn as one transaction</h4>
+<p>A turn often contains more than one database write. The user message may be inserted first, then a model response, and perhaps a tool event. If the process crashes halfway through, the transcript should make it clear whether the turn completed. One approach is to create a turn record with a status such as pending, completed or failed, and associate its events with that turn. For a small implementation, a transaction can ensure that a pair of related inserts either both commit or both roll back.</p>
+<p>Do not hold a write transaction open while waiting for a remote model or tool. The network call may take seconds, time out or retry, and SQLite has only one writer at a time. Persist the inbound user event, commit, call the model outside the transaction, then persist the response and tool events in a second short transaction. If a response is lost, the application can mark the turn incomplete and decide whether to retry using an idempotency key. That is safer than keeping a database lock while the model works.</p>
+<h4 class="mt-4">A small Python repository layer</h4>
+<p>The following example uses Python's standard-library <code>sqlite3</code> module. It keeps SQL in a small repository function rather than scattering statements through an agent's prompt and tool code. The caller supplies <code>authenticated_user_id</code> only after the web or service authentication layer has verified the request. The session identifier is not sufficient by itself. Parameter placeholders keep data separate from SQL syntax and prevent user content from being interpreted as part of a query.</p>
+<pre><code class="language-python">import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+def connect(path: Path) -> sqlite3.Connection:
+    connection = sqlite3.connect(path, timeout=5.0)
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+def append_message(
+    db_path: Path,
+    authenticated_user_id: str,
+    session_id: str,
+    role: str,
+    content: str,
+) -> int:
+    if role not in {"user", "assistant", "tool"}:
+        raise ValueError("unsupported message role")
+
+    timestamp = datetime.now(timezone.utc).isoformat()
+    connection = connect(db_path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                """INSERT INTO messages
+                   (user_id, session_id, role, content, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (authenticated_user_id, session_id, role, content, timestamp),
+            )
+            return int(cursor.lastrowid)
+    finally:
+        connection.close()</code></pre>
+<p>The context manager commits a successful transaction and rolls it back if an exception escapes the block. In production, connection creation should be managed by the application lifecycle rather than opening a new connection for every tiny operation. The example intentionally does not create a session from a client-provided user identifier. Session creation should be a separate authenticated operation, and message insertion will fail if the composite owner/session pair does not exist.</p>
+<h4 class="mt-4">Retrieve history without loading everything</h4>
+<p>When the agent needs to continue a conversation, query only the selected session and order by the stable message key. Avoid a query that accepts only <code>session_id</code>; the owner predicate should be present even when the identifier is random. Pagination is useful for support tooling and transcript viewers, while model context assembly should normally use a bounded recent window or a summary plus recent messages.</p>
+<pre><code class="language-python">def load_recent_messages(
+    connection: sqlite3.Connection,
+    authenticated_user_id: str,
+    session_id: str,
+    limit: int = 20,
+) -> list[tuple[str, str]]:
+    if not 1 <= limit <= 100:
+        raise ValueError("limit must be between 1 and 100")
+
+    rows = connection.execute(
+        """SELECT role, content
+           FROM messages
+           WHERE user_id = ? AND session_id = ?
+           ORDER BY message_id DESC
+           LIMIT ?""",
+        (authenticated_user_id, session_id, limit),
+    ).fetchall()
+    return list(reversed(rows))</code></pre>
+<p>The query reads the newest records efficiently using the composite index, then reverses them so the model receives chronological order. A production context builder should do more than count messages. It should estimate token usage, reserve space for the system instruction and expected answer, keep tool outputs within a separate budget, and avoid splitting a tool call from its result. If one recent message is very large, a message-count limit alone will not protect the context window.</p>
+<h4 class="mt-4">Transactions, WAL and the single-writer reality</h4>
+<p>SQLite provides atomic transactions, but its concurrency model is not the same as a multi-writer database server. Write-ahead logging can allow readers and a writer to make progress concurrently, which often helps an agent service that reads history frequently while appending turns. WAL does not permit multiple simultaneous writers. It also relies on shared memory and is not suitable for a database file shared across machines through a network filesystem. Keep the database on a supported local filesystem and plan how checkpoints and backups are handled.</p>
+<p>Busy handling should be bounded. A connection timeout can wait briefly for a lock, but an application should still record contention and avoid infinite retries. Keep transactions short, use indexes that match real queries and do not perform embedding generation or model calls while a write lock is held. If write contention becomes a regular source of latency, introduce a controlled writer queue or move the transcript store to a server database. WAL is a concurrency improvement, not a substitute for workload sizing.</p>
+<h4 class="mt-4">Async applications need a clear connection strategy</h4>
+<p>Using an asynchronous interface such as <code>aiosqlite</code> can keep blocking database calls from occupying the event loop, but it does not change SQLite's underlying locking model. An asynchronous connection still needs a lifecycle, transaction boundaries and a policy for concurrent writes. A single connection shared across unrelated tasks can create confusing transaction ownership if multiple coroutines interleave statements. Prefer a repository abstraction that serializes writes or uses a carefully managed connection pool appropriate to the library.</p>
+<p>Keep the async boundary around database operations rather than treating the database as a background model. The application should await a short insert, release the transaction, call the model, then await a second insert. If a task is cancelled during a write, ensure the transaction is rolled back and the connection remains usable or is discarded. Test cancellation explicitly; a cancellation bug can leave a connection in a transaction and cause later requests to behave unpredictably.</p>
+<h4 class="mt-4">Retention, deletion and data minimisation</h4>
+<p>Conversation history can contain personal information, secrets pasted by users or data that the product should never retain. Decide what is allowed before it reaches the transcript. Redaction at display time is not enough if the raw value has already been stored. Avoid logging full message bodies, and do not copy transcripts into analytics or debugging tables by default. If tool results contain sensitive fields, store a safe summary or structured reference instead of the complete payload.</p>
+<p>Retention should be an explicit product policy, not an accidental consequence of a file growing forever. A session may have an expiry timestamp, while a deletion request may require immediate removal. With cascading foreign keys enabled, deleting a session can remove its messages, but backups, exports, summaries and derived memories must be considered too. Document what deletion covers, how long backups remain, and whether the system can prove that a user-scoped record was removed from every derived store.</p>
+<h4 class="mt-4">Backups, recovery and migration</h4>
+<p>A single database file is convenient, but copying the file while it is actively changing can produce an inconsistent backup if the application ignores SQLite's backup mechanisms and WAL sidecar files. Use the SQLite backup API or a coordinated filesystem snapshot strategy. Periodically restore a backup into an isolated environment and run integrity checks. A backup that has never been restored is only an assumption about recoverability.</p>
+<p>Schema changes should be versioned. Keep a migration table or an application schema version, apply migrations before serving traffic and make each migration safe to retry or detect as already applied. When a column changes meaning, do not silently reinterpret old transcript rows. A durable event record benefits from a schema version and a stable event type so the application can transform historical records into the current in-memory representation.</p>
+<h4 class="mt-4">Test the boundaries, not only the happy path</h4>
+<p>Tests should cover two users with different sessions, a user attempting to read another user's session, an unknown session, a malformed role, an interrupted transaction and a database locked by another writer. Verify that the composite foreign key rejects a mismatched owner/session pair with foreign-key enforcement enabled. Also test that deletion removes the intended session's messages and does not affect another user's rows. These tests exercise the boundaries that matter more than simply checking that an insert returns an identifier.</p>
+<p>For integration tests, use a temporary database file rather than relying only on an in-memory database. A file-backed test can exercise WAL mode, multiple connections, locking and backup behaviour more realistically. Keep fixtures synthetic and short. Do not use production transcripts as test data. If a test fails intermittently under concurrency, investigate the transaction model rather than increasing timeouts until the symptom disappears.</p>
+<h4 class="mt-4">When SQLite stops being the right fit</h4>
+<p>SQLite is a strong fit for a single-node agent, desktop application, prototype with durable local state or service with moderate write volume. It is less suitable when many application instances on different hosts need to write to the same database, when high write concurrency is routine, or when operational requirements demand server-side access control, replication and managed failover. A move to PostgreSQL or another server database should preserve the same conceptual model: authenticated ownership, short transactions, explicit retention and bounded context assembly.</p>
+<p>The migration should be driven by measured workload, not by a belief that a server database is automatically more correct. Track write latency, lock retries, database size, backup duration and restore time. Keep the repository layer narrow so the storage engine can change without rewriting agent logic.</p>
+<h4 class="mt-4">Key takeaways</h4>
+<ul><li>Keep the transcript durable and separate from the smaller context sent to the model.</li><li>Enforce ownership in every query and, where possible, in database constraints.</li><li>Commit short transactions before model or network calls.</li><li>WAL improves reader/writer coexistence but still allows only one writer and requires a same-host filesystem.</li><li>Define retention, deletion, backup and restore behaviour before production use.</li></ul>
+<h4 class="mt-4">References</h4>
+<ul><li><a href="https://www.sqlite.org/lang_transaction.html" target="_blank" rel="noopener noreferrer">SQLite transaction control</a></li><li><a href="https://www.sqlite.org/wal.html" target="_blank" rel="noopener noreferrer">SQLite write-ahead logging</a></li><li><a href="https://www.sqlite.org/foreignkeys.html" target="_blank" rel="noopener noreferrer">SQLite foreign-key support</a></li><li><a href="https://docs.python.org/3/library/sqlite3.html" target="_blank" rel="noopener noreferrer">Python sqlite3 documentation</a></li><li><a href="https://aiosqlite.omnilib.dev/en/stable/" target="_blank" rel="noopener noreferrer">aiosqlite documentation</a></li></ul>
+<p class="mt-4">Continue with <a href="Memory_Agents_Part2_Redis.html">Part 2: Working Memory with Redis</a>, where the durable transcript becomes the recovery source for a bounded, low-latency working context.</p>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
