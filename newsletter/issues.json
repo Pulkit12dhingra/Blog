@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T06:33:00+05:30",
+  "updatedAt": "2026-12-07T06:30:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-07",
+      "title": "Beyond the Score: Testing Agents in Real Workflows",
+      "summary": "New evaluations test whether agents can follow difficult instructions, migrate cryptographic systems, design mechanical parts and review code securely. The engineering lesson is to measure complete outcomes with independent verifiers.",
+      "readingMinutes": 9,
+      "wordCount": 1990,
+      "href": "issues/2026-12-07.html",
+      "topics": [
+        "Agent evaluation",
+        "Instruction following",
+        "Post-quantum migration",
+        "Secure code review",
+        "Benchmark validity",
+        "Independent verification"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-06",
       "title": "Verification Is the New Frontier: Research Agents, Open Models, and Fault-Tolerant Workflows",
