@@ -126,14 +126,17 @@
   <!-- ═══════════════════════════════════════════════════════════════ -->
 
   <p>
-    Semantic caching takes the same embedding idea and applies it to LLM responses. When the bot answers &ldquo;What is your return window?&rdquo;, that question and its answer are cached as an embedding. The next time any user asks something semantically similar, for example &ldquo;How many days do I have to return something?&rdquo;, the cache returns the existing answer without touching the LLM at all.
+    Semantic caching applies embedding-based retrieval to previously generated responses. A request is embedded and compared with cached entries; when a sufficiently relevant, still-valid entry is found within the same user or tenant scope, the application may reuse that response instead of making another generation call.
   </p>
   <p>
-    The benefit is twofold: <strong>latency drops from ~800ms to &lt;5ms</strong> and LLM API costs drop proportionally. For a support bot handling hundreds of &ldquo;where is my order?&rdquo; variations per day, this is significant.
+    A cache hit can reduce model calls, but it does not guarantee a particular response time or proportional cost reduction. End-to-end results depend on embedding latency, the vector store, network overhead, cache-hit rate, answer size and invalidation policy. Measure these on a representative workload before publishing performance claims.
   </p>
   <p>
-    The cache uses a similarity threshold: only return a cached answer if the incoming question is at least X% similar (e.g. 92%). Below that threshold, the LLM is called normally and the new answer is cached.
+    Configure the threshold against the actual similarity or distance metric exposed by the chosen vector store. That score is not inherently a percentage of semantic equivalence. Calibrate it with representative query pairs, and define a time-to-live or invalidation strategy so that stale answers are not reused.
   </p>
+  <div class="alert alert-warning py-2 px-3 small mt-3">
+    <strong>Isolation matters:</strong> Never reuse a personalised or tenant-specific answer across users merely because their questions are semantically close. Include the appropriate user, tenant, locale and policy scope in cache keys or filters, and cache only responses that remain valid for that scope.
+  </div>
 
   <!-- ═══════════════════════════════════════════════════════════════ -->
   <hr class="my-5" />
@@ -141,7 +144,7 @@
   <!-- ═══════════════════════════════════════════════════════════════ -->
 
   <p>
-    <code>mem0</code> is an open-source library that adds long-term, cross-session memory to AI agents. It automatically extracts key facts from conversations, stores them in a vector database (we use <strong>Chroma</strong> for consistency with our <a href="RAG_with_LangGraphs.html">RAG posts</a>), and retrieves the most relevant ones on demand via semantic search.
+    <code>mem0</code> is an open-source library for extracting and retrieving long-term memory across sessions. This example explicitly configures <strong>Chroma</strong> as its vector store; Chroma is one supported provider, not a required choice or Mem0's current Python default. The available providers and configuration keys are version-sensitive, so pin the SDK version and check the <a href="https://docs.mem0.ai/open-source/configuration" target="_blank" rel="noopener noreferrer">current Mem0 OSS configuration guide</a>.
   </p>
 
   <h4 class="mt-4">Installation &amp; Setup</h4>
@@ -181,68 +184,74 @@ memory = Memory.from_config(config)
 
   <h4 class="mt-4">ADK Agent with mem0 Callbacks</h4>
   <p>
-    We use ADK's <code>before_agent_callback</code> to inject relevant memories into the session before the LLM is called, and <code>after_agent_callback</code> to extract and save new memories after each turn.
+    ADK lifecycle callbacks can read the current <code>user_content</code> and session <code>state</code>; the conversation event history is separate from the state dictionary. Initialise a stable <code>user_id</code> in each session's state before the agent runs. This minimal example stores the current user message; if you need the full user/assistant exchange, capture the final assistant event in the application layer and pass both messages to Mem0. See the <a href="https://adk.dev/context/" target="_blank" rel="noopener noreferrer">ADK context documentation</a> for the callback contract.
   </p>
 
   <pre><code class="language-python">from google.adk.agents import Agent
+from google.adk.agents.context import Context
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
-from google.adk.agents.callback_context import CallbackContext
 
-async def before_agent(callback_context: CallbackContext):
-    """Retrieve memories relevant to the user's latest message and
-    inject them into session state so the instruction template can use them."""
-    user_id      = callback_context.state.get("user_id", "anonymous")
-    user_message = callback_context.state.get("last_user_message", "")
+def before_agent(callback_context: Context):
+    """Retrieve memories for the current user turn."""
+    user_id = callback_context.state.get("user_id")
+    user_content = callback_context.user_content
 
-    if not user_message:
+    if not user_id or user_content is None:
+        callback_context.state["user_memories"] = "No prior memories."
         return
 
-    # Semantic search: find the top 3 memories closest in meaning to this message
-    results = memory.search(query=user_message, user_id=user_id, limit=3)
-    memories = results.get("results", [])
+    user_message = "\n".join(
+        part.text for part in (user_content.parts or [])
+        if getattr(part, "text", None)
+    )
+    if not user_message:
+        callback_context.state["user_memories"] = "No prior memories."
+        return
 
-    if memories:
-        memory_text = "\n".join(
-            f"- {m['memory']}" for m in memories
+    # Keep retrieval scoped to the current user.
+    results = memory.search(user_message, filters={"user_id": user_id})
+    memories = results.get("results", [])[:3]
+    memory_text = "\n".join(f"- {item['memory']}" for item in memories)
+    callback_context.state["user_memories"] = memory_text or "No prior memories."
+    callback_context.state["turn_user_message"] = user_message
+
+def after_agent(callback_context: Context):
+    """Persist the user turn after the agent has responded."""
+    user_id = callback_context.state.get("user_id")
+    user_message = callback_context.state.get("turn_user_message")
+    if user_id and user_message:
+        memory.add(
+            [{"role": "user", "content": user_message}],
+            user_id=user_id,
         )
-        callback_context.state["user_memories"] = memory_text
-    else:
-        callback_context.state["user_memories"] = "No prior memories for this user."
-
-async def after_agent(callback_context: CallbackContext):
-    """After the agent responds, extract key facts from the conversation
-    and save them as memories for future sessions."""
-    user_id  = callback_context.state.get("user_id", "anonymous")
-    messages = callback_context.state.get("messages", [])
-
-    if messages:
-        # mem0 uses the LLM to extract meaningful facts automatically
-        memory.add(messages, user_id=user_id)
 
 agent = Agent(
     name="support_bot_v3",
     model="gemini-2.5-flash",
     instruction="""You are a helpful customer support agent for an e-commerce platform.
 
-What you know about this user from past interactions:
+Relevant memories for this user:
 {user_memories}
 
-Use this context to personalise your response. If you learn something important
-about the user (preferences, recurring issues, resolutions), note it naturally.""",
+Use only relevant stored context and ask for clarification when it is missing.""",
     before_agent_callback=before_agent,
     after_agent_callback=after_agent,
 )
 
+session_service = InMemorySessionService()
 runner = Runner(
     agent=agent,
     app_name="support_app",
-    session_service=InMemorySessionService(),
+    session_service=session_service,
 )
+
+# When creating a session, initialise state={"user_id": stable_user_id}.
+# Do not use a shared "anonymous" identity for multiple users.
 </code></pre>
 
   <div class="alert alert-secondary py-2 px-3 small mt-3">
-    <strong>How mem0 extracts memories:</strong> When you call <code>memory.add(messages, user_id=...)</code>, mem0 sends the conversation to the LLM with a dedicated extraction prompt. The LLM identifies facts worth keeping (preferences, issues, resolutions) and returns them as structured memories. These are then embedded and stored in Chroma. Retrieval uses cosine similarity against the stored embeddings.
+    <strong>How mem0 extracts memories:</strong> When you call <code>memory.add(messages, user_id=...)</code>, Mem0 processes the supplied messages and stores extracted memories using the configured backend. The example above passes only the user turn; include the assistant's final response too if your application needs both sides of the exchange. The configured vector provider and retrieval behaviour depend on the pinned Mem0 version and backend.
   </div>
 
   <!-- ═══════════════════════════════════════════════════════════════ -->
@@ -251,62 +260,49 @@ runner = Runner(
   <!-- ═══════════════════════════════════════════════════════════════ -->
 
   <p>
-    <code>LangMem</code> is LangChain's answer to the same problem. It integrates natively with LangGraph's memory store and gives your agent two tools: one to save memories and one to search them. The agent decides what is worth remembering and retrieves context proactively; this is called managing memory &ldquo;in the hot path.&rdquo;
+    <code>LangMem</code> provides tools for managing and searching long-term memories through a LangGraph store. The agent can decide when to write or retrieve memories during its workflow. For LangChain v1, use <code>create_agent</code> from <code>langchain.agents</code>; LangGraph's older <code>create_react_agent</code> factory is deprecated. See the <a href="https://reference.langchain.com/python/langchain/agents/factory/create_agent" target="_blank" rel="noopener noreferrer">current create_agent API reference</a>.
   </p>
 
   <h4 class="mt-4">Installation</h4>
-  <pre><code class="language-python">pip install langmem langgraph
+  <pre><code class="language-python">pip install langmem langgraph langchain langchain-ollama
 </code></pre>
 
   <h4 class="mt-4">Agent with memory tools</h4>
-  <pre><code class="language-python">from langgraph.prebuilt import create_react_agent
+  <pre><code class="language-python">from langchain.agents import create_agent
 from langgraph.store.memory import InMemoryStore
 from langmem import create_manage_memory_tool, create_search_memory_tool
 from langchain_ollama import ChatOllama
 
-# In-memory store with embedding support
-# In production, swap InMemoryStore for AsyncPostgresStore or another persistent backend
+# In-memory store with embedding support.
+# Use a persistent backend and appropriate retention controls for durable memory.
 store = InMemoryStore(
     index={
         "dims": 768,
-        "embed": "ollama:nomic-embed-text",   # local embedding model via Ollama
+        "embed": "ollama:nomic-embed-text",
     }
 )
 
 llm = ChatOllama(model="llama3.2")
 
-# The namespace "{user_id}" is filled at runtime, keeping memories per-user
-agent = create_react_agent(
-    llm,
+# The namespace scopes memory to the user_id supplied at invocation time.
+agent = create_agent(
+    model=llm,
     tools=[
-        # manage_memory: agent can save, update, or delete memories mid-conversation
         create_manage_memory_tool(namespace=("support_memories", "{user_id}")),
-        # search_memory: agent can look up past context before answering
         create_search_memory_tool(namespace=("support_memories", "{user_id}")),
     ],
     store=store,
-    state_modifier="""You are a helpful customer support agent for an e-commerce platform.
+    system_prompt="""You are a helpful customer support agent.
 
-Before answering any question, search your memory for relevant context about this user.
-After resolving an issue, save important facts (preferences, issue type, resolution, order IDs)
-to memory so you can personalise future interactions.""",
+Search the current user's memory when it is relevant to the request.
+Save only useful, user-approved facts and respect retention and deletion requirements.""",
 )
 
-# The user_id flows through the namespace automatically
 response = agent.invoke(
-    {"messages": [{"role": "user", "content": "My order #1234 still hasn't arrived."}]},
+    {"messages": [{"role": "user", "content": "My order is delayed."}]},
     config={"configurable": {"user_id": "user_42"}},
 )
 print(response["messages"][-1].content)
-
-# Next session - different session_id, same user_id
-# The agent will find memories from the previous interaction via search_memory_tool
-response2 = agent.invoke(
-    {"messages": [{"role": "user", "content": "Hi, I have another issue with my order."}]},
-    config={"configurable": {"user_id": "user_42"}},
-)
-print(response2["messages"][-1].content)
-# Agent might respond: "Hi! I see you had an issue with order #1234 last time. Is this a new order?"
 </code></pre>
 
   <div class="alert alert-info mt-4">
@@ -367,32 +363,47 @@ runner = Runner(
   <!-- ═══════════════════════════════════════════════════════════════ -->
 
   <p>
-    All three layers can run asynchronously in a production setup. The ADK path is already async-native; callbacks are <code>async def</code> functions and the Runner uses an event loop. mem0 supports async clients. LangMem's <code>create_react_agent</code> and LangGraph's store are async-compatible.
+    In an asynchronous ADK application, use Mem0's <code>AsyncMemory</code> client and await both search and write operations. Awaiting the write makes failures visible to the callback; an untracked <code>asyncio.create_task</code> is not a durable job queue and can lose work when a process exits.
   </p>
 
-  <pre><code class="language-python">import asyncio
-from mem0 import AsyncMemory   # async client
+  <pre><code class="language-python">from google.adk.agents.context import Context
+from mem0 import AsyncMemory
 
-async_memory = AsyncMemory.from_config(config)
+async_memory = AsyncMemory()  # Pass a MemoryConfig for custom providers.
 
-async def before_agent(callback_context: CallbackContext):
-    user_id      = callback_context.state.get("user_id", "anonymous")
-    user_message = callback_context.state.get("last_user_message", "")
-    if not user_message:
+async def before_agent(callback_context: Context):
+    user_id = callback_context.state.get("user_id")
+    user_content = callback_context.user_content
+    if not user_id or user_content is None:
+        callback_context.state["user_memories"] = "No prior memories."
         return
 
-    # Non-blocking: other users' requests proceed while this awaits
-    results = await async_memory.search(query=user_message, user_id=user_id, limit=3)
-    memories = results.get("results", [])
-    memory_text = "\n".join(f"- {m['memory']}" for m in memories) if memories else ""
-    callback_context.state["user_memories"] = memory_text or "No prior memories."
+    user_message = "\n".join(
+        part.text for part in (user_content.parts or [])
+        if getattr(part, "text", None)
+    )
+    if not user_message:
+        callback_context.state["user_memories"] = "No prior memories."
+        return
 
-async def after_agent(callback_context: CallbackContext):
-    user_id  = callback_context.state.get("user_id", "anonymous")
-    messages = callback_context.state.get("messages", [])
-    if messages:
-        # Fire-and-forget: don't block the response while memories are extracted
-        asyncio.create_task(async_memory.add(messages, user_id=user_id))
+    results = await async_memory.search(
+        query=user_message,
+        filters={"user_id": user_id},
+        top_k=3,
+    )
+    memories = results.get("results", [])
+    memory_text = "\n".join(f"- {item['memory']}" for item in memories)
+    callback_context.state["user_memories"] = memory_text or "No prior memories."
+    callback_context.state["turn_user_message"] = user_message
+
+async def after_agent(callback_context: Context):
+    user_id = callback_context.state.get("user_id")
+    user_message = callback_context.state.get("turn_user_message")
+    if user_id and user_message:
+        await async_memory.add(
+            messages=[{"role": "user", "content": user_message}],
+            user_id=user_id,
+        )
 </code></pre>
 
   <div class="alert alert-info mt-4">
@@ -447,19 +458,19 @@ async def after_agent(callback_context: CallbackContext):
           <td><strong>Repeated / similar questions</strong></td>
           <td>Full LLM call every time</td>
           <td>Full LLM call every time</td>
-          <td>Semantic cache hit: &lt;5 ms, no LLM call</td>
+          <td>Potential cache hit, subject to scope, freshness and answer-validity checks</td>
         </tr>
         <tr>
           <td><strong>Cold-resume (returning user)</strong></td>
           <td>Blank slate</td>
           <td>Picks up from compressed summary</td>
-          <td>Fully knows the user, personalises from turn 1</td>
+          <td>Can retrieve stored, scoped facts; completeness depends on what was captured and retained</td>
         </tr>
         <tr>
           <td><strong>Concurrent users</strong></td>
-          <td>Low (&lt;10 sync), medium (&lt;100 async)</td>
-          <td>High (1000+)</td>
-          <td>High (1000+), with cache cutting LLM load further</td>
+          <td>Depends on database, indexes and connection-pool limits</td>
+          <td>Depends on Redis capacity, persistence and workload</td>
+          <td>Depends on vector-store, embedding and model throughput</td>
         </tr>
         <tr>
           <td><strong>ADK tool</strong></td>
@@ -476,8 +487,8 @@ async def after_agent(callback_context: CallbackContext):
         <tr>
           <td><strong>Best for</strong></td>
           <td>Dev / prototypes / low-traffic</td>
-          <td>Production single-user sessions</td>
-          <td>Production multi-session personalisation</td>
+          <td>Simple prototypes and relational history</td>
+          <td>Cross-session retrieval when persistence, isolation and retention are designed and tested</td>
         </tr>
       </tbody>
     </table>
@@ -508,9 +519,9 @@ async def after_agent(callback_context: CallbackContext):
 
   <h4 class="mt-4">With Part 3 (mem0 / LangMem)</h4>
   <ul>
-    <li><em>Contact 1:</em> Conversation is indexed. Key facts extracted: &ldquo;prefers email updates,&rdquo; &ldquo;order #1234,&rdquo; &ldquo;delayed delivery resolved with reship.&rdquo;</li>
-    <li><em>Contact 2:</em> Bot retrieves these facts. Says: &ldquo;Welcome back! I see your previous order was delayed. I want to make sure this goes smoother. Let me check your new order right away.&rdquo;</li>
-    <li><em>Contact 3:</em> Bot knows the user's history, frustration level, and past resolutions. Personalised from turn 1. Latency is also lower because similar FAQ questions hit the semantic cache.</li>
+    <li><em>Contact 1:</em> The application passes selected conversation messages to the memory layer; the extraction model stores facts according to its configuration.</li>
+    <li><em>Contact 2:</em> Retrieval can surface relevant facts from the same user scope, provided the application has retained and indexed them.</li>
+    <li><em>Contact 3:</em> Personalisation is limited to memories actually captured, still valid and authorised for retrieval. A cache hit may reduce repeated generation, but does not guarantee lower end-to-end latency.</li>
   </ul>
 
   <!-- ═══════════════════════════════════════════════════════════════ -->
@@ -521,11 +532,11 @@ async def after_agent(callback_context: CallbackContext):
   <div class="alert alert-success mt-3">
     <ul class="mb-0">
       <li>Semantic matching converts text into numeric fingerprints (embeddings). Similar meaning &rarr; similar fingerprints &rarr; semantic retrieval.</li>
-      <li><strong>mem0</strong> (ADK path): automatically extracts facts from conversations, stores them in Chroma, retrieves the relevant ones via semantic search at the start of each session. Configure via <code>before_agent_callback</code> + <code>after_agent_callback</code>.</li>
-      <li><strong>LangMem</strong> (LangChain path): gives the agent two tools, <code>create_manage_memory_tool</code> and <code>create_search_memory_tool</code>, so it manages its own memory in the hot path. Namespace scoping (<code>("{user_id}",)</code>) keeps memories per-user.</li>
-      <li><strong>Semantic caching</strong> (LangCache via <code>adk-redis[langcache]</code>): similar questions get the same cached answer without an LLM call. Sub-5ms responses for FAQ-style traffic, significant cost savings.</li>
-      <li>Use <code>AsyncMemory</code> and <code>asyncio.create_task</code> to run memory extraction as a fire-and-forget background task so it never adds latency to the user-facing response.</li>
-      <li>The full journey: SQLite for dev, Redis + SQL for production sessions, mem0 / LangMem + semantic cache for production personalisation at scale.</li>
+      <li><strong>mem0</strong> (ADK path): extracts memories from the messages supplied to <code>add</code> and retrieves them with user-scoped filters. The example explicitly selects Chroma; the current Python OSS default is Qdrant, while Chroma remains a supported provider.</li>
+      <li><strong>LangMem</strong> (LangChain path): provides <code>create_manage_memory_tool</code> and <code>create_search_memory_tool</code> for agent-managed memory. The example uses LangChain v1's <code>create_agent</code> and a user-specific namespace.</li>
+      <li><strong>Semantic caching</strong>: can avoid repeated generation for valid, in-scope matches. Thresholds, freshness, isolation, latency and cost must be evaluated for the chosen implementation; there is no universal performance figure.</li>
+      <li>Use <code>AsyncMemory</code> and await its operations in async callbacks. Use a durable queue or explicitly managed task lifecycle when writes must survive process shutdown.</li>
+      <li>These are architectural options, not a production-readiness guarantee. Validate persistence, isolation, retention, capacity and end-to-end performance under the intended workload.</li>
     </ul>
   </div>
 
@@ -536,6 +547,11 @@ async def after_agent(callback_context: CallbackContext):
     <li><a href="Python_Asyncio.html">Python Concurrency Part 1: asyncio</a>: the event loop, tasks, and synchronisation primitives</li>
     <li><a href="Python_Concurrency_Project_Part1.html">Python Concurrency Project Part 4</a>: full multi-agent async architecture</li>
     <li><a href="https://redis.io/docs/latest/integrate/google-adk/" target="_blank" rel="noopener noreferrer">Redis ADK Integration Docs</a>: adk-redis official reference</li>
+    <li><a href="https://docs.mem0.ai/open-source/python-quickstart" target="_blank" rel="noopener noreferrer">Mem0 Python SDK Quickstart</a>: current add/search API and default configuration</li>
+    <li><a href="https://docs.mem0.ai/open-source/configuration" target="_blank" rel="noopener noreferrer">Mem0 OSS Configuration</a>: supported LLM, embedder and vector-store providers</li>
+    <li><a href="https://docs.mem0.ai/open-source/features/async-memory" target="_blank" rel="noopener noreferrer">Mem0 Async Memory</a>: awaited asynchronous operations and lifecycle guidance</li>
+    <li><a href="https://adk.dev/context/" target="_blank" rel="noopener noreferrer">Google ADK Context</a>: callback context, session state and user content</li>
+    <li><a href="https://reference.langchain.com/python/langchain/agents/factory/create_agent" target="_blank" rel="noopener noreferrer">LangChain create_agent API</a>: current agent factory reference</li>
     <li><a href="https://langchain-ai.github.io/langmem/" target="_blank" rel="noopener noreferrer">LangMem Docs</a>: LangMem official reference</li>
   </ul>
 
