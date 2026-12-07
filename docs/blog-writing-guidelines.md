@@ -151,6 +151,20 @@ When code lives in another repository:
 - Explain whether the article's snippet is illustrative or matches the current implementation.
 - If a code sample has changed since publication, update the article or clearly identify the version/commit it represents.
 
+### Fixed length and technical-code baseline
+
+- Standalone technical articles should target **2,000–2,300 words of prose**. The hard maximum is **2,500 prose words** per article.
+- Count article prose separately from code blocks, captions, references, series navigation, metadata and page chrome. Report the prose count and estimated reading time during editorial review.
+- A typical article at this length will take roughly 10–15 minutes to read. Do not shorten a technically complete explanation merely to force a five-minute read.
+- Every technical article must include at least one meaningful, practical, language-labelled code example that demonstrates its central subject. Include enough setup and context for a reader to understand how to adapt it.
+- Prefer a runnable end-to-end example. If a provider SDK or external service is required, state the tested/expected version, dependencies, configuration and which parts are illustrative. Do not present adapter pseudocode as a provider's real API.
+- Explain code before and after each substantial block. State expected behaviour, important design choices, limitations and failure handling.
+- Validate code by execution where feasible. Record the exact command and environment. If execution is not feasible, state that it received static review only; never imply it was tested.
+- Use synthetic data and nonfunctional placeholders. Never include secrets, private user data, payment information or confidential material.
+- Non-technical editorial or announcement posts are exempt from the code requirement. Do not add irrelevant code to satisfy a checklist.
+- If a topic needs more than 2,500 prose words, split it into a coherent series. Each technical installment must independently meet the code-example requirement and remain within the per-article hard cap.
+- Do not pad an article to reach the target. If the subject cannot support the target without repetition, propose a shorter format and record why it is an exception rather than adding filler.
+
 ## 6. Technical accuracy and trust
 
 - Verify claims against primary documentation, source code, standards, or reproducible experiments.
@@ -243,6 +257,9 @@ For an existing article, update homepage metadata only when the title, summary, 
 - [ ] The prose explains why the approach works and when it is useful.
 - [ ] Limitations, assumptions, and relevant trade-offs are stated.
 - [ ] The conclusion gives practical takeaways rather than repeating the introduction.
+- [ ] Technical prose is 2,000–2,300 words (hard maximum 2,500), excluding code, captions, references and navigation; any exception is justified.
+- [ ] Every technical article includes at least one meaningful, language-labelled practical code example.
+- [ ] Code validation status is explicit: executed with command/environment, or static-reviewed only.
 
 ### Code and accuracy
 - [ ] Snippets are syntactically valid and use the correct language label.
