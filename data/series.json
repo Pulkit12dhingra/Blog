@@ -1,0 +1,35 @@
+[
+  {
+    "id": "memory-management",
+    "title": "Memory Management in Agentic Systems",
+    "description": "A five-part guide to session history, working memory, cross-session memory, framework-managed memory and semantic caching.",
+    "overview": "series/memory-management/index.html",
+    "parts": [
+      {
+        "number": 1,
+        "file": "content/Memory_Agents_Part1_SQL.html",
+        "title": "Memory Management in Agentic Systems Part 1: Session Memory with SQLite"
+      },
+      {
+        "number": 2,
+        "file": "content/Memory_Agents_Part2_Redis.html",
+        "title": "Memory Management in Agentic Systems Part 2: Working Memory with Redis"
+      },
+      {
+        "number": 3,
+        "file": "content/Memory_Agents_Part3_Mem0_Semantic.html",
+        "title": "Memory Management in Agentic Systems Part 3: Cross-Session Memory with Mem0"
+      },
+      {
+        "number": 4,
+        "file": "content/Memory_Agents_Part4_LangMem.html",
+        "title": "Memory Management in Agentic Systems Part 4: Agent Memory with LangMem"
+      },
+      {
+        "number": 5,
+        "file": "content/Memory_Agents_Part5_Semantic_Caching.html",
+        "title": "Memory Management in Agentic Systems Part 5: Semantic Caching for Agents"
+      }
+    ]
+  }
+]
