@@ -85,7 +85,7 @@
 <div class="container mt-4">
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Google ADK 2.x: Human Approval, Retries, and Resilient Workflows</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
 <details class="alert alert-info mb-4"><summary><strong>Google ADK 2.x series — Part 6 of 9</strong> (show all articles)</summary><ol class="mb-0 mt-2"><li><a href="Google_ADK_2x_Overview.html">Part 1 — ADK 2.x overview</a></li><li><a href="Google_ADK_2x_Graph_Workflows.html">Part 2 — Graph workflows</a></li><li><a href="Google_ADK_2x_Dynamic_Workflows.html">Part 3 — Dynamic workflows</a></li><li><a href="Google_ADK_2x_Collaborative_Agents.html">Part 4 — Collaborative agents</a></li><li><a href="Google_ADK_2x_State_Sessions_Memory.html">Part 5 — State and memory</a></li><li><strong>Part 6 — Approval and resilience</strong></li><li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Part 7 — MCP and A2A</a></li><li><a href="Google_ADK_2x_Evaluation_Observability.html">Part 8 — Evaluation and observability</a></li><li><a href="Google_ADK_2x_Deployment.html">Part 9 — Deployment</a></li></ol></details>
-<p class="small text-muted">Part 6 — Approval and resilience · Python examples use the companion adk-guide repository baseline (google-adk 2.15.1).</p>
+<p class="small text-muted">Part 6 — Approval and resilience · Retry examples target google-adk 2.16.0; companion examples may retain their separately pinned baseline.</p>
 <p>Tool execution is an authority boundary. A model may decide that a tool is relevant, but a trusted application layer must decide whether the requested side effect is permitted. Separately, workflow reliability requires bounded retries, deadlines, idempotency, and cleanup.</p>
 <h4 class="mt-4">1. Require approval for sensitive tools</h4><pre><code class="language-python">from google.adk import Agent
 from google.adk.tools import FunctionTool
@@ -104,26 +104,87 @@ root_agent = Agent(
 )</code></pre>
 <p>ADK pauses before the protected function runs. The host must present the exact tool and arguments to an authorized reviewer, then resume the same invocation with the decision. The repository's <code>examples/workflows/human_approval.py</code> demonstrates this lifecycle and rejects self-approval and malformed confirmation payloads.</p>
 <div class="alert alert-warning"><strong>Security boundary:</strong> a reviewer ID typed into a terminal is illustrative, not authentication. Production identity must come from authenticated middleware, with authorization enforced again at the tool boundary.</div>
-<h4 class="mt-4">2. Configure node retry and timeout</h4><pre><code class="language-python">from google.adk.workflow import RetryConfig, node
+<h4 class="mt-4">2. Configure retries at construction time (ADK 2.16.0)</h4>
+<p>ADK 2.16.0 changes two details that matter when migrating a workflow. First, <code>Workflow.retry_config</code> is frozen after construction. A workflow's retry policy must be supplied to its constructor, or applied through the documented workflow node helper, rather than assigned later in a setup hook. Second, a child's explicit retry policy replaces the policy inherited from its parent workflow. It is not an additional fallback layer. Code that depended on a parent retry restarting an entire graph can therefore behave differently after an upgrade.</p>
+<p>A retry policy should describe a narrow recovery strategy. It controls the maximum number of attempts (including the first attempt), the initial delay, exponential backoff, a maximum delay, jitter, and the exception classes that qualify. The example below uses a function node that calls an external read-only status service. The client is an application dependency, not an ADK global; inject and configure it in the application that builds the workflow.</p>
+<pre><code class="language-python">from google.adk.workflow import RetryConfig, node
 
-retry = RetryConfig(
-    max_attempts=3,
-    initial_delay=1.0,
-    max_delay=8.0,
+transient_read_retry = RetryConfig(
+    max_attempts=3,                 # first attempt plus at most two retries
+    initial_delay=0.5,
+    max_delay=5.0,
     backoff_factor=2.0,
     jitter=0.2,
-    exceptions=["TimeoutError", "NodeTimeoutError"],
+    exceptions=[ConnectionError, TimeoutError],
 )
 
-@node(name="read_status", timeout=15, retry_config=retry)
-async def read_status(node_input: dict) -> dict:
-    return await status_client.fetch(node_input["resource_id"])</code></pre>
-<p><code>status_client</code> is an application dependency. Retry only classified transient errors. A timeout can happen after a remote write has succeeded but before the response returns; use idempotency keys and reconciliation for side effects.</p>
-<h4 class="mt-4">3. Reliability patterns beyond retries</h4><table class="table table-bordered"><thead><tr><th>Pattern</th><th>Purpose</th><th>Production caveat</th></tr></thead><tbody><tr><td>Overall deadline</td><td>Bounds a complete invocation</td><td>Cancellation is cooperative.</td></tr><tr><td>Idempotency ledger</td><td>Deduplicates repeated operations</td><td>Use durable shared storage across workers.</td></tr><tr><td>Checkpoint</td><td>Resumes a long-running job</td><td>Coordinate checkpoint and side-effect commits.</td></tr><tr><td>Backpressure</td><td>Bounds concurrent work</td><td>Set limits from downstream quotas.</td></tr><tr><td>Graceful shutdown</td><td>Flushes and stops workers safely</td><td>Surface cleanup failures.</td></tr></tbody></table>
+@node(name="read_inventory", timeout=8, retry_config=transient_read_retry)
+async def read_inventory(node_input: dict) -> dict:
+    # inventory_client is supplied by the application.
+    return await inventory_client.get(node_input["sku"])</code></pre>
+<p>The policy deliberately names exception classes rather than leaving <code>exceptions</code> unset. ADK matches configured class names through the raised exception's inheritance hierarchy; a broad entry such as <code>Exception</code> can therefore catch programming errors as well as network failures. Use the narrowest useful types and translate provider-specific errors at the integration boundary when necessary. A timeout is not proof that the remote operation failed: the server may have completed the request while the response was lost. This example is safe only because it reads data. A write operation needs an idempotency strategy and a reconciliation path before automatic retries are enabled.</p>
+<h4 class="mt-4">3. What changed for workflow-level policies</h4>
+<p>In ADK 2.16.0, a retry policy on a static <code>Workflow</code> is inherited by static children that do not declare their own policy. Each eligible child receives its own retry budget. If one child fails transiently, ADK retries that child in place; running siblings are not cancelled just because that child needs another attempt. Once the child's budget is exhausted, its failure fails the workflow. ADK does not then wrap the same failure in a second, whole-workflow retry under the parent's policy.</p>
+<p>This is a meaningful change in failure scope. A graph can contain independent branches, so restarting the entire graph may repeat expensive or externally visible work in branches that already succeeded. Retrying the failing child in place avoids cancelling active siblings and gives the policy a more local meaning. It does not make side effects safe: a child that sends a message, creates a ticket, or updates a record still needs deduplication and a durable operation identity.</p>
+<pre><code class="language-python">from google.adk.workflow import RetryConfig, START, Workflow, node
+
+workflow_retry = RetryConfig(
+    max_attempts=3,
+    initial_delay=1.0,
+    backoff_factor=2.0,
+    jitter=0.2,
+    exceptions=[ConnectionError, TimeoutError],
+)
+
+@node()
+async def load_request(node_input: str) -> dict:
+    return {"request_id": node_input}
+
+@node()
+async def fetch_policy(node_input: dict) -> dict:
+    return await policy_client.fetch(node_input["request_id"])
+
+@node()
+async def fetch_history(node_input: dict) -> dict:
+    return await history_client.fetch(node_input["request_id"])
+
+@node()
+async def combine(node_input: dict) -> dict:
+    return {"policy": node_input["fetch_policy"],
+            "history": node_input["fetch_history"]}
+
+pipeline = Workflow(
+    name="support_context",
+    edges=[(START, load_request,
+            (fetch_policy, fetch_history), combine)],
+    retry_config=workflow_retry,
+)</code></pre>
+<p>Here the two fetch nodes are independent static children. They inherit the workflow policy because neither declares a local one. The graph can continue to use a successful branch while a failed branch is retried. The join remains the point at which both outputs are required. The snippet illustrates graph construction; the clients and a Runner/session service must be supplied by a runnable application.</p>
+<p>Now consider a child with a stricter policy. Its policy replaces the inherited one for that child:</p>
+<pre><code class="language-python">strict_payment_retry = RetryConfig(
+    max_attempts=1,  # no retry
+    exceptions=[ConnectionError],
+)
+
+@node(name="submit_payment", retry_config=strict_payment_retry)
+async def submit_payment(node_input: dict) -> dict:
+    return await payment_client.submit(
+        node_input["payment_request"],
+        idempotency_key=node_input["operation_id"],
+    )</code></pre>
+<p>Do not assume that the parent policy will retry this node if its local policy does not match an exception or its attempt budget is exhausted. The workflow fails through the child's failure. The adapter call above is illustrative application code, not an ADK API. For operations that must not be repeated automatically, a one-attempt policy can make that choice explicit, but the provider's idempotency contract and reconciliation API remain the actual safeguards. A local retry setting is not a transaction boundary.</p>
+<h4 class="mt-4">4. Migration and testing implications</h4>
+<p>When upgrading from an earlier ADK 2.x release, search for assignments to <code>workflow.retry_config</code>, including assignments in <code>model_post_init</code> or helper functions called after construction. Move the value into <code>Workflow(..., retry_config=...)</code> or use the supported node helper at construction time. Treat this as a construction-time configuration decision: build the graph only after the retry policy is known.</p>
+<p>Next, inspect every child that declares its own <code>retry_config</code>. Under 2.16.0, that policy replaces the inherited workflow policy for that child. Write down the intended attempt count and exception set for each side-effecting node. A child with a narrow policy can fail the workflow even when the parent policy would otherwise have matched the error. This is intentional, but it should be visible in code review and tests.</p>
+<p>Retry tests should use deterministic settings: short delays, <code>jitter=0.0</code>, and a fake dependency that fails a known number of times. Assert the number of calls, the final result, and the failure type. Also test a permanent exception, an exception outside the allowlist, a child-specific policy, and a workflow with parallel siblings. For the parallel case, verify that a successful sibling is not cancelled merely because another static child retries. Avoid tests that rely on wall-clock sleeps where a controllable fake or injected clock can test the policy boundary more reliably.</p>
+<p>Do not test only the happy path. A timeout may occur after a remote service commits a write; a process may restart after the remote commit but before local state is persisted; and an operator may resume an interrupted workflow after its in-memory retry counter has been reset. The ADK retry attempt counter is local to the node execution and is not a durable business-operation counter. If a business process must have a lifetime-wide attempt budget, persist that budget in application-owned storage and enforce it independently of the workflow runtime.</p>
+<p>Finally, distinguish retry from recovery. Retry repeats an operation that is believed to be transient. Recovery decides what to do when the outcome is uncertain or a failure is permanent: query the remote system by idempotency key, reconcile state, compensate a completed action where possible, or route the case for human review. Those decisions belong to the application because only it knows the business meaning of the operation.</p>
+<h4 class="mt-4">5. Reliability patterns beyond retries</h4>
+<table class="table table-bordered"><thead><tr><th>Pattern</th><th>Purpose</th><th>Production caveat</th></tr></thead><tbody><tr><td>Overall deadline</td><td>Bounds a complete invocation</td><td>Cancellation is cooperative.</td></tr><tr><td>Idempotency ledger</td><td>Deduplicates repeated operations</td><td>Use durable shared storage across workers.</td></tr><tr><td>Checkpoint</td><td>Resumes a long-running job</td><td>Coordinate checkpoint and side-effect commits.</td></tr><tr><td>Backpressure</td><td>Bounds concurrent work</td><td>Set limits from downstream quotas.</td></tr><tr><td>Graceful shutdown</td><td>Flushes and stops workers safely</td><td>Surface cleanup failures.</td></tr></tbody></table>
 <p>The companion <code>examples/resilience/</code> package demonstrates application-level implementations. These helpers are not automatic guarantees of the ADK runtime.</p>
-<h4 class="mt-4">4. Failure tests</h4><ul><li>Permanent errors are not retried.</li><li>Transient failures stop at the configured attempt count.</li><li>Timeout and cancellation clean up the run.</li><li>Duplicate idempotency keys with different payloads are rejected.</li><li>Resume after a checkpoint does not repeat completed work.</li><li>Approval denial never executes the protected operation.</li></ul>
+<h4 class="mt-4">6. Failure tests</h4><ul><li>Permanent errors are not retried.</li><li>Transient failures stop at the configured attempt count.</li><li>Timeout and cancellation clean up the run.</li><li>Duplicate idempotency keys with different payloads are rejected.</li><li>Resume after a checkpoint does not repeat completed work.</li><li>Approval denial never executes the protected operation.</li></ul>
 <pre><code class="language-bash">uv run --no-sync python -m pytest tests/test_resilience.py -q</code></pre>
-<h4 class="mt-4">References</h4><ul><li><a href="https://adk.dev/workflows/human-input/" target="_blank" rel="noopener noreferrer">Human input and approval</a></li><li><a href="https://adk.dev/workflows/retry/" target="_blank" rel="noopener noreferrer">Retry and timeout configuration</a></li><li><a href="https://github.com/Pulkit12dhingra/adk-guide/tree/master/adk-guide/examples/resilience" target="_blank" rel="noopener noreferrer">Resilience examples</a></li></ul>
+<h4 class="mt-4">7. References</h4><ul><li><a href="https://adk.dev/workflows/human-input/" target="_blank" rel="noopener noreferrer">Human input and approval</a></li><li><a href="https://github.com/google/adk-python/releases/tag/v2.16.0" target="_blank" rel="noopener noreferrer">ADK Python 2.16.0 release notes and breaking changes</a></li><li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/retry_config/index.md" target="_blank" rel="noopener noreferrer">ADK Python: RetryConfig guide</a></li><li><a href="https://github.com/Pulkit12dhingra/adk-guide/tree/master/adk-guide/examples/resilience" target="_blank" rel="noopener noreferrer">Resilience examples</a></li></ul>
 </div>
 
 <!-- Footer -->
