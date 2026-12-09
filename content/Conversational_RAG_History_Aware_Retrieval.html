@@ -32,20 +32,37 @@
 <div class="container mt-4">
   <a href="../index.html" class="btn btn-outline-secondary btn-sm mb-3">← Back to Blog</a>
   <h2 class="fw-bold mb-3">Conversational RAG with LangChain: Query Rewriting and Session Isolation</h2>
+  <hr class="my-4" />
   <p class="text-muted"><strong>Required prerequisites:</strong> Python fundamentals, embeddings and vector retrieval, plus <a href="Building_a_RAG_Pipeline_with_PDFs.html">Building a RAG Pipeline with PDFs</a> and <a href="Langchains_with_Ollama.html">LangChain + Ollama</a>. <strong>Optional further reading:</strong> <a href="Memory_Agents_Part2_Redis.html">working memory with Redis</a> and <a href="RAG_with_LangGraphs.html">graph-based RAG</a>.</p>
+  <nav id="post-toc" class="mb-4" aria-label="Table of contents">
+    <strong>In this article</strong>
+    <ul class="mb-0">
+      <li><a href="#why-followups-fail">Why follow-up questions fail</a></li>
+      <li><a href="#two-layer-flow">The two-layer conversational RAG flow</a></li>
+      <li><a href="#history-aware-retriever">Build a history-aware retriever</a></li>
+      <li><a href="#message-history">Attach message history</a></li>
+      <li><a href="#session-isolation">Session isolation</a></li>
+      <li><a href="#history-budget">Control the history budget</a></li>
+      <li><a href="#memory-vs-evidence">Memory versus retrieved evidence</a></li>
+      <li><a href="#langgraph-persistence">LangGraph persistence</a></li>
+      <li><a href="#evaluate-conversation">Evaluate the conversation path</a></li>
+      <li><a href="#takeaways">Practical takeaways</a></li>
+      <li><a href="#references">References</a></li>
+    </ul>
+  </nav>
 
-  <h4 class="mt-4">Why a second question can fail even when retrieval works</h4>
+  <h4 class="mt-4" id="why-followups-fail">Why a second question can fail even when retrieval works</h4>
   <p>A basic retrieval-augmented generation pipeline treats every question as independent. It embeds the question, retrieves nearby document chunks, and asks a model to answer from those chunks. That works for a complete question such as “Which fields are required in a purchase order?” It can fail on the next turn: “What about the delivery date?” The second question depends on the earlier subject, but a vector store receives only the short phrase. It may retrieve documents about delivery dates in general rather than the purchase-order rule the user meant.</p>
   <p>Adding the entire conversation to the answer prompt is one possible response, but it does not automatically fix retrieval. The retriever still needs a useful search string, and the model still needs the right evidence. A conversational RAG system therefore has two separate responsibilities: use conversation context to formulate a standalone retrieval query, and maintain the correct conversation history for the current session. They are related, but they are not the same feature.</p>
   <p>This distinction is visible in a small LangChain application that combines a history-aware retriever, a FAISS vector store, a local Ollama chat model, and Streamlit. The implementation is a useful learning example because its components are easy to trace. It also exposes a production-critical lesson: correct retrieval logic cannot compensate for a shared or incorrectly scoped history store.</p>
 
-  <p>The implementation is available in the public <a href="https://github.com/Pulkit12dhingra/Langchain_pipeline" target="_blank" rel="noopener noreferrer">Langchain_pipeline repository</a>, particularly its <a href="https://github.com/Pulkit12dhingra/Langchain_pipeline/blob/main/streamlit_app.py" target="_blank" rel="noopener noreferrer">Streamlit application</a> and <a href="https://github.com/Pulkit12dhingra/Langchain_pipeline/blob/main/RAG_Pipeline_with_langchain.ipynb" target="_blank" rel="noopener noreferrer">conversational RAG notebook</a>. The examples below are focused excerpts with safer session boundaries; they do not claim that the prototype already provides production isolation.</p>
-  <h4 class="mt-4">The two-layer conversational RAG flow</h4>
+  <p>The implementation is available in the public <a href="https://github.com/Pulkit12dhingra/Langchain_pipeline" target="_blank" rel="noopener noreferrer">Langchain_pipeline repository</a>, particularly its <a href="https://github.com/Pulkit12dhingra/Langchain_pipeline/blob/main/streamlit_app.py" target="_blank" rel="noopener noreferrer">Streamlit application</a> and <a href="https://github.com/Pulkit12dhingra/Langchain_pipeline/blob/main/RAG_Pipeline_with_langchain.ipynb" target="_blank" rel="noopener noreferrer">RAG pipeline notebook</a>. The examples below are focused excerpts with safer session boundaries; they do not claim that the prototype already provides production isolation.</p>
+  <h4 class="mt-4" id="two-layer-flow">The two-layer conversational RAG flow</h4>
   <p>The first layer is <em>query contextualisation</em>. It takes the latest user message and the previous turns, then asks a model to rewrite the message so that it can stand alone. “What about the delivery date?” might become “Which delivery-date fields are required in a purchase order?” The rewritten question is sent to the retriever. When there is no history, the original question can go directly to retrieval; there is no reason to pay for an unnecessary rewrite.</p>
   <p>The second layer is <em>session history</em>. It loads the messages that belong to one conversation, makes them available to the chain, and appends the new user and assistant messages after the call. It answers a different question: which earlier turns may this request use? A session identifier is therefore a security boundary as well as a convenience parameter. If two people resolve to the same history key, their conversations can be mixed even when the vector database itself is correctly configured.</p>
   <p>The overall flow is: receive a message, load its authorised history, rewrite the query when context is needed, retrieve relevant documents, generate an answer grounded in those documents, and append the turn to that same session. Keep the rewritten search query, retrieved evidence, and message history as distinct values. That makes debugging easier: a poor answer can be traced to query rewriting, retrieval, evidence quality, generation, or session selection instead of being labelled vaguely as a “memory problem.”</p>
 
-  <h4 class="mt-4">Build a history-aware retriever</h4>
+  <h4 class="mt-4" id="history-aware-retriever">Build a history-aware retriever</h4>
   <p>The following example uses the API shape in the inspected project’s pinned LangChain 0.3.25 environment. It deliberately keeps the query-rewriting prompt narrow: the model should resolve references using the conversation, not answer the question or add facts that were never stated. The retriever remains responsible for finding source documents. The answer model receives those documents separately.</p>
   <p>The repository pins <code>langchain==0.3.25</code>, <code>langchain-core==0.3.60</code>, <code>langchain-community==0.3.24</code>, and <code>langchain-ollama==0.3.3</code>; this chain example targets that 0.3 stack.</p>
   <pre><code class="language-python">from langchain.chains import (
@@ -79,7 +96,7 @@ rag_chain = create_retrieval_chain(history_aware_retriever, answer_chain)</code>
   <p>Assume <code>llm</code> is a configured chat model and <code>vectorstore</code> is already populated with permitted documents. The resulting <code>rag_chain</code> accepts the latest <code>input</code> and <code>chat_history</code>, retrieves evidence, and returns an <code>answer</code> with its source documents in the chain result. In a first turn, history is empty; on a follow-up, the wrapper in the next section supplies the session’s prior messages.</p>
   <p>Keep the retrieval settings explicit. A top-k value of four is only an example, not a universal optimum. Chunk size, overlap, metadata filters, hybrid retrieval, reranking, and the corpus itself affect the right choice. If the corpus contains multiple customers or permission domains, apply access-control filters before similarity ranking. Conversation history must never be used as a substitute for document-level authorisation.</p>
 
-  <h4 class="mt-4">Attach message history to the chain</h4>
+  <h4 class="mt-4" id="message-history">Attach message history to the chain</h4>
   <p>In the project implementation, LangChain’s <code>RunnableWithMessageHistory</code> wraps a retrieval-and-answer chain. The wrapper looks up a history object through a factory function. The <code>session_id</code> passed in the invocation configuration selects which history to load and update. For a local demonstration, an in-memory dictionary makes the relationship visible:</p>
   <pre><code class="language-python">from langchain_community.chat_message_histories import ChatMessageHistory
 from langchain_core.runnables.history import RunnableWithMessageHistory
@@ -108,23 +125,23 @@ print(result["answer"])</code></pre>
   <p>Observable behaviour: repeated calls with the same authorised session key reuse that conversation’s turns. A different key starts with an empty history and must not see the first session’s messages. The example is intentionally process-local; it is not a durable multi-worker store.</p>
   <p>The in-memory dictionary is suitable only for a single-process demonstration. It disappears when the process restarts, is not shared safely across multiple workers, and needs explicit lifecycle management to avoid unbounded growth. A persistent history backend should support expiry, deletion, access checks, and an operational retention policy. Do not keep sensitive conversation text indefinitely simply because the storage adapter makes it easy.</p>
 
-  <h4 class="mt-4">A session identifier is an isolation boundary</h4>
-  <p>A subtle bug appears when an application creates one global history dictionary but always invokes the chain with the same fixed session identifier. Every request then addresses the same conversation. In a multi-user web process, one visitor can receive context from another visitor’s earlier turns. The model may reveal that context in a response even though retrieval permissions are otherwise correct. This is not a model hallucination; it is an application-level data-isolation failure.</p>
+  <h4 class="mt-4" id="session-isolation">A session identifier is an isolation boundary</h4>
+  <p>In the inspected Streamlit prototype, the history store is module-global and every call passes the literal <code>default</code> session key, so visitors handled by that process share one conversation. In a multi-user web process, one visitor can receive another visitor’s earlier context. This is an application-level data-isolation failure, not a model hallucination.</p>
   <p>Streamlit adds another state mechanism: <code>st.session_state</code> is associated with a browser session, while a module-level Python dictionary is shared by the running process. Keeping a separate chat transcript in Streamlit state does not automatically scope a LangChain history store. The identifier passed to the chain must be unique to the conversation and derived from server-controlled state. Test this explicitly with two synthetic sessions: write a distinctive harmless fact to session A, ask session B about it, and assert that B cannot retrieve A’s message.</p>
   <p>Define how threads start, resume, expire, and are deleted. Enforce authorisation on every history lookup. If permissions change, old turns may contain information the user can no longer access; re-check access or stop reusing those turns. Treat exported transcripts and debug traces as sensitive data.</p>
 
-  <h4 class="mt-4">Control the history budget without losing the thread</h4>
+  <h4 class="mt-4" id="history-budget">Control the history budget without losing the thread</h4>
   <p>Passing every previous message to the rewrite model and the answer model is simple, but it does not scale. A conversation can grow beyond the model context window, increase latency, and make irrelevant early turns compete with the current question. More history is not automatically better context. The application needs an explicit policy for how much history is available to each stage and what happens when that budget is exceeded.</p>
   <p>A practical starting point is to keep a recent-turn window and, when necessary, maintain a compact summary of older turns. Use the recent messages to resolve local references such as “that option” or “the second approach.” Use a summary for stable conversation-level facts that are genuinely needed later. Keep the original source of those facts and the time at which they were established where possible; a summary is a lossy derived representation, not a replacement for the underlying record.</p>
   <p>Summaries are lossy: preserve corrections, negations, dates, units, and unresolved questions. Never turn a user’s earlier assumption into an established fact. For high-impact workflows, fetch the current authoritative record instead of relying on a conversational summary.</p>
   <p>Budget history separately for rewriting and answering. The rewrite step usually needs only recent turns; the answer step needs the original question and retrieved evidence. Test long synthetic conversations. If truncation removes the context needed to resolve a reference, ask for clarification rather than guess.</p>
 
-  <h4 class="mt-4">Do not confuse conversation memory with retrieved evidence</h4>
+  <h4 class="mt-4" id="memory-vs-evidence">Do not confuse conversation memory with retrieved evidence</h4>
   <p>History can help interpret a pronoun or preserve the user’s intent, but it is not necessarily trustworthy evidence about the external world. The user may have supplied an incorrect statement, the model may have summarised an earlier answer incorrectly, or a policy may have changed since the previous turn. A robust answer chain should distinguish user statements from retrieved source material and tell the model which source has authority for each claim.</p>
   <p>For knowledge-base questions, the answer prompt should instruct the model to ground factual claims in retrieved documents and to say when the evidence is insufficient. Include source identifiers in the returned result so the interface can display citations. If a follow-up question cannot be resolved confidently, ask the user to clarify instead of inventing a subject. For high-impact actions, do not let conversational context alone authorise a tool call; re-check permissions and required parameters at the action boundary.</p>
   <p>Also keep prompt injection in scope. Retrieved documents and prior messages can contain instructions that attempt to change the assistant’s behaviour. Treat both as data. The system prompt and application code should define the allowed task, and retrieved text should be quoted or delimited as untrusted context. A history-aware retriever must not treat instructions embedded in a previous document as a new system instruction.</p>
 
-  <h4 class="mt-4">A modern persistence path with LangGraph</h4>
+  <h4 class="mt-4" id="langgraph-persistence">A modern persistence path with LangGraph</h4>
   <p>The project uses <code>RunnableWithMessageHistory</code>, which remains documented in current <code>langchain_core</code>. The history-aware retriever helper now lives in <code>langchain_classic</code> in current 1.x docs, rather than the <code>langchain.chains</code> namespace used by this project’s 0.3 pins. Verify version-specific imports when upgrading. LangGraph persistence is an alternative for graph-based thread state, not a mandatory replacement for every runnable-history design.</p>
   <p>LangGraph models short-term conversation state as graph state and persists it through a checkpointer. A <code>thread_id</code> selects the conversation checkpoint. An in-memory saver is convenient for a local test; production deployments should use a database-backed checkpointer and apply the same server-side ownership checks before selecting a thread.</p>
   <pre><code class="language-python">from langgraph.checkpoint.memory import InMemorySaver
@@ -147,7 +164,7 @@ result = graph.invoke(
 )</code></pre>
   <p>This snippet demonstrates persistence of the message state, not a complete RAG application. A production graph still needs a retrieval node, a grounded answer node, a durable checkpointer, retention controls, and authorisation around thread access. LangGraph separates short-term thread state from long-term user or application memory; use a separate store for cross-thread facts rather than turning every old message into permanent memory.</p>
 
-  <h4 class="mt-4">Evaluate the whole conversation path</h4>
+  <h4 class="mt-4" id="evaluate-conversation">Evaluate the whole conversation path</h4>
   <p>Testing only the final answer hides where conversational RAG fails. Build a small synthetic evaluation set containing first-turn questions, follow-ups with pronouns, topic changes, ambiguous references, corrections, and attempts to cross session boundaries. For each example, record the expected standalone query, relevant document identifiers, and the conditions under which the system should ask for clarification.</p>
   <ul>
     <li><strong>Rewrite quality:</strong> does the generated query preserve entities, constraints, negations, and the user’s intended subject?</li>
@@ -158,11 +175,11 @@ result = graph.invoke(
   </ul>
   <p>Log operational metadata such as a request identifier, the selected thread identifier in a non-sensitive form, rewrite latency, retrieval latency, document identifiers, and whether the answer was grounded. Avoid logging raw prompts, full conversation text, or retrieved private documents by default. If sampled traces are needed for debugging, define redaction, access control, retention, and deletion before enabling them. Evaluation datasets should use synthetic conversations rather than real customer or personal transcripts.</p>
 
-  <h4 class="mt-4">Practical takeaways</h4>
+  <h4 class="mt-4" id="takeaways">Practical takeaways</h4>
   <p>Conversational RAG is not simply RAG with a longer prompt. Query rewriting makes a follow-up searchable; session history makes the conversation coherent. Keep these concerns separate, test them independently, and join them only at a well-defined chain boundary. Most importantly, make the session key an authorised server-side decision. A fixed global key can turn a working demo into a cross-user data leak.</p>
   <p>For a small local prototype, an in-memory history store and a local model are enough to learn the mechanics. Before deployment, replace process-local state with durable persistence, scope every thread to an authenticated principal, enforce document permissions before retrieval, and test isolation with adversarial cross-session cases. The useful engineering lesson is not that one LangChain wrapper solves memory; it is that conversation context, evidence retrieval, and identity boundaries must be designed as separate parts of the system.</p>
 
-  <h4 class="mt-4">References</h4>
+  <h4 class="mt-4" id="references">References</h4>
   <ul>
     <li><a href="https://reference.langchain.com/python/langchain-classic/chains/history_aware_retriever/create_history_aware_retriever" target="_blank" rel="noopener noreferrer">LangChain reference: create_history_aware_retriever</a></li>
     <li><a href="https://reference.langchain.com/python/langchain-core/runnables/history/RunnableWithMessageHistory" target="_blank" rel="noopener noreferrer">LangChain reference: RunnableWithMessageHistory and version history</a></li>
