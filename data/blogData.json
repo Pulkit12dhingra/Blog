@@ -1,5 +1,23 @@
 [
   {
+    "file": "Guarded_NL2SQL_Schema_RAG.html",
+    "title": "Building a Guarded Natural-Language-to-SQL Agent with Schema RAG",
+    "summary": "Walk through a schema-retrieval and multi-step NL2SQL pipeline, from planning and SQL validation to least-privilege execution, evaluation and operational limits.",
+    "date": "2026-12-10",
+    "tags": [
+      "AI",
+      "LLM",
+      "NL2SQL",
+      "RAG",
+      "SQL",
+      "FAISS",
+      "Security",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Conversational_RAG_History_Aware_Retrieval.html",
     "title": "Conversational RAG with LangChain: Query Rewriting and Session Isolation",
     "summary": "Separate history-aware query rewriting from conversation memory, prevent cross-session leakage, and understand the migration path to LangGraph persistence.",
