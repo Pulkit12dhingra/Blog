@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Grounding_Plugin.html" />
+  <meta name="description" content="Verify ADK agent answers against session- and turn-scoped facts, attach citations, and handle unsupported claims with GroundingPlugin in google-adk 2.16.0." />
+  <title>Google ADK 2.16: Grounding Agent Responses with Scoped Facts and Citations | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
+  <meta property="og:title" content="Google ADK 2.16: Grounding Agent Responses with Scoped Facts and Citations" />
+  <meta property="og:description" content="Verify ADK agent answers against session- and turn-scoped facts, attach citations, and handle unsupported claims with GroundingPlugin." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Grounding_Plugin.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Google ADK 2.16: Grounding Agent Responses with Scoped Facts and Citations" />
+  <meta name="twitter:description" content="Verify ADK agent answers against session- and turn-scoped facts, attach citations, and handle unsupported claims with GroundingPlugin." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" crossorigin="anonymous" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Google ADK 2.16: Grounding Agent Responses with Scoped Facts and Citations</h2>
+    <a href="../index.html" class="btn btn-primary">&larr; Back to Home</a>
+  </div>
+  <hr />
+  <p class="small text-muted">Google ADK 2.x · A focused guide to the experimental GroundingPlugin introduced in google-adk 2.16.0.</p>
+
+  <p>An agent can retrieve the right document, call the correct tool, and still produce an answer that goes beyond the evidence. A policy lookup might return the approved refund window, while the model adds an unsupported exception. A product assistant might quote an available quantity but describe a delivery date that was never checked. Retrieval gives a model material to reason over; it does not guarantee that every statement in the final response follows from that material.</p>
+
+  <p>Google ADK 2.16.0 adds an experimental integration for this gap: <code>GroundingPlugin</code>. It collects facts registered by tools or supplied at construction, checks final model responses against those facts through the CheckGrounding API, and attaches citation metadata when support is found. This guide explains the fact lifecycle, scope choices, verification result, and failure behaviour, then builds a small policy assistant around the integration. The important distinction is that grounding is a verification step over a defined evidence set, not a replacement for retrieval, authorization, or application policy.</p>
+
+  <h4 class="mt-4">1. What grounding verifies</h4>
+  <p>Grounding asks whether an answer candidate is supported by a set of reference facts. The service evaluates the claims in the candidate, returns an overall support score, and can identify which fact chunks support which claims. A citation therefore represents a relationship between a piece of generated text and evidence supplied to the check. It is not simply a list of documents that happened to be retrieved earlier.</p>
+  <p>This distinction matters because relevance and entailment are different. A retrieved handbook page may discuss refunds without supporting the precise sentence that the model writes about an exception. A high-quality retrieval result can still be insufficient evidence for a particular claim. Conversely, a short, authoritative fact may directly support a simple answer even if the broader document contains many unrelated details.</p>
+
+
+  <h4 class="mt-4">2. Where the plugin fits in an ADK application</h4>
+
+  <p>Tools remain responsible for finding and registering evidence. The plugin does not crawl a knowledge base, decide which documents are trustworthy, or infer that a tool result is authoritative. A tool should register the exact fact it obtained, along with useful source metadata such as a title and link. The model then uses its normal context to formulate an answer, and the plugin checks the final text against the registered evidence.</p>
+  <p>In ADK 2.16.0, the integration is experimental. Pin the version while evaluating it and expect its API to evolve. The examples below use the Python API documented for <code>google-adk 2.16.0</code>; they should not be copied into an older ADK installation without checking compatibility.</p>
+
+  <h4 class="mt-4">3. Prerequisites and setup</h4>
+  <p>Required knowledge is basic Python, ADK agents and tools, and the distinction between a conversation session and one invocation turn. If you need a refresher on ADK sessions and state, see the existing <a href="Google_ADK_2x_State_Sessions_Memory.html">ADK sessions, state, and memory guide</a>. The <a href="Google_ADK_2x_Overview.html">ADK 2.x overview</a> introduces the application and runner model. These are required context, not prerequisites for understanding the core idea.</p>
+  <p>Use Python 3.10 or newer and a virtual environment. The integration's default client needs the Google Cloud dependency extra and Application Default Credentials. Your Google Cloud project must have access to a configured CheckGrounding resource and the required API permissions. Do not put credentials in source code or commit local credential files.</p>
+  <pre><code class="language-bash">uv init adk-grounding-demo
+cd adk-grounding-demo
+uv add "google-adk[gcp]==2.16.0"
+gcloud auth application-default login
+export GOOGLE_CLOUD_PROJECT="YOUR_PROJECT_ID"</code></pre>
+  <p>The project identifier above is a nonfunctional placeholder. Configure the appropriate Cloud project, grounding configuration, API enablement, and IAM permissions in your own environment before making a real request. Authentication is provided through ADC rather than a key embedded in the application. The article does not run a live Cloud check; the code below is an integration example based on the versioned ADK guide.</p>
+
+  <h4 class="mt-4">4. Register evidence at the point of retrieval</h4>
+  <p>Consider a support assistant that answers a question about a published return policy. The lookup tool is the boundary where the application obtains evidence. It should return a useful answer fragment and register the same evidence with the plugin. Registering a fact at this point avoids a fragile second step in which another component tries to reconstruct which source was used after the model has already answered.</p>
+
+  <p>The following example uses synthetic policy text. It registers the retrieved rule for the current invocation, because policy availability can change and should not silently remain in a long-lived conversation.</p>
+  <pre><code class="language-python">from google.adk.integrations.discovery_engine import Fact, FactScope
+from google.adk.tools.tool_context import ToolContext
+
+def lookup_return_policy(tool_context: ToolContext) -> str:
+    policy_text = (
+        "Unused items can be returned within 30 days of delivery "
+        "with proof of purchase."
+    )
+    plugin.register_fact(
+        Fact(
+            text=policy_text,
+            title="Demo return policy",
+            link="https://example.invalid/policies/returns",
+        ),
+        scope=FactScope.TURN,
+        context=tool_context,
+    )
+    return policy_text</code></pre>
+  <p>The <code>ToolContext</code> associates the fact with the active invocation. The example uses an intentionally reserved <code>.invalid</code> domain and synthetic policy text; it is not a real policy endpoint. In an application, the tool should validate the caller's access before retrieving restricted content, apply source freshness rules, and register only the evidence the caller is allowed to use.</p>
+
+  <h4 class="mt-4">5. Choose the narrowest fact scope</h4>
+  <p>Fact scope controls how long evidence remains eligible for later checks. Facts supplied through the plugin constructor are global to that plugin instance and are checked in every session. They suit stable information genuinely shared by every user, such as a public operating principle. They should not contain tenant-specific contracts, private customer information, or facts that vary by account.</p>
+  <p><code>FactScope.SESSION</code> keeps a fact for one conversation session. It is useful when a user has provided context that remains relevant across several turns, or when a tool retrieves a stable fact that should support follow-up questions in the same conversation. Session facts are stored in session state, so a persistent session service can retain them across process restarts and multiple replicas serving that session.</p>
+  <p><code>FactScope.TURN</code> limits a fact to the current invocation. ADK stores these facts in temporary state and removes them when the invocation ends, including when it fails or is cancelled. This is the safer choice for volatile values such as inventory, current service status, temporary eligibility, or a price quote. It reduces the chance that a later answer will cite a value that was correct several turns ago.</p>
+
+
+  <h4 class="mt-4">6. Assemble the application and limit checked agents</h4>
+  <p>ADK plugins are attached to an <code>App</code>, not manually invoked by each tool. The plugin observes model responses through its lifecycle callback. By default, it checks every agent, including sub-agents. That may be appropriate for a small application, but a large multi-agent graph can generate additional grounding requests and latency. Use <code>agent_names</code> when only selected agents produce user-facing claims that need this check.</p>
+  <p>The full application wiring for the example is compact. The policy assistant has one evidence-producing tool, while the plugin is responsible for checking its final response. The name in <code>agent_names</code> must match the ADK agent's configured name.</p>
+  <pre><code class="language-python">from google.adk.agents import LlmAgent
+from google.adk.apps import App
+from google.adk.integrations.discovery_engine import GroundingPlugin
+
+plugin = GroundingPlugin(
+    agent_names={"policy_assistant"},
+)
+
+policy_assistant = LlmAgent(
+    name="policy_assistant",
+    model="gemini-2.5-flash",
+    instruction=(
+        "Answer return-policy questions using the policy lookup tool. "
+        "Do not invent exceptions or dates. If the evidence is insufficient, "
+        "say what information is missing."
+    ),
+    tools=[lookup_return_policy],
+)
+
+app = App(
+    name="grounded_policy_demo",
+    root_agent=policy_assistant,
+    plugins=[plugin],
+)</code></pre>
+  <p>This defines the ADK application; it does not itself execute a model request. A runner and session service are still required to serve conversations, as described in the ADK overview. The model name is illustrative and should be replaced with a model supported by the deployment. The grounding check is separate from the model's own instruction to stay within the evidence.</p>
+
+  <h4 class="mt-4">7. Understand the response lifecycle</h4>
+  <p>The plugin performs verification in <code>after_model_callback</code>. It skips streamed partial responses because citation offsets calculated against incomplete text would not reliably match the final answer. It also skips responses that are making a tool call rather than delivering a final answer, and responses with no text. For a final text response, it sends the answer candidate and the applicable facts to the grounding client.</p>
+  <p>When the check succeeds and cites at least one fact, the plugin adds the returned citations to <code>grounding_metadata</code>. If no fact is cited, the response receives no new grounding metadata. Metadata already attached by the model, such as search grounding information, is retained; the plugin's citations are added after it. Applications should inspect this metadata rather than assume every generated response will have citations.</p>
+
+
+  <h4 class="mt-4">8. Confidence thresholds and unsupported claims</h4>
+
+  <p>For applications that need an explicit response policy, <code>on_result</code> receives the callback context, the response after any citations have been attached, and the grounding result. It runs for final text responses even when a check is skipped because there are no facts or when the check fails. This gives the application a place to distinguish a well-supported answer from an unverified one, but the callback must handle missing scores and empty claim sets carefully.</p>
+  <p>The following callback illustrates a conservative fallback when there are claims but the overall support score is below an application-selected threshold. It is a policy example, not a guarantee that every unsupported answer will be detected.</p>
+  <pre><code class="language-python">from google.adk.models.llm_response import LlmResponse
+from google.genai import types
+
+def enforce_grounding(*, callback_context, llm_response, grounding_result):
+    score = grounding_result.support_score
+    has_claims = grounding_result.num_claims > 0
+
+    if has_claims and (score is None or score < 0.70):
+        return LlmResponse(
+            content=types.Content(
+                role="model",
+                parts=[
+                    types.Part(
+                        text="I could not verify that answer from the available policy."
+                    )
+                ],
+            )
+        )
+
+    return None
+
+plugin = GroundingPlugin(
+    agent_names={"policy_assistant"},
+    on_result=enforce_grounding,
+)
+app = App(
+    name="grounded_policy_demo",
+    root_agent=policy_assistant,
+    plugins=[plugin],
+)</code></pre>
+  <p>Returning <code>None</code> keeps the response. Returning a replacement <code>LlmResponse</code> replaces it and skips later plugins and agent callbacks. The example deliberately treats a missing score as insufficient when claims exist. A production policy may instead route the answer to a human reviewer, request a fresh retrieval, or show a qualified response with the available citations. The correct action depends on the impact of an incorrect answer.</p>
+
+  <h4 class="mt-4">9. Limits, ordering, and failure behaviour</h4>
+  <p>Grounding has finite input limits. Long facts are split at paragraph, line, sentence, or word boundaries, and the client applies its configured maximum fact size and maximum number of fact chunks. The API checks only up to its fact limit, so a large collection of evidence can crowd out relevant material. The plugin's scope ordering helps prioritize current facts, but retrieval should still select a compact evidence set rather than register an entire knowledge base.</p>
+
+  <p>A failed grounding check does not automatically fail the agent turn. API errors are reported in the result, and unexpected client exceptions are caught and logged as warnings by the plugin. The response remains unchanged when the check fails. This is useful for availability, but it means the application must decide whether an unverified response can be shown. If the use case requires evidence before an answer is released, a fail-open default is not sufficient: use the result callback to enforce a fail-closed or human-review policy.</p>
+
+
+  <h4 class="mt-4">10. Multi-agent boundaries and metadata propagation</h4>
+  <p>ADK propagates parent plugins to an <code>AgentTool</code>'s wrapped agent by default. That means a sub-agent response may be checked before the parent agent produces its own answer, potentially causing multiple API calls for one user request. Restricting the plugin with <code>agent_names</code> can target the agents whose final answers matter. It can also target sub-agents that share the parent's session without disabling unrelated plugins for those agents.</p>
+  <p>There is an important boundary when an <code>AgentTool</code> runs its agent in a separate session: turn-scoped facts registered inside that agent do not flow back to the caller's answer. If the parent must use the same evidence, register it at session scope where appropriate or explicitly return structured evidence to the parent and register it in the caller's context. Do not broaden scope simply to make citations appear; doing so can retain sensitive or stale facts longer than intended.</p>
+
+
+  <h4 class="mt-4">11. Security, privacy, and operational design</h4>
+  <p>A grounding fact is part of the model's evidence context and may also be sent to an external verification service. Register only the minimum text needed to support the answer. Do not register secrets, payment details, private correspondence, or personal data merely because a retrieval tool can access them. Apply tenant and user authorization before retrieval, and ensure that a fact from one tenant cannot enter another tenant's session or the plugin's global constructor facts.</p>
+  <p>Session scope is not an authorization mechanism. It describes how long a fact is retained, not who is allowed to see it. A session identifier must be bound to an authenticated user and application, and persistent session storage must enforce the same ownership model across replicas. For temporary account-specific facts, turn scope is usually safer. For shared facts, confirm that the source really is public or universally applicable.</p>
+  <p>Observability should record whether a check ran, its outcome category, latency, number of facts, and whether citations were attached. Avoid logging raw answer text or full fact contents by default. Those payloads may contain confidential user or business information. Monitor skipped checks, API errors, too-long responses, fact-limit exceptions, and changes in citation rates. A sudden fall in citations may indicate retrieval changes, stale facts, or a provider-side issue rather than an improvement in model quality.</p>
+
+  <h4 class="mt-4">12. A practical validation plan</h4>
+  <p>Before enabling a grounding policy for real users, create a small evaluation set containing answers that are fully supported, partially supported, contradicted, and unsupported. Include multi-sentence claims, stale turn-specific facts, and follow-up questions that should use session facts. Verify that turn facts disappear after the invocation and that one user's session facts are not visible in another user's session.</p>
+  <p>Test the operational paths as well as the happy path. Simulate API errors, missing credentials, oversized facts, an answer over the API limit, a response with no text, and a tool call that should not be checked as a final answer. Check how your application behaves when the plugin leaves the response unchanged after a failed check. If the business rule requires citations, assert that the UI or downstream workflow refuses to treat an unverified answer as verified.</p>
+
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p><code>GroundingPlugin</code> gives ADK applications a framework-level way to check final text against explicit evidence and attach claim-level citations. Its strongest design feature is the fact lifecycle: tools register evidence where it is retrieved, and developers choose whether it should last for one turn, one session, or every session. That makes freshness and scope deliberate engineering decisions rather than incidental details of the prompt.</p>
+  <p>The plugin is not a truth detector and does not repair poor retrieval, weak source governance, or missing authorization. It can fail open when the external check is unavailable, and it does not cover every structured or tool-call response path. Treat its metadata as evidence about a specific answer candidate and fact set, then apply a domain-appropriate policy for low support, missing citations, and service failures. Used with bounded retrieval, correct session isolation, evaluation, and clear fallbacks, it adds a useful verification layer to an ADK agent without pretending that one score can guarantee correctness.</p>
+
+  <h4 class="mt-4">References and further reading</h4>
+  <ul>
+    <li><a href="https://github.com/google/adk-python/blob/v2.16.0/docs/guides/integrations/discovery_engine/grounding_plugin/index.md" target="_blank" rel="noopener noreferrer">Google ADK Python 2.16.0: GroundingPlugin developer guide</a></li>
+    <li><a href="https://github.com/google/adk-python/releases/tag/v2.16.0" target="_blank" rel="noopener noreferrer">Google ADK Python v2.16.0 release notes</a></li>
+    <li><a href="https://docs.cloud.google.com/generative-ai-app-builder/docs/check-grounding" target="_blank" rel="noopener noreferrer">Google Cloud: Check grounding with RAG</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/v2.16.0/docs/guides/sessions/session/index.md" target="_blank" rel="noopener noreferrer">ADK sessions and session state</a></li>
+    <li><a href="Google_ADK_2x_State_Sessions_Memory.html">BSBA: Google ADK 2.x sessions, state, and memory</a></li>
+    <li><a href="Google_ADK_2x_Evaluation_Observability.html">BSBA: Google ADK 2.x evaluation and observability</a></li>
+  </ul>
+  <p class="small text-muted">Version note: examples and API behaviour are based on google-adk 2.16.0, released 3 December 2026. GroundingPlugin is experimental. The code is a documented integration pattern and has not been executed against a live Google Cloud grounding configuration.</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js"></script>
+</body>
+</html>

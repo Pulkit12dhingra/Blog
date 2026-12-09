@@ -1,5 +1,22 @@
 [
   {
+    "file": "Google_ADK_2x_Grounding_Plugin.html",
+    "title": "Google ADK 2.16: Grounding Agent Responses with Scoped Facts and Citations",
+    "summary": "Verify final agent responses against turn- and session-scoped facts, attach claim-level citations, and handle unsupported answers with ADK's experimental GroundingPlugin.",
+    "date": "2026-12-09",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK 2.16",
+      "Grounding",
+      "Citations",
+      "Agents",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Memory_Agents_Part5_Semantic_Caching.html",
     "title": "Memory Management in Agentic Systems Part 5: Semantic Caching for Agents",
     "summary": "Use semantic caches selectively with similarity thresholds, freshness rules, isolation and targeted invalidation.",
