@@ -1,5 +1,11 @@
 [
   {
+    "file": "Conversational_RAG_History_Aware_Retrieval.html",
+    "title": "Conversational RAG with LangChain: Query Rewriting and Session Isolation",
+    "summary": "Separate history-aware query rewriting from conversation memory, prevent cross-session leakage, and understand the migration path to LangGraph persistence.",
+    "date": "2026-12-10"
+  },
+  {
     "file": "Google_ADK_2x_Grounding_Plugin.html",
     "title": "Google ADK 2.16: Grounding Agent Responses with Scoped Facts and Citations",
     "summary": "Verify final agent responses against turn- and session-scoped facts, attach claim-level citations, and handle unsupported answers with ADK's experimental GroundingPlugin.",
