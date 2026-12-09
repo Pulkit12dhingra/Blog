@@ -1,5 +1,22 @@
 [
   {
+    "file": "Scooter_IMU_Embedded_ML_Pipeline.html",
+    "title": "From Scooter IMU Signals to Embedded ML: Building a Python-to-C++ Edge Inference Pipeline",
+    "summary": "Follow a scooter IMU pipeline from synthetic episodes and leakage-aware windowing through a 39-feature contract, ONNX export and native C++ inference.",
+    "date": "2026-12-10",
+    "tags": [
+      "IMU",
+      "Edge ML",
+      "ONNX",
+      "C++",
+      "Python",
+      "Time Series",
+      "Tutorial"
+    ],
+    "topic": "Machine Learning",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Guarded_NL2SQL_Schema_RAG.html",
     "title": "Building a Guarded Natural-Language-to-SQL Agent with Schema RAG",
     "summary": "Walk through a schema-retrieval and multi-step NL2SQL pipeline, from planning and SQL validation to least-privilege execution, evaluation and operational limits.",
