@@ -158,9 +158,11 @@
   <p>This structure is useful because distribution and execution are separate concerns. The plugin is the package a person discovers and installs. The skill guides the workflow. The MCP server provides a service boundary and callable capabilities. The tools are the individual operations within that boundary.</p>
 
   <h4 class="mt-4">5. Where do connectors fit?</h4>
-  <p><strong>Connector</strong> is another platform-dependent label. In everyday architecture discussions it often means a prebuilt adapter to an external service. In OpenAI's Responses API documentation, connectors are described as OpenAI-maintained MCP wrappers for popular services, while remote MCP servers can be independently hosted servers that implement the protocol. Both can make MCP tools available to a model, but the provider and operational responsibility differ.</p>
+  <p><strong>Connector</strong> is another platform-dependent label. In general architecture discussions it often means a prebuilt adapter to an external service. Some products expose connectors through their own tool catalogues; others expose the service through MCP. The label alone does not tell you who operates the adapter, how authentication is delegated, or which permissions it receives.</p>
 
-  <p>So a connector can be one way to implement an integration. It is not a competing protocol to MCP, and it is not automatically the same thing as a plugin. Always check the specific product's documentation before assuming what its connector label includes.</p>
+  <p>In the OpenAI Responses API, the current integration path is a remote MCP server configured with <code>server_url</code>, or a private/local MCP server reached through <code>tunnel_id</code> and Secure MCP Tunnel. The older <code>connector_id</code> form remains documented for compatibility, but is deprecated for models released after 1 September 2026; existing models retain support. Treat that as an API migration detail, not a statement that every product connector has disappeared. When maintaining an older integration, check the model compatibility note and move to a server URL or tunnel where supported.</p>
+
+  <p>A connector can therefore be one way to implement an integration, but it is neither a competing protocol to MCP nor automatically the same thing as a plugin. Always check the specific product's current documentation for ownership, supported models, authentication and lifecycle.</p>
 
   <h4 class="mt-4">6. Put the pieces together: a support assistant</h4>
   <p>Consider a support assistant that needs to look up customer records and prepare a case for an agent to review. One possible design looks like this:</p>
@@ -206,6 +208,31 @@ CRM integration
 
   <p>Neither approach is automatically better. Direct function calling can be simpler when one application owns the model loop and the operation. MCP becomes useful when the capability should have a stable, reusable protocol boundary across clients. A system can also combine both: application-owned functions for local logic and MCP for separately managed services.</p>
 
+  <h5 class="mt-3">A practical remote MCP call from Python</h5>
+  <p>The following minimal example uses the OpenAI Python SDK with the public, read-only OpenAI documentation MCP server. It demonstrates the host-to-server boundary rather than implementing an MCP server. Install the <code>openai</code> package in a Python 3.10+ environment and provide an API key through the SDK's standard environment configuration. The model name and request shape follow the current Responses API documentation; confirm model availability for your project before running it.</p>
+  <pre><code class="language-python">from openai import OpenAI
+
+client = OpenAI()  # Reads OPENAI_API_KEY from the environment.
+
+response = client.responses.create(
+    model="gpt-6.2-astra",
+    tools=[
+        {
+            "type": "mcp",
+            "server_label": "openai_docs",
+            "server_description": "Search public OpenAI developer documentation.",
+            "server_url": "https://developers.openai.com/mcp",
+            # Safe only for this public, read-only documentation server.
+            "require_approval": "never",
+        }
+    ],
+    input="Find the official guide to Responses API streaming and summarise it.",
+)
+
+print(response.output_text)</code></pre>
+  <p>The application registers an MCP tool rather than manually copying every remote tool schema into its own function list. The API can discover the server's available tools and return the model's response text after the interaction. The server label is a request-local identifier; it is not an authentication credential. This example deliberately uses a public documentation endpoint so it needs no third-party account token.</p>
+  <p>For a private service, do not copy the <code>require_approval: "never"</code> setting blindly. Use the server's documented authentication flow, pass short-lived user-scoped authorization from a secure backend, and retain approval for writes or sensitive reads. The API does not make the remote server trustworthy: review its tools, data handling, authorization and returned content. The snippet is an API integration example, not a complete production deployment or a substitute for testing against your chosen model and server.</p>
+
   <h4 class="mt-4">8. Choosing the right abstraction</h4>
   <ul>
     <li><strong>Need one action in your own agent?</strong> Start with a function tool. Keep its arguments narrow and execute it in application code.</li>
@@ -241,7 +268,7 @@ CRM integration
         <tr><td>MCP</td><td>An interoperability protocol</td><td>How are capabilities discovered and invoked across compatible clients and servers?</td></tr>
         <tr><td>Plugin</td><td>A host-specific extension package</td><td>How is an extension bundled, discovered, installed, and distributed?</td></tr>
         <tr><td>Skill</td><td>Reusable workflow instructions and resources</td><td>How should the agent carry out a repeatable procedure?</td></tr>
-        <tr><td>Connector</td><td>A platform-provided service adapter</td><td>Which prebuilt connection does this platform offer?</td></tr>
+        <tr><td>Connector</td><td>A platform-specific prebuilt service adapter or MCP connection label</td><td>Which managed connection does this platform offer, and who operates it?</td></tr>
       </tbody>
     </table>
   </div>
@@ -258,6 +285,7 @@ CRM integration
     <li><a href="https://developers.openai.com/plugins/concepts/mcp-server" target="_blank" rel="noopener noreferrer">OpenAI: MCP server</a></li>
     <li><a href="https://developers.openai.com/api/docs/guides/function-calling" target="_blank" rel="noopener noreferrer">OpenAI API: Function calling</a></li>
     <li><a href="https://developers.openai.com/api/docs/guides/tools-connectors-mcp" target="_blank" rel="noopener noreferrer">OpenAI API: MCP and connectors</a></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/tools-connectors-mcp" target="_blank" rel="noopener noreferrer">OpenAI API: Remote MCP, Secure MCP Tunnel and legacy connector compatibility</a></li>
     <li><a href="https://modelcontextprotocol.io/specification/2026-07-28" target="_blank" rel="noopener noreferrer">Model Context Protocol: Specification</a></li>
   </ul>
 

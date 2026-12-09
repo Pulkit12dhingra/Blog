@@ -69,7 +69,7 @@
   {
     "file": "Plugins_Tools_Integrations_MCP.html",
     "title": "Plugins, Tools, Integrations, and MCP: Understanding the Layers of AI Extensions",
-    "summary": "Understand how plugins, tools, integrations, connectors, skills, and MCP fit together in AI applications, with architecture examples and security trade-offs.",
+    "summary": "Distinguish tools, integrations, plugins, skills and MCP, then connect a remote MCP server through the Responses API with current connector migration and security guidance.",
     "date": "2026-12-01",
     "tags": [
       "AI",
