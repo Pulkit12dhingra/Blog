@@ -1,0 +1,224 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Train_Ticket_Recommendation_LangChain_FAISS_FastAPI.html" />
+  <meta name="description" content="Trace a ticket retrieval prototype from Pandas feature construction through LangChain embeddings, FAISS persistence and FastAPI serving. Understand the difference between similarity retrieval and personalised ranking, plus the startup, dependency and pickle-loading issues that matter before production." />
+  <title>Train Ticket Recommendation Systems with LangChain, FAISS and FastAPI: From Feature Rows to Searchable Candidates | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <!-- Preconnect to external domains -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Train Ticket Recommendation Systems with LangChain, FAISS and FastAPI: From Feature Rows to Searchable Candidates" />
+  <meta property="og:description" content="Trace a ticket retrieval prototype from Pandas feature construction through LangChain embeddings, FAISS persistence and FastAPI serving. Understand the difference between similarity retrieval and personalised ranking, plus the startup, dependency and pickle-loading issues that matter before production." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Train_Ticket_Recommendation_LangChain_FAISS_FastAPI.html" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Train Ticket Recommendation Systems with LangChain, FAISS and FastAPI: From Feature Rows to Searchable Candidates" />
+  <meta name="twitter:description" content="Trace a ticket retrieval prototype from Pandas feature construction through LangChain embeddings, FAISS persistence and FastAPI serving. Understand the difference between similarity retrieval and personalised ranking, plus the startup, dependency and pickle-loading issues that matter before production." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <!-- Critical CSS loaded first -->
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+
+  <!-- Non-critical CSS loaded asynchronously -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+
+  <!-- Deferred Google Analytics -->
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8JMS98M7C7';
+        script.async = true;
+        script.onload = function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JMS98M7C7');
+        };
+        document.head.appendChild(script);
+      }, 1500);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Train Ticket Recommendation Systems with LangChain, FAISS and FastAPI: From Feature Rows to Searchable Candidates</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
+<p class="small text-muted">A source-grounded recommendation-system walkthrough · Python 3.13+ · LangChain Community 0.4.1 · FastAPI 0.121.2</p>
+<p>Recommendation systems are often described as if they already understand a customer's intent, know current prices and rank the best available option. A working prototype may do something much narrower: turn each catalogue row into text, embed that text, and retrieve nearby vectors for a natural-language query. That is still a useful engineering pattern, but describing it accurately matters. Similarity retrieval is not the same as personalised ranking, live inventory lookup or price optimisation.</p>
+<p>The <a href="https://github.com/Pulkit12dhingra/Train-Ticket-Recommendation-System/tree/4324df44ee8863e396dcd56a13178ac6f47329f0" target="_blank" rel="noopener noreferrer">Train Ticket Recommendation System</a> is a compact example of this architecture. It combines Pandas feature preparation, LangChain embeddings, a FAISS vector store, model persistence, a command-line interface and a FastAPI endpoint. This walkthrough follows the inspected source snapshot and separates what it implements from the improvements needed before treating it as a production recommendation service.</p>
+<h4 class="mt-4">1. What the system actually recommends</h4>
+<p>The core query path is nearest-neighbour retrieval. A row is converted into a textual representation, an embedding model maps that text to a vector, and FAISS searches for vectors close to the query embedding. The returned documents carry the original row fields as metadata, allowing the application to display train, class, route and price attributes after retrieval.</p>
+<p>This is content-based retrieval: candidates are selected because their descriptions resemble the user's query. The inspected <code>recommend_tickets</code> method does not calculate a learned preference score from a user's booking history, does not call a live pricing provider and does not combine availability with a ranking model. The repository README describes broader ambitions, but those capabilities should not be presented as implemented behaviour without corresponding code and tests.</p>
+<p>That distinction is not a criticism of the prototype. Vector retrieval is a reasonable first stage when the catalogue is mostly textual and queries contain a mixture of route, class and preference language. It gives the project a concrete retrieval baseline that can later be measured, filtered and combined with business rules.</p>
+<h4 class="mt-4">2. Prerequisites and source snapshot</h4>
+<p><strong>Required:</strong> Python 3.13 or later as declared by the inspected <code>pyproject.toml</code>, <code>uv</code>, basic Pandas, embedding concepts and HTTP API fundamentals. The lockfile resolves FastAPI 0.121.2, LangChain Community 0.4.1, LangChain Ollama 1.0.0, Pandas 2.3.3, Pydantic 2.12.4 and Uvicorn 0.38.0. The default embedding model is <code>qwen2.5-coder:7b</code>, served through Ollama.</p>
+<p>The repository has an important packaging inconsistency. Its README says Python 3.8+, while the project metadata requires Python 3.13+. The README's test command also refers to a <code>tests/</code> directory, whereas the checked-out source uses <code>test/</code>. The legacy requirements file lists packages such as <code>faiss-cpu</code> and <code>pytest</code> that are not declared as project dependencies in <code>pyproject.toml</code>. A reproducible installation should have one authoritative dependency declaration and an explicit development dependency group.</p>
+<p>Required prerequisites include understanding how an embedding model is served and how vector dimensions must remain consistent between index creation and query time. Optional further reading: BSBA's <a href="Langchains_with_Ollama.html">LangChain and Ollama introduction</a>, <a href="LangChain_Document_Loaders.html">LangChain document loaders</a> and <a href="Building_a_RAG_Pipeline_with_PDFs.html">RAG pipeline walkthrough</a>.</p>
+<h4 class="mt-4">3. From tabular rows to embedding documents</h4>
+<p>The data pipeline loads a CSV into a DataFrame, fills missing cells with the string <code>Unknown</code>, and joins the string form of every column into one feature. This is easy to inspect and works for a small demonstration, but it treats all columns as equally meaningful text. Numeric price, route codes, timestamps and identifiers can contribute tokens without necessarily improving relevance. The code also copies every non-feature column into document metadata.</p>
+<p>A stronger production boundary begins with a field allowlist. It deliberately chooses the information that should influence retrieval and separately decides which fields may be returned to a caller. Never embed raw booking records or copy every input column into metadata by default. Real booking data can contain personal or transaction details. The examples here use synthetic records only; the repository's local CSV files were not used as article material.</p>
+<pre><code class="language-python">import pandas as pd
+
+PUBLIC_FIELDS = ["train", "travel_class", "origin", "destination", "seat_type"]
+
+def build_features(rows: pd.DataFrame) -> pd.DataFrame:
+    missing = set(PUBLIC_FIELDS) - set(rows.columns)
+    if missing:
+        raise ValueError(f"Missing fields: {sorted(missing)}")
+
+    safe = rows.loc[:, PUBLIC_FIELDS].fillna("Unknown").astype(str)
+    safe["combined_features"] = safe.agg(" ".join, axis=1)
+    return safe
+
+sample = pd.DataFrame([
+    {"train": "Coastal Express", "travel_class": "Sleeper",
+     "origin": "Harbor City", "destination": "Hill Town",
+     "seat_type": "Window"}
+])
+features = build_features(sample)</code></pre>
+<p>The allowlist is part of the data contract, not just a formatting preference. When a new column appears upstream, it does not silently enter the embedding text or the metadata store. A separate schema validation step should reject unexpected types, normalise station aliases and validate route direction. If price is included, define currency and units explicitly; otherwise a model may treat a number as an arbitrary token rather than a comparable amount.</p>
+<h4 class="mt-4">4. LangChain documents separate text and metadata</h4>
+<p>The project's <code>_prepare_documents</code> method creates one LangChain <code>Document</code> per DataFrame row. The combined feature string becomes <code>page_content</code>; the other columns become metadata. That separation is useful: the embedding represents searchable text, while metadata preserves structured fields for display and later filtering.</p>
+<p>Metadata should remain small, typed and intentional. Do not store private user identifiers in the vector store just because the API makes metadata convenient. Keep a stable, non-sensitive catalogue key if you need to join a retrieved result back to a separately protected source of truth. If a candidate is no longer available, resolve it against current inventory before returning it. A persisted vector index is a retrieval snapshot, not an authoritative booking database.</p>
+<h4 class="mt-4">5. Building and querying the FAISS index</h4>
+<p>The model wrapper accepts a configuration object and an optional embedding implementation. This is a good seam for testing: production can use Ollama, while tests inject LangChain's deterministic fake embeddings. The training method extracts document text and metadata and passes them to <code>FAISS.from_texts</code>. Querying then calls <code>similarity_search</code> or <code>similarity_search_with_score</code>.</p>
+<pre><code class="language-python">from langchain_community.vectorstores import FAISS
+from langchain_core.documents import Document
+from langchain_core.embeddings import FakeEmbeddings
+
+records = [
+    Document(page_content="Coastal Express sleeper Harbor City Hill Town",
+             metadata={"train": "Coastal Express", "class": "Sleeper"}),
+    Document(page_content="Mountain Limited business Lake Port Ridge Bay",
+             metadata={"train": "Mountain Limited", "class": "Business"}),
+]
+embeddings = FakeEmbeddings(size=32)  # deterministic test double
+store = FAISS.from_documents(records, embeddings)
+results = store.similarity_search("sleeper to Hill Town", k=2)
+for document in results:
+    print(document.metadata)</code></pre>
+<p>This snippet illustrates the LangChain boundary and is deliberately not a quality benchmark: <code>FakeEmbeddings</code> produces deterministic test vectors, not semantic representations. A real run needs an embedding model with the same dimensionality and compatible behaviour used to build the index. Changing embedding models requires rebuilding the index; reusing old vectors with a new model is not a safe migration.</p>
+<p>FAISS provides efficient nearest-neighbour search over dense vectors. The choice of index type and distance metric affects speed, memory and recall. The project uses the LangChain wrapper's default index construction rather than documenting an evaluated index configuration. Before scaling, measure retrieval latency and recall on a held-out query set, and record the embedding model, dimensions, metric and index parameters with each persisted artifact.</p>
+<h4 class="mt-4">6. Similarity is not a business ranking</h4>
+<p>The optional <code>include_scores</code> path returns the raw value from <code>similarity_search_with_score</code>. Do not label that field as a probability or a universal relevance percentage. The interpretation depends on the underlying index and metric; for an L2 distance index, smaller distances indicate closer vectors. The value is useful for diagnostics only after you understand its semantics.</p>
+<p>A recommendation product usually needs multiple stages. First retrieve a manageable candidate set. Then apply hard constraints such as route direction, travel date, passenger count and current availability. Finally rank eligible candidates using explicit signals: class preference, schedule fit, price, cancellation policy or a trained preference model. The ranking stage should be evaluated separately from retrieval. Useful metrics include recall at K for candidate generation and NDCG or a task-specific conversion metric for ranking, using a temporally separated evaluation set to avoid leakage.</p>
+<p>Do not infer a user's preferences from one query and silently persist them as a profile. If personalisation is introduced, define consent, retention, access control and deletion behaviour first. For this prototype, the defensible claim is query-to-catalogue similarity retrieval, not a learned personalisation system.</p>
+<h4 class="mt-4">7. Persisting a local vector index</h4>
+<p>The wrapper calls <code>save_local</code> and later <code>load_local</code> against a configured model directory. This avoids rebuilding embeddings for every process start. The embedding model still needs to be available at query time because the incoming query must be embedded in the same vector space.</p>
+<p>There is a serious security caveat in the inspected loader: it sets <code>allow_dangerous_deserialization=True</code>. LangChain's FAISS persistence includes a pickle-backed docstore mapping. Loading a modified pickle can execute code. Only load an index produced by your own trusted training pipeline, stored with restrictive filesystem permissions and protected from untrusted writes. Never download an arbitrary index archive and enable dangerous deserialization to make it load. Rebuild from trusted source data or choose a persistence format that meets your threat model.</p>
+<p>Model artifacts should be versioned with a manifest containing the embedding model name and revision, vector dimension, feature schema version, index build time, source-data version and application compatibility. Write a new artifact directory, validate it, then switch a pointer or configuration atomically. Avoid overwriting the only known-good index in place. Keep source data and model artifacts under separate access policies, and do not expose the deployment directory through static file serving.</p>
+<h4 class="mt-4">8. Training and lifecycle boundaries</h4>
+<p><code>train_and_save_model</code> composes data preparation, recommender construction, training and persistence. The CLI uses a resolver that tries to load an existing index and trains if the directory is missing. That is convenient for a local demo. In a service, training during the first incoming request can create unpredictable latency, compete with requests, and fail because the process lacks access to source data or the Ollama model.</p>
+<p>Separate offline training from online serving. Build and validate the index as a deployment artifact, then start the API only when a compatible artifact is present. A failed model load should fail startup with a clear operational error, not silently trigger an expensive data pipeline. Record the artifact version at startup and expose a readiness check that confirms the model is loaded. Liveness should answer whether the process is alive; readiness should answer whether it can serve useful recommendations.</p>
+<h4 class="mt-4">9. FastAPI application construction and tests</h4>
+<p>The inspected API defines a Pydantic request model with a default query and a bounded <code>top_k</code>. It translates a domain <code>ValueError</code> into an HTTP 400 response and returns the recommendation metadata. Those are reasonable interface choices. The problem is the module-level <code>app = create_app()</code>: importing the module immediately creates an Ollama embedding object and attempts to load the index. If no index exists, the factory starts training from the default CSV.</p>
+<p>This makes import a side effect and undermines the test fixture's dependency injection. The API tests import <code>create_app</code>, but Python first executes the module-level global app. A missing index can therefore trigger model training before the test creates its synthetic recommender. Use an application lifespan or explicit factory that receives a prebuilt recommender, and do not create production resources during import.</p>
+<pre><code class="language-python">from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
+from pydantic import BaseModel, Field
+
+class QueryRequest(BaseModel):
+    user_input: str = ""
+    top_k: int = Field(default=5, ge=1, le=20)
+
+def create_app(recommender):
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.recommender = recommender
+        yield
+        app.state.recommender = None
+
+    app = FastAPI(lifespan=lifespan)
+
+    @app.post("/recommend")
+    def recommend(payload: QueryRequest, request: Request):
+        engine = request.app.state.recommender
+        return {"status": "success", "recommendations":
+                engine.recommend_tickets(payload.user_input, payload.top_k)}
+
+    return app</code></pre>
+<p>This is a recommended refactoring pattern, not a claim that the repository already uses lifespan. A production factory can load a prevalidated artifact before constructing the app and close any managed clients at shutdown. Tests can inject a fake recommender and use <code>TestClient</code> as a context manager so lifespan startup and shutdown execute predictably.</p>
+<h4 class="mt-4">10. What the current tests establish</h4>
+<p>The model tests use a synthetic three-row DataFrame and <code>FakeEmbeddings</code>. They exercise training, save/load, recommendation output, empty input and invalid <code>top_k</code>. These are valuable unit checks because they avoid an external Ollama server and do not need real booking records. They do not establish that the embedding model produces useful semantic matches, that a production index is compatible after an upgrade, or that the API starts cleanly in a fresh deployment.</p>
+<p>The API tests use FastAPI's <code>TestClient</code> and the recommender fixture, but the import-time global application described above can prevent collection when the default model directory is empty. The focused model tests passed in the inspected environment; the API collection failure remains a known defect. The repository's dependency declarations also need to include the test runner and FAISS runtime dependency consistently. Do not report the entire test suite as green because a subset passed.</p>
+<h4 class="mt-4">11. Security, privacy and operational readiness</h4>
+<p>Before ingesting real booking information, define a data minimisation policy. Use only fields necessary for candidate retrieval, remove direct identifiers, and keep any user-to-booking mapping in a separately secured system. Do not log raw queries by default; natural-language text may contain personal details. Apply authentication, rate limits and per-user authorization at the API boundary. A top-K limit protects response size but does not provide authorization.</p>
+<p>Validate every retrieved candidate against the live source of truth before returning it. A stale index may contain a train that is no longer offered, an old fare or a route that has changed. Price and availability must come from an authoritative inventory or booking API, not from embedding metadata. Handle provider and embedding outages explicitly, use bounded request timeouts, and return a controlled unavailable response rather than silently serving fabricated data.</p>
+<p>Operational metrics should distinguish embedding latency, vector search latency, candidate count, post-filter count, API response time and downstream inventory failures. Monitor index age, build failures, embedding model drift and retrieval quality. Keep a small labelled query set and evaluate it whenever the feature schema, embedding model or index parameters change. A successful HTTP response proves only that the endpoint returned; it does not prove that the recommendation is relevant, available or bookable.</p>
+<h4 class="mt-4">Conclusion</h4>
+<p>This project demonstrates a useful end-to-end retrieval prototype: structured rows become text, LangChain creates embeddings, FAISS retrieves nearby documents, and a FastAPI endpoint exposes the result. Its strongest engineering lessons are the value of an injectable embedding boundary, the separation between document text and metadata, and the need to treat persisted vector indexes as executable artifacts when pickle-backed loading is enabled.</p>
+<p>To move beyond a prototype, make the feature schema explicit, declare all runtime and test dependencies, remove import-time model loading, separate training from serving, and validate retrieved tickets against live inventory. Most importantly, describe the system honestly. Similarity search is a candidate-generation technique. Personalised ranking, current pricing and booking availability require additional data, models, controls and evaluation that are not present in this source snapshot.</p>
+<h4 class="mt-4">References and further reading</h4>
+<ul>
+<li><a href="https://github.com/Pulkit12dhingra/Train-Ticket-Recommendation-System/tree/4324df44ee8863e396dcd56a13178ac6f47329f0" target="_blank" rel="noopener noreferrer">Inspected project source at commit 4324df4</a></li>
+<li><a href="https://python.langchain.com/docs/integrations/vectorstores/faiss/" target="_blank" rel="noopener noreferrer">LangChain: FAISS vector store integration</a></li>
+<li><a href="https://ai.meta.com/tools/faiss/" target="_blank" rel="noopener noreferrer">Meta AI: FAISS overview</a></li>
+<li><a href="https://github.com/facebookresearch/faiss/wiki" target="_blank" rel="noopener noreferrer">FAISS documentation and index concepts</a></li>
+<li><a href="https://fastapi.tiangolo.com/advanced/lifespan/" target="_blank" rel="noopener noreferrer">FastAPI: Lifespan and resource management</a></li>
+<li><a href="https://fastapi.tiangolo.com/advanced/testing-lifespan/" target="_blank" rel="noopener noreferrer">FastAPI: Testing lifespan dependencies</a></li>
+<li><a href="https://pulkit12dhingra.github.io/Blog/content/Langchains_with_Ollama.html">BSBA: LangChain and Ollama</a></li>
+<li><a href="https://pulkit12dhingra.github.io/Blog/content/Building_a_RAG_Pipeline_with_PDFs.html">BSBA: Building a RAG pipeline</a></li>
+</ul>
+<p class="small text-muted">Source and validation note: inspected source commit 4324df44ee8863e396dcd56a13178ac6f47329f0. The article uses synthetic examples only. Project CSV data was not opened or used. Four focused model tests passed in a prior isolated validation; API test collection is not green because module import constructs the global application and can trigger model loading/training. No live Ollama, booking, inventory or pricing integration was exercised. The example lifespan factory is a recommended refactor, not existing project code.</p>
+
+</div>
+<!-- Footer -->
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">
+       2026 Byte-Sized-Brilliance-AI. All rights reserved.
+    </p>
+  </div>
+</footer>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
