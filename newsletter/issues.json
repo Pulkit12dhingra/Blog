@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T06:30:00+05:30",
+  "updatedAt": "2026-12-10T06:32:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-10",
+      "title": "Recovering Without Rewinding: Sagas for Long-Running Agent Workflows",
+      "summary": "Agent-security research and composable evaluation meet a practical guide to saga compensation, idempotency, pivot transactions and safe recovery when multi-service workflows partially commit.",
+      "readingMinutes": 10,
+      "wordCount": 2180,
+      "href": "issues/2026-12-10.html",
+      "topics": [
+        "Agent security evaluation",
+        "Policy enforcement",
+        "AgentCompass",
+        "Saga pattern",
+        "Compensating transactions",
+        "Workflow recovery"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-07",
       "title": "Beyond the Score: Testing Agents in Real Workflows",
