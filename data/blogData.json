@@ -1,5 +1,24 @@
 [
   {
+    "file": "Flask_Testing_Layers_Unit_Integration_Browser_Load_Security.html",
+    "title": "Testing Flask Applications in Layers: Unit, Integration, Browser, Load and Security Checks",
+    "summary": "Build a reliable Flask testing strategy by separating in-process tests, HTTP integration checks, browser automation, bounded load tests and static security analysis. Learn why a monolithic runner creates fragile lifecycle coupling and how to make each layer repeatable.",
+    "date": "2026-12-10",
+    "tags": [
+      "Python",
+      "Flask",
+      "Testing",
+      "Selenium",
+      "Locust",
+      "Bandit",
+      "Integration Testing",
+      "Security",
+      "Tutorial"
+    ],
+    "topic": "Software Testing",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Train_Ticket_Recommendation_LangChain_FAISS_FastAPI.html",
     "title": "Train Ticket Recommendation Systems with LangChain, FAISS and FastAPI: From Feature Rows to Searchable Candidates",
     "summary": "Trace a ticket retrieval prototype from Pandas feature construction through LangChain embeddings, FAISS persistence and FastAPI serving. Understand the difference between similarity retrieval and personalised ranking, plus the startup, dependency and pickle-loading issues that matter before production.",
