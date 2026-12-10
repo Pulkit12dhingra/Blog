@@ -1,0 +1,230 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_GenAI_Interactions_API_ADK.html" />
+  <meta name="description" content="Build stateful and stateless Gemini interactions, run bounded background tasks, use managed Deep Research, and integrate provider work with Google ADK tools." />
+  <title>Google Gen AI Interactions API: Stateful Conversations, Background Work and ADK Tool Integration | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <!-- Preconnect to external domains -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Google Gen AI Interactions API: Stateful Conversations, Background Work and ADK Tool Integration" />
+  <meta property="og:description" content="Build stateful and stateless Gemini interactions, run bounded background tasks, use managed Deep Research, and integrate provider work with Google ADK tools." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_GenAI_Interactions_API_ADK.html" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Google Gen AI Interactions API: Stateful Conversations, Background Work and ADK Tool Integration" />
+  <meta name="twitter:description" content="Build stateful and stateless Gemini interactions, run bounded background tasks, use managed Deep Research, and integrate provider work with Google ADK tools." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <!-- Critical CSS loaded first -->
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+
+  <!-- Non-critical CSS loaded asynchronously -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+
+  <!-- Deferred Google Analytics -->
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8JMS98M7C7';
+        script.async = true;
+        script.onload = function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JMS98M7C7');
+        };
+        document.head.appendChild(script);
+      }, 1500);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Google Gen AI Interactions API: Stateful Conversations, Background Work and ADK Tool Integration</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
+<p class="small text-muted">A source-grounded integration walkthrough · Python 3.11+ · google-genai 2.34.0 · google-adk 2.15.1</p>
+<p>Agent applications often combine several kinds of work: a quick model response, a conversation that spans many turns, and a research task that may run for minutes. These workloads look similar at the user interface, but they have different lifecycle and state requirements. Treating every request as a short synchronous text generation call creates brittle orchestration: the application must reconstruct history, hold open requests, and guess whether a timed-out operation is still running.</p>
+<p>Google's Interactions API provides a common resource model for model and managed-agent interactions. The companion <a href="https://github.com/Pulkit12dhingra/adk-guide/tree/3196a7676a5fa0b708b0b5e0ee8bcb993f6ecc6d/adk-guide/blog_04_interactions_api" target="_blank" rel="noopener noreferrer">ADK guide examples</a> demonstrate this through the supported <code>google-genai</code> SDK. This article follows the implementation rather than presenting the API as a replacement for every ADK capability. We will distinguish server-side conversation continuity from ADK sessions, implement bounded background polling, call a managed research agent, and expose those capabilities through ADK tools.</p>
+<h4 class="mt-4">1. Where the Interactions API fits</h4>
+<p>The Interactions API is a provider-side interface for creating, retrieving, continuing, cancelling and deleting interaction resources. A request can target a Gemini model or a managed agent. The returned object includes an identifier, lifecycle status and output convenience fields such as <code>output_text</code>. This resource model is useful when the provider must retain execution state or continue work after the initial request has returned.</p>
+<p>It is important to separate three layers. The Interactions API owns a provider interaction and its execution lifecycle. ADK owns application orchestration: agent instructions, tool selection, session events, callbacks and the user-facing run. Your application owns authorization, tenant boundaries, persistence decisions, deadlines and the policy for presenting results. The layers can cooperate, but none automatically replaces the responsibilities of the others.</p>
+
+<h4 class="mt-4">2. Prerequisites and reproducible environment</h4>
+<p><strong>Required:</strong> Python 3.11 or later, <code>uv</code>, basic async Python, and familiarity with ADK agents and tools. The inspected repository declares <code>google-adk&gt;=2.15.1,&lt;3.0</code> and <code>google-genai&gt;=2.34,&lt;3.0</code>. Its lockfile resolves ADK 2.15.1 and Google Gen AI SDK 2.34.0. These are the versions used for the examples below; SDK signatures and preview agent availability can change, so re-check the official documentation before upgrading.</p>
+<p>Clone the companion repository and install its locked development environment from the <code>adk-guide</code> directory. The repository uses a non-package project layout and includes development tools in a dependency group.</p>
+<pre><code class="language-bash">git clone https://github.com/Pulkit12dhingra/adk-guide.git
+cd adk-guide/adk-guide
+uv sync --locked --group dev
+</code></pre>
+<p>For Gemini Developer API access, configure <code>GOOGLE_API_KEY</code> in your shell. Vertex AI authentication is also supported through Application Default Credentials and the corresponding Google Gen AI environment configuration. Never commit a credential file or print environment values in diagnostics. The examples check whether a supported authentication mode is configured, but they do not validate project IAM or guarantee that a particular preview agent is enabled.</p>
+<h4 class="mt-4">3. A basic model interaction</h4>
+<p>The repository's helper module accepts a client-like object rather than constructing a global client at import time. That small design decision keeps imports side-effect free and allows unit tests to substitute a fake asynchronous client. It also keeps authentication and client lifetime in the application entry point, where cleanup can be guaranteed.</p>
+<p>The core request is intentionally small. A model interaction supplies a model and input, then reads the SDK's <code>output_text</code> convenience property instead of depending on internal candidate or step-array layouts.</p>
+<pre><code class="language-python">import asyncio
+from google import genai
+
+async def main() -> None:
+    client = genai.Client()
+    try:
+        interaction = await client.aio.interactions.create(
+            model="gemini-2.5-flash",
+            input="Explain idempotency in two paragraphs.",
+            store=True,
+        )
+        print(interaction.id, interaction.status)
+        print(interaction.output_text or "")
+    finally:
+        await client.aio.aclose()
+
+asyncio.run(main())</code></pre>
+<p>The asynchronous resource is accessed through <code>client.aio.interactions</code>. The <code>finally</code> block closes the client even when the request fails. A real call may raise authentication, permission, quota, network or provider errors; a production boundary should translate those into application-level error categories without returning raw provider diagnostics to end users.</p>
+<h4 class="mt-4">4. Server-side conversation continuity</h4>
+<p>Conversation history can be managed by the application or by the provider. With server-side state, a completed stored interaction can be followed by a new request that supplies its identifier as <code>previous_interaction_id</code>. The application sends the next user input rather than rebuilding the entire transcript. The returned interaction has its own identifier, which becomes the continuation reference for the next turn.</p>
+<pre><code class="language-python">first = await client.aio.interactions.create(
+    model="gemini-2.5-flash",
+    input="I am preparing a Python service design.",
+    store=True,
+)
+second = await client.aio.interactions.create(
+    model="gemini-2.5-flash",
+    input="Suggest a test strategy for it.",
+    previous_interaction_id=first.id,
+    store=True,
+)
+print(second.output_text)</code></pre>
+<p>Each request still specifies its own model and any per-request configuration that must apply. Do not assume that a previous request's tool declarations, generation configuration or application policy will be inherited in the way your system expects. The SDK documentation explicitly recommends resending relevant configuration on each turn.</p>
+
+<h4 class="mt-4">5. Choosing stored or stateless requests</h4>
+<p>Stored interactions make provider-side retrieval and continuation possible. They are convenient when the provider needs to retain a resource across requests, but they introduce a data-retention decision. Stateless requests avoid server-side conversation chaining and are suitable for independent lookups where the application does not need a provider-side history reference.</p>
+<p>The companion helper rejects a request that combines <code>store=False</code> with <code>previous_interaction_id</code>. That is a useful local invariant: the caller cannot ask the API to continue a server-stored chain while simultaneously opting out of the storage required for that chain. The examples also use stored interactions for background execution. The repository documentation states that stateless interactions cannot use its background workflow.</p>
+<p>Storage is not a security boundary. Before sending data, determine what the selected Google product stores, for how long, in which region, and under which account or enterprise terms. Do not send credentials, payment data, private correspondence or regulated personal data merely because an API accepts text. Minimize the prompt, separate tenant data, and keep the interaction identifier in an access-controlled record. Deletion support should be evaluated against the provider's actual retention and deletion semantics rather than assumed from the existence of a delete method.</p>
+<h4 class="mt-4">6. Long-running work should be a resource, not an open request</h4>
+<p>Research and multi-step agent tasks can outlast the latency budget of a web request or tool invocation. Background mode changes the orchestration pattern: submit the work, receive an interaction identifier, and check its status separately. The application can then apply its own deadline, retry policy and user-facing progress state without holding a single HTTP request open for the entire job.</p>
+<p>The repository helper starts background work with <code>background=True</code> and <code>store=True</code>. It accepts exactly one target: a model or an agent. It then validates that the response contains an identifier before returning it. This prevents downstream code from polling an empty or malformed reference.</p>
+<pre><code class="language-python">started = await client.aio.interactions.create(
+    model="gemini-2.5-flash",
+    input="Compare two database migration strategies.",
+    background=True,
+    store=True,
+)
+interaction_id = started.id
+</code></pre>
+<p>Once submitted, persist the ID together with the application job ID, owner, creation time, deadline and requested operation. Avoid storing the raw prompt in ordinary logs. The job record lets a worker resume polling after a process restart and lets an API endpoint authorize status requests independently of the provider identifier.</p>
+<h4 class="mt-4">7. Poll with a monotonic deadline</h4>
+<p>The inspected helper polls through <code>client.aio.interactions.get(id=...)</code>. It recognizes active states such as <code>queued</code> and <code>in_progress</code>, returns only when the status is <code>completed</code>, and raises a domain-specific exception for terminal failure or unsupported states. It uses <code>time.monotonic()</code> for the deadline because wall-clock adjustments should not extend or shorten a running timeout.</p>
+<p>A bounded loop needs more than a sleep statement. It must validate the identifier and timeout, calculate remaining time after each request, avoid sleeping beyond the remaining budget, and handle statuses it does not understand. A provider may add lifecycle states over time. Failing explicitly on an unknown state is safer than treating it as success or polling forever.</p>
+<pre><code class="language-python">deadline = time.monotonic() + timeout_seconds
+while True:
+    item = await client.aio.interactions.get(id=interaction_id)
+    status = str(item.status).casefold()
+    if status == "completed":
+        return item
+    if status in {"failed", "cancelled", "incomplete", "budget_exceeded"}:
+        raise InteractionFailedError(status)
+    if status not in {"queued", "in_progress"}:
+        raise InteractionFailedError(f"Unsupported status: {status}")
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Interaction deadline exceeded")
+    await asyncio.sleep(min(poll_interval, remaining))</code></pre>
+<p>This excerpt shows the control flow; the companion helper additionally checks action-required and continuation-required states before deciding whether a status is supported. It includes the provider error collection in its raised exception. In a public service, sanitize those details before exposing them to a caller, and record a correlation identifier for support.</p>
+<h4 class="mt-4">8. Cancellation, deletion and timeout policy</h4>
+<p>A timeout means the caller's waiting budget expired. It does not prove that provider work stopped. The repository's background examples request cancellation after a timeout, then propagate the timeout to the caller. The SDK's cancel operation applies to background interactions that are still running. A cancellation request should itself be treated as an operation whose outcome may need to be checked; a network error while cancelling does not prove the remote task is still active or has stopped.</p>
+<p>Cancellation and deletion are different lifecycle actions. Cancellation asks the provider to stop active work. Deletion concerns the stored resource and its availability. The repository exposes a delete helper, but its documentation warns that endpoint support and deletion semantics depend on the provider. Do not tell a user that cancelling erased history, or that deleting an interaction guarantees removal from every backup or retention system. Consult the applicable product policy and API contract.</p>
+<p>For a production worker, define what happens when the worker crashes after submission, when a poll request times out, when cancellation races with completion, and when the provider returns a terminal failure. Make job transitions idempotent. Store the last observed state and avoid starting a duplicate expensive task simply because a worker did not receive the first response. Use a queue or durable job table for recovery rather than relying on an in-memory coroutine as the only record of work.</p>
+<h4 class="mt-4">9. Managed Deep Research agents</h4>
+<p>The API can address a managed agent through the <code>agent</code> parameter. That is semantically different from supplying a model name. The companion example uses the documented preview identifier <code>deep-research-preview-04-2026</code>, submits it in background mode, and polls for a final report. Preview availability can depend on account, region and product configuration. An access error should be reported as an unmet prerequisite, not silently converted into a normal model request that has different capabilities.</p>
+
+<h4 class="mt-4">10. Exposing the API through ADK FunctionTools</h4>
+<p>The companion adapter wraps two asynchronous functions as ADK <code>FunctionTool</code>s. One performs a focused, stateless lookup. The other submits a managed Deep Research task, waits within a bounded timeout, requests cancellation on timeout, and returns a structured result containing the interaction identifier and report. The ADK agent decides whether to call either tool; the helper owns the provider interaction lifecycle.</p>
+<p>This division is useful because the agent's instructions describe when a capability is appropriate, while Python code enforces the request invariants. The quick lookup uses <code>store=False</code> because it is independent. Deep Research uses background mode because it may take longer. The tool functions return dictionaries, which provide a stable structured boundary for ADK rather than asking the model to parse arbitrary console output.</p>
+<p>There is a deliberate limit: the adapter is not a general-purpose implementation of every Interactions API feature. It does not implement every action-required or continuation-required workflow, nor does it turn the provider interaction into a remote A2A task. The helper raises explicit errors for unsupported states. If your use case requires tools that return control to the caller, continuation tokens, streaming events or resumable multi-hop execution, design and test those paths separately.</p>
+<h4 class="mt-4">11. Testing without provider credentials</h4>
+<p>The repository tests use fake asynchronous clients. The fake records create, get, cancel and delete calls, allowing the tests to verify the exact request parameters without making a live API request. Coverage includes stateful chaining, stateless constraints, background submission, model-versus-agent selection, missing identifiers, polling success, terminal failure, timeout and cancellation. The adapter test constructs an ADK agent and checks that the expected tool names are registered.</p>
+
+<p>Run the focused test module from the companion project after installing the locked environment:</p>
+<pre><code class="language-bash">uv run --no-sync python -m pytest tests/test_interactions_api.py -q
+uv run --no-sync ruff check examples/integrations/interactions_api.py \
+  blog_04_interactions_api tests/test_interactions_api.py</code></pre>
+<p>In the inspected source snapshot, the focused test module passed 18 tests and Ruff reported no issues. These checks used fake clients and did not call Google services. Re-run them against the exact commit you use; the repository's examples and dependencies will evolve independently of this article.</p>
+<h4 class="mt-4">12. Operational design checklist</h4>
+<p>Before exposing an interaction-backed feature, decide who may create work, which model or managed agent is permitted, whether provider storage is acceptable, and how long the application retains its own job record. Bind provider IDs to authenticated users and tenants. Apply request-size limits, rate limits, quotas, and cost budgets before submission rather than relying only on provider-side errors.</p>
+<p>Use an application deadline that is shorter than the maximum lifetime your infrastructure can support. Poll with backoff and jitter when many jobs are active; a fixed five-second interval is easy to understand in a tutorial but can create unnecessary traffic at scale. Track queue delay, time to completion, timeout rate, cancellation outcomes, terminal failures and estimated usage where available. Do not log prompts or full reports by default because they may contain confidential data.</p>
+
+<h4 class="mt-4">Conclusion</h4>
+<p>The Interactions API adds a provider-managed resource lifecycle for model and agent work. Its strongest practical patterns are explicit server-side continuation, a deliberate choice between stored and stateless requests, background submission with durable identifiers, and bounded polling that treats unknown states as errors. Cancellation, deletion and timeout must remain distinct operations in both code and product language.</p>
+<p>ADK can expose these capabilities through ordinary asynchronous tools without confusing a direct SDK adapter with A2A. The clean boundary is to let ADK orchestrate, let a small helper enforce provider request and lifecycle rules, and let the application own identity, retention, deadlines, recovery and cost policy. Start with the offline tests, verify the exact SDK contract for your locked version, and add live integration coverage only in a controlled environment.</p>
+<h4 class="mt-4">References and further reading</h4>
+<ul>
+<li><a href="https://ai.google.dev/gemini-api/docs/interactions-overview" target="_blank" rel="noopener noreferrer">Google AI: Interactions API overview</a></li>
+<li><a href="https://googleapis.github.io/python-genai/index.html#interactions" target="_blank" rel="noopener noreferrer">Google Gen AI Python SDK: Interactions</a></li>
+<li><a href="https://github.com/googleapis/python-genai" target="_blank" rel="noopener noreferrer">Google Gen AI Python SDK source</a></li>
+<li><a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/agents/use-deep-research" target="_blank" rel="noopener noreferrer">Google Cloud: Use Deep Research</a></li>
+<li><a href="https://github.com/Pulkit12dhingra/adk-guide/tree/3196a7676a5fa0b708b0b5e0ee8bcb993f6ecc6d/adk-guide/blog_04_interactions_api" target="_blank" rel="noopener noreferrer">Companion repository: Interactions API examples</a></li>
+<li><a href="Google_ADK_2x_State_Sessions_Memory.html">BSBA: ADK sessions, state and long-term memory</a></li>
+<li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">BSBA: ADK MCP and A2A integrations</a></li>
+<li><a href="Google_ADK_2x_Deployment.html">BSBA: ADK deployment controls</a></li>
+</ul>
+<p class="small text-muted">Version and validation note: the companion source commit is 3196a7676a5fa0b708b0b5e0ee8bcb993f6ecc6d. Its lockfile resolves google-genai 2.34.0 and google-adk 2.15.1. Offline tests were run against that checkout; no live model, Deep Research, IAM, billing or retention test was performed. Preview-agent availability and provider retention policies must be verified for the target project and region.</p>
+</div>
+<!-- Footer -->
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">
+       2026 Byte-Sized-Brilliance-AI. All rights reserved.
+    </p>
+  </div>
+</footer>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
