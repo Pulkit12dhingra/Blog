@@ -1,0 +1,148 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="index, follow" />
+<meta name="author" content="Pulkit Dhingra" />
+<link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Pocket_Tasks_Offline_First_Architecture.html" />
+<meta name="description" content="A source-grounded walkthrough of Pocket Tasks: immutable Python domain models, service boundaries, versioned JSON storage, atomic replacement, Kivy integration and offline-first trade-offs." />
+<title>Reliable Offline-First Python Applications: Atomic JSON Persistence and Kivy Architecture | Byte-Sized-Brilliance-AI</title>
+<link rel="icon" type="image/png" href="../img/icon.png" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+<meta property="og:title" content="Reliable Offline-First Python Applications: Atomic JSON Persistence and Kivy Architecture" />
+<meta property="og:description" content="Explore the architecture and persistence lifecycle of a small offline-first Python task manager." />
+<meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Pocket_Tasks_Offline_First_Architecture.html" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Reliable Offline-First Python Applications: Atomic JSON Persistence and Kivy Architecture" />
+<meta name="twitter:description" content="Explore immutable domain models, service boundaries and atomic JSON persistence in a Kivy application." />
+<meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+<link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+<link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+<h2 class="fw-bold mb-0">Reliable Offline-First Python Applications: Atomic JSON Persistence and Kivy Architecture</h2>
+<a href="../index.html" class="btn btn-primary">← Back to Home</a>
+</div>
+<hr />
+<p>An offline-first application should remain useful when a network is unavailable, a service is unreachable, or a device is temporarily disconnected. That sounds straightforward until the application must preserve user changes across process restarts, reject invalid input, recover safely from malformed files, and keep its interface independent from storage details. These concerns are not unique to large distributed systems. They appear in a small desktop or mobile task list too.</p>
+<p><a href="https://github.com/Pulkit12dhingra/pocket-tasks">Pocket Tasks</a> is a compact Python and Kivy task manager that makes these boundaries visible. Its implementation separates an immutable task model, a domain service, a JSON repository, and a Kivy presentation layer. The project is intentionally local and single-device: it does not provide cloud synchronisation or concurrent multi-process writes. That modest scope makes it a useful case study in designing reliable local persistence without pretending that a JSON file is a database.</p>
+<p>This walkthrough follows the repository implementation at the inspected source revision. It explains the application lifecycle, the data contract, atomic replacement, error handling, test strategy, platform storage and the limits that should shape future extensions.</p>
+
+<h4 class="mt-4">The problem: a local file is still a persistence system</h4>
+<p>When an application stores state only in memory, every process restart discards that state. Writing a JSON file appears to solve the problem, but a naïve implementation can introduce data loss. Opening the destination in write mode truncates the old file before the new representation has been fully written. If the process crashes, the device loses power, or the disk fills during that operation, the next launch may find an incomplete document.</p>
+<p>There is also a semantic problem. The interface should not decide how duplicate tasks are detected, how identifiers are generated, or what a valid persisted record looks like. If those rules live in button callbacks, a second interface or a test must reproduce them. A small application benefits from the same separation used in larger systems: represent domain concepts explicitly, put use cases behind a service, isolate persistence behind a repository, and let the UI translate user actions into service calls.</p>
+<p>The important design question is not whether JSON is fashionable or sufficient for every workload. It is whether the chosen storage model matches the application's scale and failure model. For a small, single-user list with modest write volume, a versioned JSON snapshot is easy to inspect, back up and migrate. For multiple writers, large datasets, relational queries or synchronisation, the design should change rather than stretching a file format beyond its strengths.</p>
+
+<h4 class="mt-4">Architecture and dependency direction</h4>
+<p>The repository's core path is deliberately narrow. The Kivy application creates a repository using the platform's application data directory, constructs the task service with that repository, and renders the service's current task snapshot. An interaction calls a service method. The service validates the operation, constructs a new state, asks the repository to persist it, and only then updates its in-memory state. The UI refreshes from the resulting service state.</p>
+<p>This direction matters. The model does not import Kivy, and the service does not need a window, widget tree or Android API. The storage adapter knows about JSON and filesystem operations, but it does not know how a task row is displayed. The presentation layer depends on the service rather than embedding business rules in event handlers. Tests can therefore exercise the model, service and repository without initialising a graphical display.</p>
+<p>The main modules reflect those responsibilities: <code>app/models/task.py</code> defines task data, <code>app/services/task_service.py</code> implements task use cases, <code>app/storage/json_repository.py</code> handles the on-disk representation, and <code>app/main.py</code> plus the KV layout provide the application shell. The root <code>main.py</code> delegates to the package entry point so the same application structure can be used by desktop and Android packaging.</p>
+<p>This is a lightweight layered architecture, not a claim that every small application needs a framework or dependency-injection container. A constructor parameter is enough to substitute a fake repository in tests. The boundary is useful because it makes dependencies explicit, not because it introduces abstraction for its own sake.</p>
+
+<h4 class="mt-4">An immutable domain object</h4>
+<p>The <code>Task</code> model is a frozen, slotted dataclass with three fields: a stable identifier, display text and a creation timestamp. The factory method creates an identifier using UUID4 and records the current time in UTC using an ISO-8601 representation. The trailing <code>Z</code> makes the UTC offset explicit. A task's identity is separate from its text, so editing or deleting by identifier does not depend on a mutable label.</p>
+<p>Immutability gives the service a simple state transition model. Instead of modifying an existing task in place, an operation creates a new list containing the previous task objects plus or minus one object. A frozen dataclass prevents accidental reassignment of its fields after construction. Slots also avoid a per-instance attribute dictionary, which is a reasonable compactness improvement for a simple value object.</p>
+<p>The model's <code>from_dict</code> constructor validates that a decoded record is a dictionary and that its required values are non-empty strings. This check is intentionally local to the model: any caller creating a task from external data must satisfy the same minimum contract. It does not validate every possible timestamp format or impose a maximum task length, so those stronger rules would need explicit requirements and tests before being added.</p>
+<pre><code class="language-python">from dataclasses import dataclass
+from datetime import datetime, timezone
+from uuid import uuid4
+
+@dataclass(frozen=True, slots=True)
+class Task:
+    id: str
+    text: str
+    created_at: str
+
+    @classmethod
+    def create(cls, text: str) -> "Task":
+        return cls(
+            id=uuid4().hex,
+            text=text,
+            created_at=(
+                datetime.now(timezone.utc)
+                .isoformat(timespec="seconds")
+                .replace("+00:00", "Z")
+            ),
+        )</code></pre>
+<p>The example is the repository's domain-object pattern, shortened to focus on construction. A UUID is not a security token; it is simply a practical identifier with a very low collision probability for this local list. The timestamp is metadata, not a guaranteed globally ordered sequence. If ordering becomes a business requirement, the application should define and test that rule rather than infer it from wall-clock timestamps.</p>
+
+<h4 class="mt-4">The service owns use-case rules</h4>
+<p><code>TaskService</code> loads its initial state from the injected repository. Its public <code>tasks</code> property returns a tuple, preventing callers from appending to or removing items from the service's internal list. This is a shallow immutable snapshot: each task is itself frozen, so the combination is sufficient for the current model.</p>
+<p>Adding a task first rejects non-string and whitespace-only input. It trims the value, then compares a case-folded key against existing task text. Python's <code>casefold()</code> is intended for caseless matching and handles more Unicode cases than simply calling <code>lower()</code>. The display text retains its original case after trimming, while the comparison key is normalised. A duplicate raises a dedicated <code>DuplicateTaskError</code>; invalid input raises <code>InvalidTaskError</code>.</p>
+<p>The service builds a candidate list and persists it before assigning it to <code>self._tasks</code>. This ordering is important. If saving fails, the service does not report a change in memory that was not committed to the repository. The repository may raise its own storage exception, which the UI can translate into a user-facing message. The service does not swallow the failure or pretend that the task was saved.</p>
+<p>Deletion uses the stable ID and returns a boolean. A missing identifier is a no-op, so callers can distinguish a successful deletion from a request that did not match anything. As with adding, the updated list is persisted before replacing the service's current state. This pattern is a small form of write-before-publish: the in-memory view advances only after the persistence operation succeeds.</p>
+<pre><code class="language-python">def add(self, text: str) -> Task:
+    if not isinstance(text, str) or not text.strip():
+        raise InvalidTaskError("Enter a task before adding it.")
+
+    clean_text = text.strip()
+    key = clean_text.casefold()
+    if any(task.text.strip().casefold() == key for task in self._tasks):
+        raise DuplicateTaskError("A task with the same text already exists.")
+
+    task = Task.create(clean_text)
+    updated = [*self._tasks, task]
+    self._repository.save(updated)
+    self._tasks = updated
+    return task</code></pre>
+<p>One subtle point is the exception contract. The repository currently raises <code>StorageError</code>, while a test fake can raise an ordinary <code>OSError</code>. The service intentionally allows persistence failures to propagate rather than converting every possible adapter exception into a domain validation error. The UI boundary should handle expected service and storage failures, while unexpected programming errors should remain visible during development.</p>
+
+<h4 class="mt-4">A versioned JSON document</h4>
+<p>The repository stores a complete snapshot with a top-level <code>schema_version</code> and a <code>tasks</code> array. Each task is serialised into a small object containing its ID, text and creation time. The explicit version makes the format a contract rather than an accidental dump of Python objects. It also creates a clear point for future migration logic if the record shape changes.</p>
+<p>Loading follows a defensive sequence. A missing file means a new installation and returns an empty list. An existing file is decoded as UTF-8 JSON. Filesystem errors, decoding errors and malformed JSON are wrapped in <code>StorageError</code>. The root must be an object with the supported schema version, and the tasks member must be a list. Each record is reconstructed through <code>Task.from_dict</code>, then the repository checks for duplicate identifiers and duplicate task names.</p>
+<p>These checks protect the application from malformed or manually edited files. They also protect against a future bug that might accidentally serialise duplicate state. The repository does not silently replace an invalid document with an empty list. That choice favours preserving user data over automatically recovering to a blank state. A repair workflow could be added later, but it should first preserve the original file and explain what it is doing.</p>
+<p>Schema versioning is useful only if the project treats it deliberately. When version 2 is introduced, the loader should define whether version 1 is migrated, rejected with a clear message, or backed up for manual conversion. A migration should be deterministic and tested with representative fixtures. Merely incrementing the version constant without migration logic would turn existing user data into an unsupported file.</p>
+
+<h4 class="mt-4">Atomic replacement: prepare first, then publish</h4>
+<p>The most important persistence detail is the write algorithm. The repository creates the parent directory, then asks <code>tempfile.mkstemp()</code> to create a uniquely named temporary file in the destination directory. It serialises the entire document to that temporary file, flushes the Python buffer, calls <code>os.fsync()</code> on the file descriptor, closes the file, and finally calls <code>os.replace()</code> to replace the destination.</p>
+<p>Keeping the temporary file in the same directory is intentional. Atomic replacement is generally guaranteed only when source and destination are on the same filesystem. A temporary file created in a system-wide temporary directory could be on another mounted volume, making a rename fail or lose the desired atomicity property. The temporary name is unique, so simultaneous attempts do not collide merely because they share a predictable suffix.</p>
+<p>The algorithm has two conceptual phases. Preparation writes a complete new representation without touching the previous destination. Publication replaces the destination only after the new file is fully written and closed. If serialisation or writing fails before replacement, the old file remains available. If replacement succeeds, readers see the new path rather than a partially written destination file.</p>
+<p>The repository catches expected filesystem and serialisation errors, attempts to remove the temporary file, and raises a stable <code>StorageError</code>. Cleanup itself is best-effort: if the operating system refuses to remove a temporary file, the original error remains the important failure. This is preferable to hiding the save failure behind a secondary cleanup exception.</p>
+<pre><code class="language-python">file_descriptor, temporary_name = tempfile.mkstemp(
+    prefix=f".{self.path.name}.",
+    suffix=".tmp",
+    dir=self.path.parent,
+)
+temporary_path = Path(temporary_name)
+
+with os.fdopen(file_descriptor, "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=False, indent=2)
+    handle.write("\n")
+    handle.flush()
+    os.fsync(handle.fileno())
+
+os.replace(temporary_path, self.path)</code></pre>
+<p>This is atomic replacement of a file name, not a complete transactional storage engine. The code fsyncs the file contents but does not fsync the containing directory after the rename. On some filesystems and operating systems, directory metadata durability after sudden power loss requires an additional directory fsync. The implementation improves resistance to partial writes, but should not be described as an absolute guarantee against every hardware or filesystem failure.</p>
+
+<h4 class="mt-4">Conclusion</h4>
+<p>Pocket Tasks demonstrates several durable engineering practices in a small codebase: immutable domain data, service-owned validation, repository-based persistence, versioned storage contracts, write-before-publish state updates, atomic file replacement and failure-oriented tests. The Kivy layer stays at the edge, while the core remains testable without a graphical display. These are practical design choices rather than abstractions for their own sake.</p>
+<p>The central lesson is to be precise about guarantees. Atomic replacement reduces the risk of a partially written destination; it does not provide multi-writer transactions or backups. A version field makes migration possible; it does not perform migration automatically. App-specific storage provides a platform-aware location; it does not encrypt the contents. Reliable engineering comes from documenting these boundaries and testing the failure cases that matter to the application's actual scope.</p>
+
+<h4 class="mt-4">Prerequisites and further reading</h4>
+<ul>
+<li><strong>Required:</strong> basic Python classes, exceptions, virtual environments and filesystem operations.</li>
+<li><strong>Useful background:</strong> <a href="https://pulkit12dhingra.github.io/Blog/content/Python_Setup.html">Python environment setup</a> and <a href="https://pulkit12dhingra.github.io/Blog/content/UV_Package_Manager.html">the uv package manager</a>.</li>
+<li><strong>Project source:</strong> <a href="https://github.com/Pulkit12dhingra/pocket-tasks">Pocket Tasks repository</a>, including <a href="https://github.com/Pulkit12dhingra/pocket-tasks/blob/master/app/models/task.py">the task model</a>, <a href="https://github.com/Pulkit12dhingra/pocket-tasks/blob/master/app/services/task_service.py">the service</a>, <a href="https://github.com/Pulkit12dhingra/pocket-tasks/blob/master/app/storage/json_repository.py">the JSON repository</a> and <a href="https://github.com/Pulkit12dhingra/pocket-tasks/blob/master/docs/BUILD_RUN_DEPLOY.md">build and test instructions</a>.</li>
+</ul>
+<h4 class="mt-4">References</h4>
+<ul>
+<li><a href="https://docs.python.org/3/library/os.html#os.replace">Python documentation: os.replace</a>.</li>
+<li><a href="https://docs.python.org/3/library/tempfile.html#tempfile.mkstemp">Python documentation: tempfile.mkstemp</a>.</li>
+<li><a href="https://docs.python.org/3/library/os.html#os.fsync">Python documentation: os.fsync</a>.</li>
+<li><a href="https://docs.python.org/3/library/dataclasses.html">Python documentation: dataclasses</a>.</li>
+<li><a href="https://kivy.org/doc/stable/api-kivy.app.html">Kivy documentation: App and user_data_dir</a>.</li>
+</ul>
+<p class="text-muted mt-4"><small>Implementation walkthrough based on Pocket Tasks source revision <code>6f0e5e0f7785954079bb4a1fa2f597666e0b7cfb</code>. The article describes the inspected revision; repository links to the default branch may evolve.</small></p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+</body>
+</html>

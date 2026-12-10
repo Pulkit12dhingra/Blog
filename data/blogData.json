@@ -1,5 +1,24 @@
 [
   {
+    "file": "Pocket_Tasks_Offline_First_Architecture.html",
+    "title": "Reliable Offline-First Python Applications: Atomic JSON Persistence and Kivy Architecture",
+    "summary": "A source-grounded walkthrough of immutable Python domain models, service boundaries, versioned JSON storage, atomic replacement, Kivy integration, failure-oriented tests and the limits of a single-device offline-first design.",
+    "date": "2026-12-10",
+    "tags": [
+      "Python",
+      "Kivy",
+      "Offline-First",
+      "JSON",
+      "Persistence",
+      "Atomic Writes",
+      "Architecture",
+      "Testing",
+      "Tutorial"
+    ],
+    "topic": "Python",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Scooter_IMU_Embedded_ML_Pipeline.html",
     "title": "From Scooter IMU Signals to Embedded ML: Building a Python-to-C++ Edge Inference Pipeline",
     "summary": "Follow a scooter IMU pipeline from synthetic episodes and leakage-aware windowing through a 39-feature contract, ONNX export and native C++ inference.",
