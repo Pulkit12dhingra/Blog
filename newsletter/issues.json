@@ -6,8 +6,8 @@
       "date": "2026-12-10",
       "title": "Recovering Without Rewinding: Sagas for Long-Running Agent Workflows",
       "summary": "Agent-security research and composable evaluation meet a practical guide to saga compensation, idempotency, pivot transactions and safe recovery when multi-service workflows partially commit.",
-      "readingMinutes": 10,
-      "wordCount": 2180,
+      "readingMinutes": 11,
+      "wordCount": 2326,
       "href": "issues/2026-12-10.html",
       "topics": [
         "Agent security evaluation",
