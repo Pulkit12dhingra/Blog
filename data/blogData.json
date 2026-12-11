@@ -497,7 +497,7 @@
   {
     "file": "Jev_Part1_Introduction.html",
     "title": "What Is Jev? A Practical Introduction to System One Models",
-    "summary": "Meet Jev, TypeSafe's System One model for structured decisions. Learn how it differs from generative LLMs, where it fits in software, and what to expect from this six-part series.",
+    "summary": "Meet Jev, TypeSafe’s System One model for structured decisions. Learn how it differs from generative LLMs, where it fits in software, and how the eleven-part series progresses from core primitives to production operations.",
     "tags": [
       "AI",
       "Jev",
