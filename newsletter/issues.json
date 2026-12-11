@@ -1,7 +1,29 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T06:32:00+05:30",
+  "updatedAt": "2026-12-11T06:33:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-11",
+      "title": "Memory Must Preserve Decisions: Evaluating Long-Horizon Agents",
+      "summary": "New research separates memory availability, retrieval and actionability; application-aware tool contracts and independently verified scientific coding show how agents can preserve correct decisions through long-running work.",
+      "readingMinutes": 12,
+      "wordCount": 3177,
+      "href": "issues/2026-12-11.html",
+      "topics": [
+        "Long-horizon agent memory",
+        "Counterfactual evaluation",
+        "Application execution contracts",
+        "Concurrency isolation",
+        "Scientific coding agents"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-10",
       "title": "Recovering Without Rewinding: Sagas for Long-Running Agent Workflows",
