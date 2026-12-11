@@ -31,5 +31,68 @@
         "title": "Memory Management in Agentic Systems Part 5: Semantic Caching for Agents"
       }
     ]
+  },
+  {
+    "id": "jev-system-one",
+    "title": "Jev: Practical System One Evaluation",
+    "description": "An eleven-part practical guide to typed model judgments with Jev, from first questions and the Noul, Score and Choice primitives through workflows, fan-out, RAG, guardrails, extraction and production operations.",
+    "overview": "series/jev-system-one/index.html",
+    "parts": [
+      {
+        "number": 1,
+        "file": "content/Jev_Part1_Introduction.html",
+        "title": "What Is Jev? A Practical Introduction to System One Models"
+      },
+      {
+        "number": 2,
+        "file": "content/Jev_Part2_Quickstart.html",
+        "title": "Your First Jev Evaluation: Playground, API, and Python"
+      },
+      {
+        "number": 3,
+        "file": "content/Jev_Part3_Noul.html",
+        "title": "Noul in Practice: Detecting Refund Requests with Jev"
+      },
+      {
+        "number": 4,
+        "file": "content/Jev_Part4_Score.html",
+        "title": "Score in Practice: Rating Ticket Severity with Jev"
+      },
+      {
+        "number": 5,
+        "file": "content/Jev_Part5_Choice.html",
+        "title": "Choice in Practice: Routing Tickets by Intent with Jev"
+      },
+      {
+        "number": 6,
+        "file": "content/Jev_Part6_Workflow.html",
+        "title": "Build a Complete Jev Workflow: Support Ticket Triage"
+      },
+      {
+        "number": 7,
+        "file": "content/Jev_Part7_Fanout_Composite.html",
+        "title": "Advanced Jev Patterns: Fan-Out and Composite Scoring"
+      },
+      {
+        "number": 8,
+        "file": "content/Jev_Part8_RAG_Passages.html",
+        "title": "Jev in a RAG Pipeline: Classifying Retrieved Passages"
+      },
+      {
+        "number": 9,
+        "file": "content/Jev_Part9_Guardrails_Citations.html",
+        "title": "Jev for LLM Guardrails and Citation Checks"
+      },
+      {
+        "number": 10,
+        "file": "content/Jev_Part10_Extraction_Verification.html",
+        "title": "Jev for Structured Extraction and Verification"
+      },
+      {
+        "number": 11,
+        "file": "content/Jev_Part11_Production.html",
+        "title": "Jev in Production: Models, Reliability, and Evaluation"
+      }
+    ]
   }
 ]
