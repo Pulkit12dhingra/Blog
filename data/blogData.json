@@ -751,7 +751,7 @@
   {
     "file": "Python_Subprocess.html",
     "title": "Python Concurrency Part 2: Subprocess  Process Isolation & Async Pipes",
-    "summary": "Learn when and how to use Python subprocesses: subprocess.run(), Popen(), asyncio.create_subprocess_exec(), the JSON stdin/stdout pipe protocol, hard timeouts with asyncio.wait_for(), and why isolation matters for agentic systems.",
+    "summary": "Understand Python subprocess.run(), Popen(), and asyncio subprocesses; build bounded JSON pipe protocols; handle timeouts, cancellation, output limits, exit codes, and the security boundary between process isolation and sandboxing.",
     "tags": [
       "Python",
       "subprocess",
