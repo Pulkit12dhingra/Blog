@@ -40,6 +40,135 @@
   <p>Reduce irrelevant state before calling Jev. Include only the fields needed for the questions, and retrieve relevant evidence in code rather than sending an unnecessarily large record. This can improve clarity and control request size.</p>
   <p>For data handling, review TypeSafe's current legal and privacy materials and your organization's requirements before sending customer information. The provider's policies and offerings can change; do not treat a tutorial as a substitute for a current contractual or security review.</p>
 
+  <h4 class="mt-5">6. Make model changes observable and reversible</h4>
+  <p>Version selection is only useful when it is connected to a release process. Store the requested model identifier alongside the resolved model returned by each response. Also record a version for the question definition: the instructions, criteria, and any application-owned thresholds can change the result just as much as a model upgrade. A small configuration revision or source-control commit is often enough to make that definition traceable.</p>
+  <p>Do not put customer text into ordinary application logs merely to make an evaluation reproducible. Prefer a stable, access-controlled case identifier, a hash of a canonicalized test fixture, the model identifier, the question-definition revision, the outcome, the latency, and token usage. If a debugging sample is necessary, use a deliberately redacted or synthetic copy and apply a retention policy. A request identifier from an SDK error can help correlate a provider-side failure without recording the secret-bearing request headers.</p>
+  <p>A useful release comparison runs the current and candidate model against the same frozen evaluation cases. Compare the application decisions, not just raw probabilities. A small change in a probability may be irrelevant when both versions choose the same safe route; a tiny change near a threshold may be operationally significant. Keep the candidate in shadow mode first: calculate its answer but do not let it trigger an action. Promote it only after reviewing changed decisions and the cases that moved into or out of human review.</p>
+
+  <h4 class="mt-5">7. Build a bounded client boundary</h4>
+  <p>The Python SDK supports synchronous and asynchronous clients, model discovery, configurable retry policies, and typed response objects. The following example uses the documented synchronous interface from the official <code>typesafe-sdk</code> package. It pins a versioned model so the evaluation does not silently follow an alias, sets a bounded retry/timeout policy, and returns a decision object rather than performing a refund or changing a ticket. Install the SDK in an isolated environment with Python 3.10 or newer; pin the exact package release in your own lockfile after checking the current official SDK release notes.</p>
+  <pre><code class="language-python">import os
+from dataclasses import dataclass
+
+from typesafe_sdk import Noul, RetryPolicy, TypeSafeClient, TypeSafeAPIError
+
+MODEL = "jev-1.14.0"  # choose deliberately; verify availability for your account
+REVIEW_THRESHOLD = 0.80  # illustrative only; calibrate on labelled data
+
+@dataclass(frozen=True)
+class RefundSignal:
+    requested: bool | None
+    probability: float | None
+    route: str
+    model: str | None
+
+
+def classify_refund(message: str) -> RefundSignal:
+    if not message.strip():
+        raise ValueError("message must not be empty")
+    if not os.environ.get("TYPESAFE_API_KEY"):
+        raise RuntimeError("TYPESAFE_API_KEY is not configured")
+
+    try:
+        with TypeSafeClient(
+            model=MODEL,
+            retry=RetryPolicy(max_retries=2, backoff_max=2.0, timeout=10.0),
+        ) as client:
+            response = client.system_one(
+                state={"ticket_message": message},
+                questions={
+                    "refund_requested": Noul(
+                        instructions=(
+                            "Does the customer explicitly ask for money to be returned?"
+                        )
+                    )
+                },
+            )
+    except TypeSafeAPIError:
+        # The caller should log status/request_id from the exception,
+        # then apply its own outage policy. Never log the API key or raw ticket.
+        raise
+
+    probability = response.nouls["refund_requested"].noul
+    if probability >= REVIEW_THRESHOLD:
+        route = "review_refund_request"
+        requested = True
+    elif probability <= 1 - REVIEW_THRESHOLD:
+        route = "ordinary_billing_queue"
+        requested = False
+    else:
+        route = "manual_triage"
+        requested = None
+
+    return RefundSignal(requested, probability, route, response.model)
+</code></pre>
+  <p>The two-sided threshold deliberately leaves an uncertainty band. It avoids treating every value above one half as permission to take a consequential action. The threshold shown here is not a recommended universal value: estimate it from the costs of false positives, false negatives, and manual review on a representative dataset. The code also validates empty input before making a request and keeps side effects outside the classifier. A production caller should add an application-level deadline, concurrency limit, circuit breaker, and a queue or fallback path appropriate to its service.</p>
+  <p>The SDK's retry policy is not a substitute for an end-to-end deadline. Retries can multiply latency when several layers each retry independently. Choose one layer to own retries, cap total attempts, respect provider retry guidance, and ensure a timed-out request cannot cause a duplicate downstream action. For a raw HTTP integration, distinguish non-retryable failures such as authentication or schema validation from transient rate limits and overload. A retry should repeat the same idempotent evaluation request, not repeat a business operation.</p>
+
+  <h4 class="mt-5">8. Evaluate the decision policy with a frozen dataset</h4>
+  <p>A model evaluation becomes operationally meaningful only after the answer is converted into the same route your application will use. For a yes/no signal, store a human-reviewed expected label and calculate false positives, false negatives, precision, recall, and the review rate. Report the denominator for every metric. If one class is rare, raw accuracy can look excellent while the workflow misses most examples of the class that matters.</p>
+  <p>The small example below is deliberately provider-independent. It evaluates a fixed set of synthetic cases and applies the same three-way policy as the service boundary. It does not call Jev and therefore can be run without credentials. The probabilities are fixtures, not model outputs or a benchmark.</p>
+  <pre><code class="language-python">from collections.abc import Iterable
+
+CASES = [
+    # expected label, recorded probability from a fixture
+    (True, 0.93),
+    (True, 0.61),
+    (False, 0.12),
+    (False, 0.77),
+]
+THRESHOLD = 0.80
+
+
+def decide(probability: float) -> bool | None:
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("probability must be between zero and one")
+    if probability >= THRESHOLD:
+        return True
+    if probability <= 1 - THRESHOLD:
+        return False
+    return None
+
+
+def evaluate(cases: Iterable[tuple[bool, float]]) -> dict[str, float | int]:
+    tp = fp = tn = fn = reviewed = 0
+    for expected, probability in cases:
+        predicted = decide(probability)
+        if predicted is None:
+            reviewed += 1
+        elif predicted and expected:
+            tp += 1
+        elif predicted:
+            fp += 1
+        elif expected:
+            fn += 1
+        else:
+            tn += 1
+    total = tp + fp + tn + fn + reviewed
+    return {
+        "true_positive": tp, "false_positive": fp,
+        "true_negative": tn, "false_negative": fn,
+        "reviewed": reviewed,
+        "review_rate": reviewed / total if total else 0.0,
+        "precision": tp / (tp + fp) if tp + fp else 0.0,
+        "recall": tp / (tp + fn) if tp + fn else 0.0,
+    }
+
+print(evaluate(CASES))
+</code></pre>
+  <p>Run this fixture with <code>python evaluate_policy.py</code>. Its purpose is to make the policy testable without a live API call. Extend it with separate slices for language, product area, customer segment where lawful, and difficult boundary cases. Keep the dataset version fixed while comparing model releases; otherwise a changing sample can be mistaken for a model improvement. When thresholds are tuned, use a development set and report the final result on a holdout set that was not used to choose the threshold.</p>
+  <p>For Choice questions, evaluate per-class precision and recall as well as the confusion matrix. For Score, compare the probability distribution and expected score against the ordinal rubric, then evaluate the final bands used by the application. For composite workflows, measure each primitive and the final route: a good component metric does not guarantee a good end-to-end outcome. Track the review rate too. A policy that appears accurate because it sends nearly every difficult case to a person may be safe but expensive or too slow for the product requirement.</p>
+
+  <h4 class="mt-5">9. Treat new capabilities as explicit opt-ins</h4>
+  <p>The current TypeSafe model reference lists Jev 1.14 and Jev 1.13. The 1.14 release adds the Box question type, while image assets and Box are documented behind the <code>TypeSafe-Danger-Zone-Images: true</code> header and are described as experimental or “dreamer-ready”. Do not silently add those inputs to an established text workflow. They change the data being transmitted, the evaluation surface, and the operational assumptions. Keep the feature disabled by default, verify the current model and SDK support, and test the exact image formats and failure behaviour before enabling it for a real user journey.</p>
+  <p>Long-context support is another opt-in, not a reason to send an entire database record. The provider documents a higher context ceiling behind a separate header, but also warns that longer inputs can be slower and less accurate. Retrieval, filtering, and state construction remain application responsibilities. Send the smallest evidence set that supports the question, record the context mode used, and compare quality at the ordinary and extended limits. A larger technical maximum does not imply a larger useful context.</p>
+  <p>Model availability and aliases can change. Query the documented model-list endpoint during deployment checks or release preparation, and log the resolved model returned by each evaluation. The official models page currently describes <code>jev-latest</code> as the stable alias and explains that aliases move when a new release ships. A pinned model improves reproducibility, but it does not freeze SDK behaviour, prompts, criteria, upstream policy, or the surrounding application. Treat all of those as versioned dependencies.</p>
+
+  <h4 class="mt-5">10. Define the operational failure contract</h4>
+  <p>Decide what happens when the provider is unavailable before the first outage. A timeout should not be converted into a negative answer. A malformed response should not be treated as a low-confidence classification. Keep distinct states for a valid positive answer, a valid negative answer, a valid but ambiguous answer, and an evaluation failure. This distinction lets the caller retry, queue, or escalate without confusing absence of evidence with evidence of absence.</p>
+  <p>Use bounded concurrency to protect both your own service and the provider quota. Apply a circuit breaker after repeated transient failures, but make its recovery behaviour observable: record when it opens, how long it remains open, and whether a half-open probe succeeds. Queue work when the product can tolerate delay, and include an expiry policy so old tickets are not processed as if they were fresh. For synchronous user flows, return a clear pending or manual-review state rather than waiting through an unbounded chain of retries.</p>
+  <p>Finally, separate the model decision from authorization. A high-confidence answer that a customer requests a refund is not proof that the transaction is refundable, that the caller is authorized, or that the refund should be issued. Fetch authoritative account and policy facts in trusted application code, enforce permissions deterministically, and require an approved workflow for irreversible actions. Jev can contribute a structured signal; it cannot replace identity checks, business rules, transaction controls, or human accountability.</p>
+
   <h4 class="mt-5">Final production checklist</h4>
   <ul><li>Questions, criteria, thresholds, and weights are stored in a reviewable place.</li><li>Every automated action has an uncertainty and fallback policy.</li><li>Representative and holdout evaluations exist for the real workflow.</li><li>Model versions, request errors, and application decisions are observable.</li><li>Timeouts, bounded retries, rate limits, and privacy requirements are addressed.</li><li>Jev is used for judgments, while exact computation and side effects remain in code.</li></ul>
   <p>This completes the series, from the first structured question through advanced integration patterns and production considerations.</p>
