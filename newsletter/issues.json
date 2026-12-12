@@ -1,7 +1,29 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T06:33:00+05:30",
+  "updatedAt": "2026-12-12T06:34:30+05:30",
   "issues": [
+    {
+      "date": "2026-12-12",
+      "title": "The Agent Stack Faces Its Reality Check: Safety, Memory, and Multi-Agent Consistency",
+      "summary": "Frontier model safety, agents that learn across changing data spaces, cost-aware model routing, and serializable multi-agent execution. The technical thread is making authority, freshness and concurrency verifiable.",
+      "readingMinutes": 12,
+      "wordCount": 2310,
+      "href": "issues/2026-12-12.html",
+      "topics": [
+        "Frontier model safety",
+        "Data-agent learning",
+        "Cost-aware model routing",
+        "Serializable agent execution",
+        "Tool-gate failure semantics"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-11",
       "title": "Memory Must Preserve Decisions: Evaluating Long-Horizon Agents",
