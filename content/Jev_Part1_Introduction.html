@@ -213,7 +213,7 @@ print(box.to_pixels(width=1200, height=800))</code></pre>
   <p>Image processing adds additional checks. Confirm that the file type and dimensions are supported, enforce upload-size limits, and avoid sending images that the application is not authorized to process. Because Box currently has no “not found” answer and is documented as experimental, a bounding rectangle must not be treated as proof that the object exists. Use a presence question, confidence policy, and human review where the consequences warrant it. Re-test after model or API changes because the provider explicitly warns that the format and accuracy may change.</p>
   <p>Finally, separate model evaluation from application evaluation. Measure whether each primitive answers its narrow question correctly on representative examples, then measure whether the complete workflow makes acceptable decisions. Track false positives, false negatives, abstentions or review rates, invalid geometry, and downstream corrections. A model-level score alone cannot tell you whether the workflow is safe or useful.</p>
 
-  <h4 class="mt-5">9. Where Jev fits, and where it does not</h4>
+  <h4 class="mt-5">8. Where Jev fits, and where it does not</h4>
   <p>
     Jev is useful when the application needs a natural-language judgment with a defined answer shape. It is not a replacement for exact computation or for a generative model when the product needs new prose.
   </p>
@@ -249,7 +249,7 @@ print(box.to_pixels(width=1200, height=800))</code></pre>
     The text primitives operate on supplied structured state; current image/Box support is separately documented as experimental. It also cautions against relying on Jev for exact math, counting, or date ordering. Give it only relevant state, write direct questions, and test edge cases. Model capabilities and limits can change, so check the current <a href="https://docs.typesafe.ai/models" target="_blank" rel="noopener noreferrer">models page</a> before relying on a particular capability.
   </p>
 
-  <h4 class="mt-5">10. What to remember</h4>
+  <h4 class="mt-5">9. What to remember</h4>
   <ol>
     <li>Your application supplies the state and defines the question.</li>
     <li>Jev returns a typed answer that code can inspect.</li>
