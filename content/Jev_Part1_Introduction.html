@@ -72,7 +72,7 @@
   </p>
 
   <div class="alert alert-info" role="note">
-    <strong>In this eleven-part series:</strong> Parts 1 and 2 introduce Jev and the first evaluation. Parts 3–5 explore Noul, Score, and Choice. Part 6 combines those primitives in a support workflow. Parts 7–11 cover fan-out and composite scoring, retrieval-augmented generation, guardrails and citations, structured extraction, and production reliability.
+    <strong>In this eleven-part series:</strong> Parts 1 and 2 introduce Jev and the first evaluation. Parts 3–5 explore Noul, Score, and Choice; the introduction also explains the newer experimental Box primitive. Part 6 combines those primitives in a support workflow. Parts 7–11 cover fan-out and composite scoring, retrieval-augmented generation, guardrails and citations, structured extraction, and production reliability.
   </div>
 
   <h4 class="mt-5">1. Jev in one sentence</h4>
@@ -138,7 +138,7 @@
     This is an example of the documented HTTP API request format. The response includes the model that handled the request, an <code>answers</code> object keyed by <code>refund_requested</code>, and token usage. The Noul answer itself is named <code>noul</code>. A value near 1 is a strong yes, a value near 0 is a strong no, and a value near 0.5 indicates an uncertain judgment. The response below is illustrative, including its numeric values. A live response reports the model version and token usage for the actual request:
   </p>
   <pre><code class="language-json">{
-  "model": "jev-1.13.0",
+  "model": "jev-1.14.0",
   "answers": {
     "refund_requested": {
       "type": "noul",
@@ -154,20 +154,66 @@
     The important boundary is that Jev evaluates the question, but your code owns the action. A threshold such as 0.8 is an application policy, not a universal value supplied by the model. Choose and test it using examples from the workflow you are building.
   </p>
 
-  <h4 class="mt-5">4. The three question types</h4>
+  <h4 class="mt-5">4. The four question types</h4>
   <p>
-    Jev offers three core primitives. The right one depends on the shape of the answer your application needs:
+    The current TypeSafe documentation lists four primitives. The right one depends on the shape of the answer your application needs:
   </p>
   <ul>
     <li><strong>Noul:</strong> Is a statement true? Returns the probability that the answer is yes.</li>
     <li><strong>Choice:</strong> Which option from a defined set fits best? Returns the chosen option and probabilities across the options.</li>
     <li><strong>Score:</strong> Where does the input fall on an ordered rubric? Returns a score, probabilities across the levels, and confidence.</li>
+    <li><strong>Box:</strong> Where is a named target in an image? Returns normalized top, bottom, left, and right edges plus confidence. Box and image support are explicitly marked dreamer-ready, not production-ready.</li>
   </ul>
   <p>
     The next articles use each primitive in its own example: Noul detects a refund request, Score rates issue severity, and Choice routes tickets by intent. Part 6 combines the three in one support workflow. The remaining installments extend these foundations to fan-out evaluation, RAG evidence, guardrails, extraction verification, and production operations.
   </p>
 
-  <h4 class="mt-5">5. Where Jev fits, and where it does not</h4>
+  <h4 class="mt-5">5. Choosing among the four primitives</h4>
+  <p>The four primitives are not four interchangeable output formats. They encode different answer spaces. Noul answers a proposition, Choice selects one member of a supplied set, Score places an input along an ordered rubric, and Box locates one target in an image. Start with the decision your application must make, then select the narrowest answer type that represents it.</p>
+  <p>Consider a support operation. “Does this message explicitly request a refund?” is a proposition, so Noul is appropriate. “Which queue should receive the ticket?” is a choice among known destinations. “How severe is the reported defect?” is an ordered assessment, so Score fits. “Where is the damaged component in this uploaded photograph?” is spatial localization, which is the role of Box. These distinctions matter because the returned values have different meanings and should be handled differently in application code.</p>
+  <p>Choice is not a substitute for a calibrated spectrum. Its options are categories, not ordered levels. If the application needs a severity level, define a Score rubric whose levels explain the difference between low, medium, and high severity. Likewise, a Noul probability near 0.5 means the model is uncertain about the proposition; it does not mean the input is moderately positive. If the distinction between two outcomes is consequential, preserve the probability and create an explicit review band rather than hiding uncertainty behind a hard label.</p>
+  <p>Box adds a different dimension because its state must contain an image asset and its answer is geometric. The current documentation describes each edge as a fraction of image width or height, measured from the top-left origin. Normalized coordinates make the result independent of the image's pixel dimensions: the same box can be converted to pixels for a thumbnail or a full-resolution source. The Box guide currently labels image and Box support as dreamer-ready and says the request format, answer shape, limits, and accuracy may change. It also requires the <code>TypeSafe-Danger-Zone-Images: true</code> request header. Treat this as a prototype capability, not a production dependency.</p>
+  <p>A further Box limitation changes the design of an image workflow: a Box question always returns a rectangle. It does not have a “not found” result. If the target may be absent, ask a companion Noul question such as whether the target is visible, and only consume the box when that presence judgment clears the application's validation policy. If several similar objects appear, describe the intended instance precisely or use a separate disambiguation question. One Box question returns one box; multiple targets require multiple questions or a staged search.</p>
+
+  <h4 class="mt-5">6. Compose model judgments with deterministic code</h4>
+  <p>A useful architecture keeps the model responsible for semantic interpretation and ordinary code responsible for arithmetic, validation, authorization, and side effects. The following small Python example shows the geometry boundary for a normalized Box answer. It does not call TypeSafe; it demonstrates how an application should validate and convert an already received answer before cropping or displaying an image.</p>
+  <pre><code class="language-python">from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class NormalizedBox:
+    left: float
+    top: float
+    right: float
+    bottom: float
+
+    def to_pixels(self, width: int, height: int) -> tuple[int, int, int, int]:
+        if width <= 0 or height <= 0:
+            raise ValueError("image dimensions must be positive")
+        values = (self.left, self.top, self.right, self.bottom)
+        if not all(0.0 <= value <= 1.0 for value in values):
+            raise ValueError("box edges must be normalized to [0, 1]")
+        if self.left >= self.right or self.top >= self.bottom:
+            raise ValueError("box must have positive area")
+        return (
+            round(self.left * width),
+            round(self.top * height),
+            round(self.right * width),
+            round(self.bottom * height),
+        )
+
+box = NormalizedBox(left=0.44, top=0.25, right=0.84, bottom=0.82)
+print(box.to_pixels(width=1200, height=800))</code></pre>
+  <p>With the illustrative coordinates shown, the conversion produces <code>(528, 200, 1008, 656)</code>. The important part is not the particular rectangle: the application rejects out-of-range, inverted, or zero-area boxes before passing coordinates to an image library. It should also verify that the response belongs to the expected question ID and model request. A model response is external input, even when it is typed JSON.</p>
+  <p>For a live image request, follow the current <a href="https://docs.typesafe.ai/primitives/box" target="_blank" rel="noopener noreferrer">Box documentation</a> for multipart assets, the required header, and the response shape. Do not copy a text-only request and assume that adding a Box question is enough: the image asset must be attached and referenced by the instructions. The Python geometry example above is deliberately independent of any SDK response class so it remains easy to test and does not imply that a particular SDK helper exists.</p>
+
+  <h4 class="mt-5">7. Boundaries, confidence, and operational design</h4>
+  <p>Typed answers reduce one class of integration risk: application code does not need to extract a category or number from free-form prose. They do not remove model uncertainty, missing context, distribution shift, or the need for policy checks. A well-typed answer can still be wrong. Treat its type as a contract about representation, not a guarantee of correctness.</p>
+  <p>For Noul, the returned value is the probability of yes; the primitive does not expose a separate confidence field. Choice and Score provide probability distributions and confidence information in their documented answer structures. Box also returns confidence alongside its coordinates. These fields are not identical measures across primitives, so do not compare a Noul value and a Box confidence as though they were calibrated on one common scale. Read the current page for each primitive and preserve the raw answer fields needed for evaluation.</p>
+  <p>Thresholds should be chosen from labeled examples and the cost of mistakes. In a low-risk workflow, a broad automatic path may be acceptable. In a financial, safety, access-control, or customer-impacting workflow, route uncertain or high-impact cases to a person and enforce authorization in deterministic code. Never let a model probability directly authorize a payment, account change, or irreversible action. Keep a trace linking the state version, question definitions, model identifier, raw typed result, application policy version, and final route. Avoid logging unnecessary personal content; store identifiers and minimal diagnostics where possible.</p>
+  <p>Image processing adds additional checks. Confirm that the file type and dimensions are supported, enforce upload-size limits, and avoid sending images that the application is not authorized to process. Because Box currently has no “not found” answer and is documented as experimental, a bounding rectangle must not be treated as proof that the object exists. Use a presence question, confidence policy, and human review where the consequences warrant it. Re-test after model or API changes because the provider explicitly warns that the format and accuracy may change.</p>
+  <p>Finally, separate model evaluation from application evaluation. Measure whether each primitive answers its narrow question correctly on representative examples, then measure whether the complete workflow makes acceptable decisions. Track false positives, false negatives, abstentions or review rates, invalid geometry, and downstream corrections. A model-level score alone cannot tell you whether the workflow is safe or useful.</p>
+
+  <h4 class="mt-5">8. Where Jev fits, and where it does not</h4>
   <p>
     Jev is useful when the application needs a natural-language judgment with a defined answer shape. It is not a replacement for exact computation or for a generative model when the product needs new prose.
   </p>
@@ -193,17 +239,17 @@
             <li>Exact arithmetic, counting, and date comparisons</li>
             <li>Deterministic business rules and side effects</li>
             <li>Drafting explanations or free-form customer responses</li>
-            <li>Tasks requiring images, audio, or video as input</li>
+            <li>Tasks requiring audio or video as input; image/Box support is experimental and should be treated separately</li>
           </ul>
         </div>
       </div>
     </div>
   </div>
   <p class="mt-3">
-    The current documentation describes Jev as text-only. It also cautions against relying on Jev for exact math, counting, or date ordering. Give it only relevant state, write direct questions, and test edge cases. Model capabilities and limits can change, so check the current <a href="https://docs.typesafe.ai/models" target="_blank" rel="noopener noreferrer">models page</a> before relying on a particular capability.
+    The text primitives operate on supplied structured state; current image/Box support is separately documented as experimental. It also cautions against relying on Jev for exact math, counting, or date ordering. Give it only relevant state, write direct questions, and test edge cases. Model capabilities and limits can change, so check the current <a href="https://docs.typesafe.ai/models" target="_blank" rel="noopener noreferrer">models page</a> before relying on a particular capability.
   </p>
 
-  <h4 class="mt-5">6. What to remember</h4>
+  <h4 class="mt-5">9. What to remember</h4>
   <ol>
     <li>Your application supplies the state and defines the question.</li>
     <li>Jev returns a typed answer that code can inspect.</li>
@@ -221,7 +267,8 @@
     <li><a href="https://docs.typesafe.ai/introduction/quickstart" target="_blank" rel="noopener noreferrer">TypeSafe quickstart</a></li>
     <li><a href="https://docs.typesafe.ai/concepts/system-one" target="_blank" rel="noopener noreferrer">System One overview</a></li>
     <li><a href="https://docs.typesafe.ai/concepts/state" target="_blank" rel="noopener noreferrer">How to structure state</a></li>
-    <li><a href="https://docs.typesafe.ai/primitives" target="_blank" rel="noopener noreferrer">Choice, Score, and Noul primitives</a></li>
+    <li><a href="https://docs.typesafe.ai/primitives" target="_blank" rel="noopener noreferrer">Choice, Score, Noul, and Box primitives</a></li>
+    <li><a href="https://docs.typesafe.ai/primitives/box" target="_blank" rel="noopener noreferrer">Box image-localization guide and current limitations</a></li>
     <li><a href="https://docs.typesafe.ai/model-jaggedness/jev-1.13" target="_blank" rel="noopener noreferrer">Known limitations documented for Jev 1.13</a></li>
   </ul>
 </div>
