@@ -142,6 +142,7 @@
     <li><a href="#partitions">Partitioning Data</a></li>
     <li><a href="#performance">Performance Optimization</a></li>
     <li><a href="#best-practices">Best Practices</a></li>
+    <li><a href="#video-project">Two-million-row experiment and complete Python program</a></li>
   </ul>
 
   <h4 class="mt-5" id="partitions">Partitioning Data</h4>
@@ -176,8 +177,9 @@ for chunk in pd.read_csv('large_file.csv', chunksize=chunk_size):
     chunk_processed = chunk[chunk['value'] > 0]
     chunks.append(chunk_processed)
 
-# Combine processed chunks
+# Combine only if the final result fits in memory
 result = pd.concat(chunks, ignore_index=True)
+# For bounded memory, avoid retaining chunks; aggregate incrementally instead.
 
 # Or process without storing
 total = 0
@@ -232,14 +234,7 @@ for quarter, group in df.groupby('quarter'):
 </code></pre>
 
   <h5 class="mt-3">Parquet Partitioning (Recommended for Big Data)</h5>
-  <p>
-    Parquet is a columnar storage format designed for big data analytics. Unlike CSV (row-based), Parquet 
-    stores data by column, making it incredibly efficient for analytical queries that read specific columns. 
-    Combined with partitioning, Parquet is the gold standard for data lakes. The <code>partition_cols</code> 
-    parameter automatically creates a directory structure (like Hive-style partitioning) that query engines 
-    can exploit for partition pruning. Reading parquet is also 10-100x faster than CSV because it's binary 
-    and compressed. This is what professionals use.
-  </p>
+  <p>Parquet stores typed columns and supports compression, projection and partition pruning. The <code>partition_cols</code> parameter can create Hive-style directories. Actual read time depends on file sizes, number of files, compression, filters, engine and hardware. In our video experiment the filtered Parquet read was slightly slower than the CSV alternative, so measure rather than assume a universal speedup.</p>
   <pre><code class="language-python"># Write partitioned Parquet files
 df.to_parquet(
     'output_dir',
@@ -267,13 +262,7 @@ df = pd.read_parquet('output_dir', filters=[('year', '==', 2024)])
 </code></pre>
 
   <h5 class="mt-3">Split Dataset for Training/Testing</h5>
-  <p>
-    In machine learning, you need to split data into training and testing sets. The simple <code>sample()</code> 
-    method does random splitting. For more control (like stratified splitting to maintain class distribution), 
-    use scikit-learn's <code>train_test_split()</code>. Stratified splitting is crucial when you have imbalanced 
-    classes - it ensures both training and test sets have similar proportions of each class. Always set 
-    <code>random_state</code> for reproducibility: you want the same split every time you run your code.
-  </p>
+  <p>Random and stratified splitting can be appropriate for independent samples. For future-sales prediction, chronological splitting prevents training on future observations. When customers must not overlap, use a group-aware split. A fixed random seed makes the randomized examples reproducible.</p>
   <pre><code class="language-python"># Random split
 train = df.sample(frac=0.8, random_state=42)
 test = df.drop(train.index)
@@ -292,13 +281,7 @@ train, test = train_test_split(
 </code></pre>
 
   <h5 class="mt-3">Memory-Efficient Data Types</h5>
-  <p>
-    Pandas' default data types can be wasteful. An int64 uses 8 bytes even if your values fit in int8 (1 byte). 
-    Storing "Male"/"Female" as strings uses far more memory than storing as a category (which uses integer codes 
-    internally). This function optimizes dtypes automatically: converting low-cardinality strings to categories 
-    and downcasting numeric types to their smallest representations. For large datasets, this can reduce memory 
-    usage by 50-90%, allowing you to process more data in memory and significantly speeding up operations.
-  </p>
+  <p>Choose dtypes based on value ranges, cardinality and precision requirements. Low-cardinality strings may benefit from categories, while integer downcasting can reduce memory. Do not blindly downcast monetary values or floating-point quantities: preserve exactness and check the results. The video stores monetary values as integer cents and uses wide integers for revenue totals.</p>
   <pre><code class="language-python"># Optimize memory usage
 def optimize_dtypes(df):
     # Convert object to category for low-cardinality columns
@@ -310,8 +293,7 @@ def optimize_dtypes(df):
     for col in df.select_dtypes(include=['int']).columns:
         df[col] = pd.to_numeric(df[col], downcast='integer')
     
-    for col in df.select_dtypes(include=['float']).columns:
-        df[col] = pd.to_numeric(df[col], downcast='float')
+    # Preserve floating-point precision unless explicitly validated.
     
     return df
 
@@ -322,14 +304,7 @@ print(df_optimized.memory_usage(deep=True))
 </code></pre>
 
   <h5 class="mt-3">Parallel Processing with Partitions</h5>
-  <p>
-    Modern CPUs have multiple cores, but Python code runs on a single core by default. To use all cores, you 
-    need multiprocessing. The strategy: split your DataFrame into N partitions (where N = number of cores), 
-    process each partition in a separate process, then combine results. This works well for "embarrassingly 
-    parallel" operations where partitions are independent (like applying the same transformation to each 
-    partition). Be aware: multiprocessing has overhead (copying data between processes), so it's only worth 
-    it for computationally expensive operations on large datasets.
-  </p>
+  <p>Independent batches can be processed by multiple workers, but serialization, process startup and copying data incur costs. Some Pandas and NumPy operations already use optimized native execution. Use a bounded worker count, a top-level worker function and a guarded entry point. Our 100,000-row example was slower with two processes than sequential execution.</p>
   <pre><code class="language-python">from multiprocessing import Pool
 import numpy as np
 
@@ -341,13 +316,13 @@ def process_partition(partition):
 
 # Split DataFrame into partitions
 n_cores = 4
-df_split = np.array_split(df, n_cores)
+df_split = [df.iloc[i::n_cores].copy() for i in range(n_cores)]
 
 # Process in parallel
-with Pool(n_cores) as pool:
-    df_processed = pd.concat(pool.map(process_partition, df_split))
-
-print(df_processed)
+if __name__ == '__main__':
+    with Pool(n_cores) as pool:
+        df_processed = pd.concat(pool.map(process_partition, df_split))
+    print(df_processed.sort_index())
 </code></pre>
 
   <h4 class="mt-5" id="performance">Performance Optimization</h4>
@@ -360,14 +335,7 @@ print(df_processed)
   </p>
   
   <h5 class="mt-3">Vectorization Over Loops</h5>
-  <p>
-    This is the #1 performance rule in Pandas: NEVER iterate with loops when vectorization is possible. 
-    Vectorized operations work on entire columns at once using optimized C/Fortran code under the hood. Loops 
-    run in slow Python interpreter. The speed difference is dramatic - often 100x faster. Even <code>apply()</code> 
-    with lambda functions is slow because it's essentially a hidden loop. The examples below show the wrong way 
-    and the right way. Internalize this principle: if you're writing a for loop over DataFrame rows, there's 
-    usually a better vectorized way.
-  </p>
+  <p>Prefer vectorized column operations when they express the same calculation. They often avoid Python-level iteration, but actual performance depends on the workload and dtype. Verify equivalent outputs and time comparable operations. Our video measures a loop, row-wise apply and direct column multiplication on the same 10,000 rows.</p>
   <pre><code class="language-python"># Slow - Iterative
 result = []
 for i in range(len(df)):
@@ -385,13 +353,7 @@ df['d'] = df['a'] + df['b']
 </code></pre>
 
   <h5 class="mt-3">Use .values or .to_numpy() for NumPy Operations</h5>
-  <p>
-    When you need to do operations that Pandas doesn't directly support, convert to NumPy arrays with 
-    <code>to_numpy()</code> (or the older <code>.values</code>). NumPy operations are often faster than 
-    equivalent Pandas operations because they have less overhead. However, you lose the index and column 
-    labels, so this is best for pure numerical computations where labels don't matter. After computation, 
-    you can assign the results back to a DataFrame column.
-  </p>
+  <p>Use <code>to_numpy()</code> when a NumPy operation needs an array. This may allocate a copy or coerce dtypes. Index and column labels are not preserved, so ensure the resulting values are aligned before assigning them back.</p>
   <pre><code class="language-python"># When you need NumPy operations
 import numpy as np
 
@@ -402,14 +364,8 @@ df['sqrt_column'] = result
 </code></pre>
 
   <h5 class="mt-3">Query vs Boolean Indexing</h5>
-  <p>
-    The <code>query()</code> method is often faster than boolean indexing for simple filters, especially on 
-    large DataFrames. It uses an optimized evaluation engine (numexpr) under the hood. The syntax is also 
-    cleaner and more readable - you write conditions as strings similar to SQL WHERE clauses. However, for 
-    complex conditions or when you need to combine with other operations, traditional boolean indexing might 
-    be more flexible. Profile both approaches for your specific use case.
-  </p>
-  <pre><code class="language-python"># For simple filters, query() can be faster
+  <p><code>query()</code> can make filtering expressions easier to read. Depending on the expression, engine and input, it may or may not outperform Boolean indexing. In our experiment Boolean indexing was faster. Compare identical results and benchmark your own workload.</p>
+  <pre><code class="language-python"># Equivalent filtering expressions; benchmark both
 df_filtered = df.query('age > 25 and salary > 50000')
 
 # Equivalent to
@@ -417,13 +373,7 @@ df_filtered = df[(df['age'] > 25) & (df['salary'] > 50000)]
 </code></pre>
 
   <h5 class="mt-3">Avoid Chained Assignment</h5>
-  <p>
-    Chained assignment is a common pitfall: <code>df[condition][column] = value</code>. This might not work 
-    as expected because the first bracket returns a copy (sometimes), and you're modifying the copy, not the 
-    original DataFrame. Pandas warns about "SettingWithCopyWarning" for this reason. The solution: use 
-    <code>loc</code> which guarantees you're modifying the original DataFrame. This isn't just about 
-    correctness - <code>loc</code> is also clearer in intent and often faster.
-  </p>
+  <p>Under Pandas Copy-on-Write, chained assignment cannot update the original DataFrame as intended. Use a single <code>loc</code> selection and assignment. If you intend to work with an independent subset, explicitly make a copy.</p>
   <pre><code class="language-python"># Bad - Chained assignment
 df[df['age'] > 25]['salary'] = 60000  # May not work
 
@@ -432,13 +382,7 @@ df.loc[df['age'] > 25, 'salary'] = 60000
 </code></pre>
 
   <h5 class="mt-3">Use Categorical for Low-Cardinality Strings</h5>
-  <p>
-    String columns with repeated values (like "Male"/"Female" or city names) waste enormous memory. Each string 
-    is stored separately even if it repeats millions of times. Converting to <code>category</code> dtype stores 
-    each unique value once and uses integer codes for repetitions. For a column with 1 million "Male"/"Female" 
-    values, this reduces memory from ~8MB to ~1MB - an 8x improvement. As a bonus, categorical operations 
-    (groupby, sorting) are also faster. Use categories whenever you have fewer than ~50% unique values.
-  </p>
+  <p>Categories store distinct values and integer codes. They can reduce memory for repeated identifiers, but the benefit depends on cardinality and representation. Check actual memory usage and verify values before and after conversion; there is no universal uniqueness threshold.</p>
   <pre><code class="language-python"># Convert to category to save memory
 df['city'] = df['city'].astype('category')
 
@@ -446,32 +390,17 @@ df['city'] = df['city'].astype('category')
 </code></pre>
 
   <h5 class="mt-3">Efficient Merging</h5>
-  <p>
-    Merging performance depends on whether data is sorted. If both DataFrames are sorted on the merge key, 
-    Pandas can use a more efficient merge algorithm (merge-join vs hash-join). Pre-sorting can dramatically 
-    speed up large merges. The <code>indicator</code> parameter is useful for data quality checks - it adds 
-    a column showing whether each row came from left only, right only, or both. This helps you understand 
-    your join results and catch data quality issues.
-  </p>
-  <pre><code class="language-python"># Sort before merge for better performance
-df1_sorted = df1.sort_values('key')
-df2_sorted = df2.sort_values('key')
-result = pd.merge(df1_sorted, df2_sorted, on='key')
+  <p>Select only necessary lookup columns, use compatible key types and validate the expected relationship. The <code>indicator</code> parameter identifies unmatched rows. Sorting both inputs is not a guaranteed optimization: include the sorting cost in any benchmark. Compare row counts and revenue before and after joining.</p>
+  <pre><code class="language-python"># Validate a many-to-one lookup join
+result = pd.merge(df1, df2, on='key', validate='many_to_one')
 
 # Use merge with indicator to track merge results
 result = pd.merge(df1, df2, on='key', how='outer', indicator=True)
 </code></pre>
 
   <h5 class="mt-3">Use eval() for Complex Expressions</h5>
-  <p>
-    The <code>eval()</code> method is a hidden gem for complex arithmetic expressions. It uses the numexpr 
-    library which evaluates expressions in optimized C code, avoiding temporary arrays that normal operations 
-    create. For large DataFrames with complex formulas, <code>eval()</code> can be 2-10x faster and use less 
-    memory. The syntax is simple: write your expression as a string. It's especially powerful for multiple 
-    operations in one expression: <code>(a + b) * (c - d)</code>. Not all operations are supported, so check 
-    the documentation.
-  </p>
-  <pre><code class="language-python"># For large DataFrames, eval can be faster
+  <p><code>eval()</code> expresses arithmetic using column names and can use an optimized expression engine for supported operations. It is not guaranteed to be faster or use less memory. Direct column multiplication was faster in the video experiment. Use trusted expressions and test equivalence.</p>
+  <pre><code class="language-python"># Expression evaluation; benchmark against direct arithmetic
 df.eval('c = a + b', inplace=True)
 df.eval('d = (a + b) * (c - 10)', inplace=True)
 </code></pre>
@@ -487,9 +416,9 @@ df.eval('d = (a + b) * (c - 10)', inplace=True)
   <pre><code class="language-python">import time
 
 # Time a single operation
-start = time.time()
+start = time.perf_counter()
 result = df.groupby('category')['value'].sum()
-print(f"Time: {time.time() - start:.4f} seconds")
+print(f"Time: {time.perf_counter() - start:.4f} seconds")
 
 # Using magic command in Jupyter
 %timeit df.groupby('category')['value'].sum()
@@ -591,6 +520,117 @@ with pd.option_context('display.max_rows', 10):
     print(df)
 </code></pre>
 
+  <h4 class="mt-5" id="video-project">Video walkthrough: When Data Gets Big</h4><p>After the four-order analysis in <a href="Pandas_Part2_Joins_GroupBy.html#video-project">Part 2</a>, we scale the same fictional retailer to two million synthetic orders. The goal is to preserve business results while reducing peak memory. The video uses Python 3.13.4, Pandas 3.1.2, PyArrow and a local Apple Silicon Mac with 8 GB RAM.</p><h5 class="mt-3">Prepare the data</h5><p>Reuse the customer and product CSVs from Part 2. Save the complete program below under <code>part_03/scalable_sales.py</code> and this generator under <code>part_03/generate_orders.py</code>. The generator reproduces the experiment using seed 42, unique IDs, integer cents and independent random draws, including prices sampled independently of product IDs. It is synthetic benchmark data, not a realistic pricing model.</p><pre><code class="language-python">from pathlib import Path
+import pandas as pd
+import numpy as np
+
+N = 2_000_000
+csv = Path(__file__).parent / 'benchmark_data/orders.csv'
+csv.parent.mkdir(exist_ok=True)
+if csv.exists():
+    raise FileExistsError(csv)
+if not csv.exists():
+ rng=np.random.default_rng(42)
+ for start in range(0,N,100_000):
+  k=min(100_000,N-start)
+  df=pd.DataFrame({'order_id':np.arange(start,start+k),'customer_id':rng.choice(['C01','C02','C03','C04'],k),'product_id':rng.choice(['P01','P02','P03','P04'],k),'order_date':pd.Timestamp('2026-01-01')+pd.to_timedelta(rng.integers(0,365,k),unit='D'),'price_cents':rng.choice([4500,2500,25000,6000],k),'quantity':rng.integers(1,5,k)})
+  df.to_csv(csv,index=False,mode='w' if start==0 else 'a',header=start==0)
+  print(f'Generated {start+k} / {N}')
+</code></pre>
+<h5 class="mt-3">Complete Python program shown in the video</h5><p>This is the exact scalable pipeline from the final video. It reads 100,000 rows at a time, joins validated lookup records, combines partial sums and counts, and writes separate date partitions. The output directory must not exist before execution, preventing accidental overwrites.</p><pre id="video-final-code"><code class="language-python">from pathlib import Path
+import pandas as pd
+from collections import Counter
+
+def enrich(orders, customers, products):
+    sales = orders.merge(
+        customers, on='customer_id', how='left',
+        validate='many_to_one'
+    ).merge(
+        products, on='product_id', how='left',
+        validate='many_to_one'
+    )
+    assert len(sales) == len(orders)
+    assert sales.region.notna().all()
+    assert sales['product'].notna().all()
+    sales['revenue_cents'] = (
+        sales.price_cents * sales.quantity
+    )
+    return sales
+
+def summarize(sales):
+    return sales.groupby('region').agg(
+        revenue=('revenue_cents', 'sum'),
+        orders=('order_id', 'size'),
+        units=('quantity', 'sum')
+    )
+
+def run(csv, data, output, chunksize=100_000):
+    customers = pd.read_csv(data / 'customers.csv')
+    products = pd.read_csv(data / 'products.csv')
+    regional = None
+    by_product = Counter()
+    output.mkdir(exist_ok=False, parents=True)
+    for i, orders in enumerate(pd.read_csv(
+        csv, chunksize=chunksize
+    )):
+        sales = enrich(orders, customers, products)
+        partial = summarize(sales)
+        regional = partial if regional is None else (
+            regional.add(partial, fill_value=0)
+        )
+        by_product.update(
+            sales.groupby('product').revenue_cents.sum().to_dict()
+        )
+        dates = pd.to_datetime(sales.order_date)
+        sales['year'] = dates.dt.year
+        sales['month'] = dates.dt.month
+        for (year, month), group in sales.groupby(
+            ['year', 'month']
+        ):
+            folder = output / f'year={year}' / f'month={month}'
+            folder.mkdir(exist_ok=True, parents=True)
+            group.drop(columns=['year', 'month']).to_parquet(
+                folder / f'batch-{i:05d}.parquet', index=False
+            )
+    if regional is None:
+        raise ValueError('No orders')
+    regional = regional.astype('int64')
+    regional['average_cents'] = (
+        regional.revenue / regional.orders
+    )
+    return regional, dict(by_product)
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('csv', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    print(run(args.csv, Path(__file__).parent.parent / 'data',
+              args.output))
+</code></pre>
+<p>Run the generator and pipeline from the <code>pandas_series</code> directory:</p><pre><code class="language-bash">uv run --no-project --with pandas==3.1.2 python part_03/generate_orders.py
+uv run --no-project --with pandas==3.1.2 --with pyarrow python part_03/scalable_sales.py part_03/benchmark_data/orders.csv part_03/parquet_output
+</code></pre>
+<p>The pipeline assumes cleaned input with valid lookup keys, valid dates and integer monetary values. The assertions are illustrative checks and can be disabled by Python optimization flags; production code should use explicit exceptions and schema validation. To calculate regional averages across unequal batches, divide combined revenue by combined counts, rather than averaging individual batch averages.</p><p>Read only December revenue from the partitioned output:</p><pre><code class="language-python">december = pd.read_parquet(
+    'part_03/parquet_output',
+    columns=['revenue_cents'],
+    filters=[('year', '==', 2026), ('month', '==', 12)]
+)
+print(len(december), december.revenue_cents.sum())
+</code></pre>
+<p>Expected result: 169,824 rows and 4,023,216,500 cents. The experiment also checked that every selected order ID and revenue value matched the CSV result.</p><h5 class="mt-3">Actual benchmark results</h5><p>The table reports the actual local measurements used in the video. Peak process memory was recorded separately in each process using macOS resource usage; storage is measured in decimal MB. The original analysis did not export Parquet, so elapsed times are not a like-for-like speed comparison. The storage comparison also uses different schemas.</p><div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Metric</th><th>Original</th><th>Chunked + export</th></tr></thead><tbody><tr><td>Elapsed time (single run)</td><td>0.520 s</td><td>2.211 s</td></tr><tr><td>Peak process memory</td><td>582.1 MB</td><td>241.8 MB</td></tr><tr><td>Storage: source CSV / enriched Parquet</td><td>67.4 MB</td><td>19.5 MB</td></tr></tbody></table></div><p>Peak memory fell by 58.5% and the measured storage footprint fell by 71.0%. All regional and product totals, order counts, units and averages matched. The selected December CSV and Parquet reads took 0.206 and 0.226 seconds respectively in a single run. On 100,000 rows, categorical identifiers and integer downcasting reduced measured DataFrame memory from 6.40 to 2.70 MB without changing values.</p><div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Operation</th><th>Measured time</th></tr></thead><tbody><tr><td>Python loop (10,000 rows)</td><td>14.262 ms</td></tr><tr><td>Row-wise apply</td><td>55.910 ms</td></tr><tr><td>Vectorized multiplication</td><td>0.069 ms</td></tr><tr><td>Boolean filter (100,000 rows)</td><td>0.895 ms</td></tr><tr><td>query()</td><td>1.728 ms</td></tr><tr><td>Direct multiplication (100,000 rows)</td><td>0.287 ms</td></tr><tr><td>eval()</td><td>0.724 ms</td></tr><tr><td>Sequential partial aggregation</td><td>5.589 ms</td></tr><tr><td>Two-process aggregation including startup</td><td>1,251.571 ms</td></tr></tbody></table></div><p>Vectorization and expression timings are medians of three repetitions; the parallel comparison is a single run. These results are local observations, not universal speed guarantees. The original and optimized analyses returned the same regional and product revenue totals.</p><h5 class="mt-3">Avoid leakage when splitting the orders</h5><p>For a 100,000-row sample, the video also demonstrates stratified, chronological and customer-aware splits. The chronological boundary separates September 30 from October 1; the group-aware split has zero shared customers.</p><pre><code class="language-python">from sklearn.model_selection import train_test_split, GroupShuffleSplit
+
+sample = pd.read_csv('part_03/benchmark_data/orders.csv', nrows=100_000)
+train, test = train_test_split(sample, test_size=.2,
+    random_state=42, stratify=sample.product_id)
+train_time = sample[sample.order_date &lt; '2026-10-01']
+test_time = sample[sample.order_date &gt;= '2026-10-01']
+splitter = GroupShuffleSplit(n_splits=1, test_size=.25, random_state=42)
+tr, te = next(splitter.split(sample, groups=sample.customer_id))
+assert not set(sample.iloc[tr].customer_id) &amp; set(sample.iloc[te].customer_id)
+</code></pre>
+<p>Install scikit-learn for this optional example. The stratified split yields 80,000 and 20,000 rows; the chronological split yields 74,943 and 25,057 rows. Choose the strategy that matches the prediction task rather than applying all three at once.</p>
   <h4 class="mt-5">Conclusion</h4>
   <p>
     Congratulations on completing the Pandas series! You now have the skills to:
