@@ -141,6 +141,7 @@
   <ul>
     <li><a href="#joins-merges">Joins and Merges</a></li>
     <li><a href="#groupby">GroupBy Operations</a></li>
+    <li><a href="#video-project">Video walkthrough and complete Python program</a></li>
   </ul>
 
   <h4 class="mt-5" id="joins-merges">Joins and Merges</h4>
@@ -535,14 +536,14 @@ def normalize_revenue(group):
     )
     return group
 
-result = sales.groupby('region').apply(normalize_revenue)
+result = sales.groupby('region')[['product', 'revenue', 'units']].apply(normalize_revenue)
 print(result)
 
 # Get top N from each group
 def top_2(group):
     return group.nlargest(2, 'revenue')
 
-result = sales.groupby('region').apply(top_2).reset_index(drop=True)
+result = sales.groupby('region')[['product', 'revenue', 'units']].apply(top_2).reset_index(drop=True)
 </code></pre>
 
   <h5 class="mt-3">Window Functions</h5>
@@ -565,10 +566,10 @@ sales['cumsum_revenue'] = sales.groupby('region')['revenue'].cumsum()
 sales['prev_revenue'] = sales.groupby('region')['revenue'].shift(1)
 sales['next_revenue'] = sales.groupby('region')['revenue'].shift(-1)
 
-# Rolling window within groups
-sales['rolling_mean'] = sales.groupby('region')['revenue'].rolling(
-    window=2, min_periods=1
-).mean().reset_index(drop=True)
+# Rolling window within groups (sort chronologically first for dated data)
+sales['rolling_mean'] = sales.groupby('region')['revenue'].transform(
+    lambda x: x.rolling(window=2, min_periods=1).mean()
+)
 </code></pre>
 
   <h5 class="mt-3">Pivot Tables</h5>
@@ -624,6 +625,109 @@ ct = pd.crosstab(
     sales['product'],
     normalize='all'  # 'index', 'columns', or 'all'
 ) * 100
+</code></pre>
+
+  <h4 class="mt-5" id="video-project">Video walkthrough: Connecting the Dots</h4>
+<p>Continue the fictional retail dataset from <a href="Pandas_Part1_Basics.html">Part 1</a>. The four valid orders total $485. Customer and product IDs connect these orders to their business context. The earlier examples above are independent reference examples; the following is the actual dataset and program shown in the video.</p>
+<h5 class="mt-3">Reproduce the input files</h5><p>Use Python 3.13 and Pandas 3.1.2. Create the following directory structure, then save the three CSV blocks under their indicated filenames.</p><pre><code class="language-text">pandas_series/
+  data/
+    clean_orders.csv
+    customers.csv
+    products.csv
+  part_02/
+    sales_analysis.py
+</code></pre>
+<p><strong>data/clean_orders.csv</strong></p><pre><code class="language-text">order_id,customer_id,product_id,order_date,unit_price,quantity,total
+1001,C01,P01,2026-12-07,45,2,90
+1003,C03,P03,2026-12-09,250,1,250
+1004,C01,P04,2026-12-10,60,2,120
+1006,C03,P02,2026-12-11,25,1,25
+</code></pre>
+<p><strong>data/customers.csv</strong></p><pre><code class="language-text">customer_id,name,region
+C01,Asha,South
+C02,Sam,North
+C03,Alex,West
+C04,Jamie,East
+</code></pre>
+<p><strong>data/products.csv</strong></p><pre><code class="language-text">product_id,product,category
+P01,Keyboard,Accessories
+P02,Mouse,Accessories
+P03,Monitor,Displays
+P04,Headset,Audio
+</code></pre>
+<h5 class="mt-3">Validate joins before trusting revenue</h5><p>Duplicate lookup keys multiply matching orders. A duplicate Asha record would increase the four-order total from $485 to $695. The following demonstration rejects the invalid relationship without modifying the original input.</p><pre><code class="language-python">bad = pd.concat([customers, customers.iloc[[0]]])
+print(orders.merge(bad, on='customer_id').total.sum())  # 695
+try:
+    orders.merge(bad, on='customer_id', validate='many_to_one')
+except pd.errors.MergeError:
+    print('Duplicate customer keys rejected')
+</code></pre>
+<p>Run this snippet after loading orders and customers as in the complete program below. A left join preserves orders, but cardinality validation and explicit reconciliation are what prevent accidental revenue inflation. The window example above uses transform so the rolling values remain aligned to the original rows.</p><h5 class="mt-3">Complete Python program shown in the video</h5><p>Save this exact program as <code>part_02/sales_analysis.py</code>. It loads the three files, validates the joins, aggregates revenue, identifies customers without valid orders, creates a pivot and exports five reports.</p><pre id="video-final-code"><code class="language-python">"""Reproduce the Part 2 sales report from Part 1's valid orders."""
+from pathlib import Path
+import pandas as pd
+
+def analyze(data):
+    orders = pd.read_csv(data / 'clean_orders.csv')
+    customers = pd.read_csv(data / 'customers.csv')
+    products = pd.read_csv(data / 'products.csv')
+    sales = orders.merge(
+        customers, on='customer_id', how='left',
+        validate='many_to_one'
+    ).merge(
+        products, on='product_id', how='left',
+        validate='many_to_one'
+    )
+    assert len(sales) == len(orders)
+    assert sales.total.sum() == orders.total.sum()
+    assert sales[['region', 'product']].notna().all().all()
+
+    regional = sales.groupby('region').agg(
+        revenue=('total', 'sum'),
+        orders=('order_id', 'size'),
+        units=('quantity', 'sum'),
+        average=('total', 'mean')
+    )
+    by_product = sales.groupby('product').total.sum()
+    by_product = by_product.sort_values(ascending=False)
+    inactive = customers.loc[
+        ~customers.customer_id.isin(orders.customer_id)
+    ]
+    pivot = pd.pivot_table(
+        sales, values='total', index='region',
+        columns='category', aggfunc='sum',
+        fill_value=0, margins=True
+    )
+    return sales, regional, by_product, inactive, pivot
+
+if __name__ == '__main__':
+    data = Path(__file__).resolve().parent.parent / 'data'
+    sales, regional, products, inactive, pivot = analyze(data)
+    output = Path(__file__).resolve().parent / 'reports'
+    output.mkdir(exist_ok=True)
+    sales.to_csv(output / 'sales.csv', index=False)
+    regional.to_csv(output / 'regional.csv')
+    products.to_csv(output / 'products.csv')
+    inactive.to_csv(output / 'no_valid_orders.csv', index=False)
+    pivot.to_csv(output / 'pivot.csv')
+</code></pre>
+<p>From the <code>pandas_series</code> directory, run:</p><pre><code class="language-bash">uv run --no-project --with pandas==3.1.2 python part_02/sales_analysis.py
+</code></pre>
+<p>The executed sample produces the following regional and product summaries. The order total is unchanged; the joins only add information.</p><pre><code class="language-text">region,revenue,orders,units,average
+South,210,2,4,105.0
+West,275,2,2,137.5
+</code></pre>
+<p>Product revenue:</p><pre><code class="language-text">product,total
+Monitor,250
+Headset,120
+Keyboard,90
+Mouse,25
+</code></pre>
+<p>Sam and Jamie have no valid orders in this sample. This does not prove they never purchased anything: Part 1 excluded ambiguous or invalid orders for review. The example is deliberately small, and its assertions are teaching checks rather than a substitute for explicit production validation.</p><p>For the date-ordered notebook demonstration, sort the enriched orders before using cumulative sums, shift or rolling windows. A two-order window is not necessarily a two-day window.</p><pre><code class="language-python">sales = sales.sort_values('order_date').reset_index(drop=True)
+g = sales.groupby('region').total
+sales['rank'] = g.rank(method='dense', ascending=False)
+sales['cumulative'] = g.cumsum()
+sales['previous'] = g.shift()
+sales['rolling'] = g.transform(lambda x: x.rolling(2, min_periods=1).mean())
 </code></pre>
 
   <h4 class="mt-5">What's Next?</h4>
