@@ -104,13 +104,28 @@
     or scientific computing - you're using NumPy.
   </p>
   <p>
-    Why NumPy instead of Python lists? Speed and memory efficiency. NumPy arrays are 10-100x faster than Python lists 
-    for numerical operations because they're implemented in C and use contiguous memory. This guide takes you from 
+    Why NumPy instead of Python lists? Speed and memory efficiency. NumPy can be substantially faster for suitable numerical operations because compiled loops operate on typed array storage. Actual speed depends on the workload, dtype and memory layout; not every array is contiguous. This guide takes you from 
     installation through advanced operations, with explanations of the "why" behind each concept.
   </p>
 
+<section class="bsba-video-section" aria-labelledby="bsba-video-heading">
+      <h4 id="bsba-video-heading" class="mt-4">Watch the Video Lesson</h4>
+      <div class="bsba-video-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/GxteBbPNtu4"
+          title="NumPy Complete Guide: From Arrays to Advanced Computing"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+    </section>
+
   <h4 class="mt-4">Table of Contents</h4>
   <ul>
+    <li><a href="#video-project">Video walkthrough and complete Python program</a></li>
     <li><a href="#installation">Installation and Setup</a></li>
     <li><a href="#arrays">Creating Arrays</a></li>
     <li><a href="#array-properties">Array Properties and Attributes</a></li>
@@ -286,7 +301,7 @@ normal_gen = rng.standard_normal((3, 3))
     is the data type (int32, float64, etc.) - this determines precision and memory usage. <code>itemsize</code> 
     is bytes per element. Understanding these helps you reason about memory usage and performance.
   </p>
-  <pre><code class="language-python">arr = np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]])
+  <pre><code class="language-python">arr = np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]], dtype=np.int64)
 
 # Shape: dimensions of array
 print(arr.shape)  # (3, 4) - 3 rows, 4 columns
@@ -298,7 +313,7 @@ print(arr.ndim)  # 2 (2D array)
 print(arr.size)  # 12
 
 # Data type
-print(arr.dtype)  # int64 (or int32 on 32-bit systems)
+print(arr.dtype)  # int64 (explicitly selected)
 
 # Bytes per element
 print(arr.itemsize)  # 8 (for int64)
@@ -370,8 +385,7 @@ print(arr[:, 2])  # [ 3  7 11]
 
   <h5 class="mt-3">Slicing</h5>
   <p>
-    Slicing syntax is <code>start:stop:step</code>. Omit start to begin at 0, omit stop for end, omit step 
-    for 1. In multi-dimensional arrays, slice each dimension independently. The colon <code>:</code> alone 
+    Slicing syntax is <code>start:stop:step</code>. With a positive step, omitted start and stop default to the beginning and end; with a negative step, the defaults reverse. An omitted step is one. In multi-dimensional arrays, slice each dimension independently. The colon <code>:</code> alone 
     means "all elements in this dimension". Slicing returns views (shares memory with original) for efficiency - 
     use <code>.copy()</code> if you need an independent copy.
   </p>
@@ -999,18 +1013,17 @@ print(result)  # [0 4 16 216 512]
 # Note: This is slow! Better to use np.where for conditions
 result_fast = np.where(arr < 0, 0,
                       np.where(arr < 5, arr**2, arr**3))
-print(result_fast)  # Same result, much faster
+print(result_fast)  # Same result; benchmark for your workload
 </code></pre>
 
   <h5 class="mt-3">Memory Views and Strides</h5>
   <p>
     Understanding memory layout helps optimize performance. NumPy arrays have strides - the number of bytes 
-    to step in each dimension. Contiguous arrays are faster because they're cache-friendly. Non-contiguous 
-    arrays (from slicing, transpose) have irregular strides. Use <code>np.ascontiguousarray()</code> to fix 
+    to step in each dimension. Contiguous arrays are faster because they're cache-friendly. Non-contiguous arrays may have regular but non-unit strides. A transpose can be Fortran-contiguous. Use <code>np.ascontiguousarray()</code> to fix 
     this when needed. Understanding C-order (row-major) vs. Fortran-order (column-major) helps when interfacing 
     with other libraries.
   </p>
-  <pre><code class="language-python">arr = np.arange(12).reshape(3, 4)
+  <pre><code class="language-python">arr = np.arange(12, dtype=np.int64).reshape(3, 4)
 
 # Check memory layout
 print("Contiguous:", arr.flags['C_CONTIGUOUS'])  # True
@@ -1027,10 +1040,10 @@ print("Now contiguous:", arr_t_contig.flags['C_CONTIGUOUS'])  # True
 
 # View vs Copy
 view = arr[::2, :]  # View (no copy)
-print("Is view:", view.base is arr)  # True
+print("Shares memory:", np.shares_memory(view, arr))  # True
 
 copy = arr[::2, :].copy()
-print("Is copy:", copy.base is arr)  # False
+print("Shares memory:", np.shares_memory(copy, arr))  # False
 </code></pre>
 
   <h5 class="mt-3">Structured Arrays</h5>
@@ -1162,6 +1175,63 @@ print(arr.sum(axis=0))  # [5 7 9] - sum columns
 print(arr.sum(axis=1))  # [6 15] - sum rows
 # axis=0 means "collapse the first dimension"
 </code></pre>
+
+  <h4 class="mt-5" id="video-project">Video walkthrough: NumPy from arrays to linear algebra</h4>
+  <p>The video uses small, reproducible numerical examples to explain how arrays work. The following condensed program is the exact code shown in the complete-code preview and recap. The individual sections above provide additional demonstrations.</p>
+  <p>Install NumPy in your environment with <code>uv add numpy</code> in a UV project, or <code>python -m pip install numpy</code> in an activated virtual environment. Save the program as <code>numpy_walkthrough.py</code> and run it with <code>python numpy_walkthrough.py</code>. The examples were checked using NumPy 2.5.5.</p>
+  <h5 class="mt-3" id="video-final-code">Complete Python program</h5>
+  <pre><code class="language-python">import numpy as np
+
+# Arrays and properties
+arr = np.arange(1, 13, dtype=np.int64).reshape(3, 4)
+print(arr.shape, arr.dtype, arr.nbytes)
+print(arr[1, 2], arr[:, 2], arr[::2])
+print(arr[arr &gt; 5])
+view = arr[:2, :2]
+assert np.shares_memory(arr, view)
+assert not np.shares_memory(arr, view.copy())
+
+# Broadcasting and reshape
+a = np.array([[1, 2, 3], [4, 5, 6]])
+print(a + np.array([10, 20, 30]))
+print(np.arange(12).reshape(2, 3, 2))
+
+# Statistics
+data = np.arange(1, 10).reshape(3, 3)
+print(data.mean(axis=0), data.mean(axis=1))
+
+# Matrix multiplication and solve
+A = np.array([[1, 2], [3, 4]])
+B = np.array([[5, 6], [7, 8]])
+print(A @ B)
+A = np.array([[3, 1], [1, 2]])
+b = np.array([9, 8])
+x = np.linalg.solve(A, b)
+assert np.allclose(A @ x, b)
+print(x)
+</code></pre>
+  <p>The shape is three rows and four columns, with twelve 64-bit integers occupying 96 bytes of element storage. Indexing selects seven and the third column contains three, seven and eleven. The Boolean mask selects values greater than five, while the memory assertions confirm that a basic slice shares storage and an explicit copy does not.</p>
+  <p>Broadcasting adds a three-element row to both rows of a matrix. Reshaping preserves the number of elements. The means along axis zero are four, five and six; along axis one they are two, five and eight. Matrix multiplication produces the matrix shown below, and the linear system has solution two and three. Ordinary element-wise multiplication uses <code>*</code>, whereas matrix multiplication uses <code>@</code>.</p>
+  <h5 class="mt-3">Expected output</h5>
+  <pre><code class="language-text">(3, 4) int64 96
+7 [ 3  7 11] [[ 1  2  3  4]
+ [ 9 10 11 12]]
+[ 6  7  8  9 10 11 12]
+[[11 22 33]
+ [14 25 36]]
+[[[ 0  1]
+  [ 2  3]
+  [ 4  5]]
+
+ [[ 6  7]
+  [ 8  9]
+  [10 11]]]
+[4. 5. 6.] [2. 5. 8.]
+[[19 22]
+ [43 50]]
+[2. 3.]
+</code></pre>
+  <p>In the video, a local benchmark compares repeated appending, preallocation and direct array construction for 10,000 identical integer values. The medians of three runs were approximately 25.626 ms, 0.351 ms and 0.00188 ms respectively. These are illustrative measurements on one machine, not general speed guarantees. Choose operations based on correctness and measure your own workload.</p>
 
   <h4 class="mt-5">Conclusion</h4>
   <p>
