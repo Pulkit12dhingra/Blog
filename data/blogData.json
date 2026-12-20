@@ -355,7 +355,7 @@
   {
     "file": "Jev_Part11_Production.html",
     "title": "Jev in Production: Models, Reliability, and Evaluation",
-    "summary": "Review model versions, retries, evaluation, data handling, language support, and hierarchical classification before deploying a Jev workflow.",
+    "summary": "Review Jev 1.16 LTSafe versioning, retries, evaluation, experimental image handling, and production safeguards.",
     "tags": [
       "AI",
       "Jev",
