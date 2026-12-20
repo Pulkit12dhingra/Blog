@@ -35,7 +35,7 @@
   {
     "id": "jev-system-one",
     "title": "Jev: Practical System One Evaluation",
-    "description": "An eleven-part practical guide to typed model judgments with Jev, from first questions and the Noul, Score and Choice primitives through workflows, fan-out, RAG, guardrails, extraction and production operations.",
+    "description": "An eleven-part practical guide to typed model judgments with Jev, from first questions and the Noul, Score and Choice primitives through experimental Box, workflows, fan-out, RAG, guardrails, extraction and production operations.",
     "overview": "series/jev-system-one/index.html",
     "parts": [
       {
