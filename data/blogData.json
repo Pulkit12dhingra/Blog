@@ -371,7 +371,7 @@
   {
     "file": "Jev_Part10_Extraction_Verification.html",
     "title": "Jev for Structured Extraction and Verification",
-    "summary": "Select bounded values, verify extracted fields against source text, and keep exact parsing, date construction, and arithmetic in code.",
+    "summary": "Select bounded extraction candidates with Choice, preserve source provenance, parse exact values in code, and verify fields through a field-level review cascade.",
     "tags": [
       "AI",
       "Jev",
@@ -387,7 +387,7 @@
   {
     "file": "Jev_Part9_Guardrails_Citations.html",
     "title": "Jev for LLM Guardrails and Citation Checks",
-    "summary": "Evaluate LLM inputs, outputs, and citation support with narrow structured questions, confidence-aware review, and clear security limitations.",
+    "summary": "Build layered LLM guardrails and citation checks with deterministic quote lookup, semantic support evaluation, least-privilege tools, and explicit review paths.",
     "tags": [
       "AI",
       "Jev",
@@ -403,7 +403,7 @@
   {
     "file": "Jev_Part8_RAG_Passages.html",
     "title": "Jev in a RAG Pipeline: Classifying Retrieved Passages",
-    "summary": "Add a Jev evaluation stage between retrieval and generation to classify evidence, contradictions, relevance, and possible prompt injection.",
+    "summary": "Evaluate retrieved passages for direct support, insufficiency, contradiction, and relevance while preserving provenance, corpus versions, and prompt-injection boundaries.",
     "tags": [
       "AI",
       "Jev",
@@ -419,7 +419,7 @@
   {
     "file": "Jev_Part7_Fanout_Composite.html",
     "title": "Advanced Jev Patterns: Fan-Out and Composite Scoring",
-    "summary": "Batch independent and speculative questions, then normalize and combine atomic Jev scores using application-owned weights.",
+    "summary": "Batch independent questions, bound async fan-out, compose semantically compatible signals in code, preserve hard gates, and evaluate ranking sensitivity.",
     "tags": [
       "AI",
       "Jev",
@@ -435,7 +435,7 @@
   {
     "file": "Jev_Part6_Workflow.html",
     "title": "Build a Complete Jev Workflow: Support Ticket Triage",
-    "summary": "Combine Choice, Score, and Noul in one support workflow with code-owned routing, confidence checks, and human review paths.",
+    "summary": "Combine Choice, Score, and Noul in a staged ticket workflow with policy separation, idempotent persistence, failure handling, observability, and controlled rollout.",
     "tags": [
       "AI",
       "Jev",
@@ -451,7 +451,7 @@
   {
     "file": "Jev_Part5_Choice.html",
     "title": "Choice in Practice: Routing Tickets by Intent with Jev",
-    "summary": "Classify support tickets into defined teams using Choice criteria, probability distributions, confidence, and a review path for ambiguous cases.",
+    "summary": "Design a stable Choice taxonomy with discriminating option descriptions, abstention, per-class evaluation, hierarchical routing, and deterministic allowlisted destinations.",
     "tags": [
       "AI",
       "Jev",
@@ -467,7 +467,7 @@
   {
     "file": "Jev_Part4_Score.html",
     "title": "Score in Practice: Rating Ticket Severity with Jev",
-    "summary": "Design an ordered severity rubric and interpret Score values, level probabilities, confidence, and review thresholds.",
+    "summary": "Design an ordered Score rubric, interpret positions and level probabilities, measure ordinal errors, version thresholds, and keep critical routing gates outside weighted scores.",
     "tags": [
       "AI",
       "Jev",
@@ -483,7 +483,7 @@
   {
     "file": "Jev_Part3_Noul.html",
     "title": "Noul in Practice: Detecting Refund Requests with Jev",
-    "summary": "Build a yes/no refund-request detector with explicit true and false criteria, application thresholds, and human review for uncertain cases.",
+    "summary": "Build a Noul yes/no detector with explicit criteria, labelled evaluation data, precision/recall, threshold bands, calibration checks, and deterministic application policy.",
     "tags": [
       "AI",
       "Jev",
@@ -499,7 +499,7 @@
   {
     "file": "Jev_Part2_Quickstart.html",
     "title": "Your First Jev Evaluation: Playground, API, and Python",
-    "summary": "Try a Jev evaluation in the Playground and Python SDK, configure an API key, and understand the state, question, and answer fields.",
+    "summary": "Make a first Jev System One request using the Playground and Python SDK 0.7.6; pin Jev 1.16.0, understand typed answers, and design a repeatable, safe integration.",
     "tags": [
       "AI",
       "Jev",

@@ -17,7 +17,8 @@
 <div class="container mt-4">
   <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><div><p class="text-muted small mb-1">Jev Series · Part 4 of 11 · Intermediate</p><h2 class="fw-bold mb-0">Score in Practice: Rating Ticket Severity with Jev</h2><details class="alert alert-info mb-4"><summary><strong>Jev: System One series — Part 4 of 11</strong> (show all parts)</summary><ol class="mb-0 mt-2"><li><a href="Jev_Part1_Introduction.html">Part 1: What Is Jev? A Practical Introduction to System One Models</a></li><li><a href="Jev_Part2_Quickstart.html">Part 2: Your First Jev Evaluation: Playground, API, and Python</a></li><li><a href="Jev_Part3_Noul.html">Part 3: Noul in Practice: Detecting Refund Requests with Jev</a></li><li><strong>Part 4: Score in Practice: Rating Ticket Severity with Jev</strong></li><li><a href="Jev_Part5_Choice.html">Part 5: Choice in Practice: Routing Tickets by Intent with Jev</a></li><li><a href="Jev_Part6_Workflow.html">Part 6: Build a Complete Jev Workflow: Support Ticket Triage</a></li><li><a href="Jev_Part7_Fanout_Composite.html">Part 7: Advanced Jev Patterns: Fan-Out and Composite Scoring</a></li><li><a href="Jev_Part8_RAG_Passages.html">Part 8: Jev in a RAG Pipeline: Classifying Retrieved Passages</a></li><li><a href="Jev_Part9_Guardrails_Citations.html">Part 9: Jev for LLM Guardrails and Citation Checks</a></li><li><a href="Jev_Part10_Extraction_Verification.html">Part 10: Jev for Structured Extraction and Verification</a></li><li><a href="Jev_Part11_Production.html">Part 11: Jev in Production: Models, Reliability, and Evaluation</a></li></ol><p class="small mb-0 mt-2"><a href="../series/jev-system-one/index.html">Series overview</a> · <a href="Jev_Part3_Noul.html">Previous part</a> · <a href="Jev_Part5_Choice.html">Next part</a></p></details></div><a href="../index.html" class="btn btn-primary mt-2 mt-md-0">Back to Home</a></div>
   <hr />
-  <p class="lead">Some judgments are not yes/no and are not a choice among unrelated labels. Issue severity has an order: a cosmetic issue is less severe than a broken feature, which is less severe than a blocker. Score lets your application define that rubric and receive a position across its levels.</p>
+  <p class="small text-muted mb-3"><strong>Required prerequisites: <a href="Jev_Part2_Quickstart.html">Part 2</a> and the Noul decision-boundary concepts in <a href="Jev_Part3_Noul.html">Part 3</a>. Optional further reading: <a href="Jev_Part5_Choice.html">Part 5: Choice</a>. Examples target Python 3.11+, <code>typesafe-sdk==0.7.6</code>, and <code>jev-1.16.0</code>.</strong></p>
+  Some judgments are not yes/no and are not a choice among unrelated labels. Issue severity has an order: a cosmetic issue is less severe than a broken feature, which is less severe than a blocker. Score lets your application define that rubric and receive a position across its levels.</p>
 
   <h4 class="mt-5">1. Define the scale in words</h4>
   <p>Imagine a ticket that says a PDF export fails in Safari, while CSV export still works for some customers. The application needs a severity estimate, but “rate severity from zero to two” does not explain what each number means. Instead, describe observable situations:</p>
@@ -43,6 +44,7 @@ ticket = (
 
 with TypeSafeClient() as client:
     response = client.system_one(
+        model="jev-1.16.0",
         state=ticket,
         questions={"severity": severity_question},
     )
@@ -83,8 +85,73 @@ def severity_band(answer) -&gt; str:
 
   <h4 class="mt-5">Checklist for a useful Score</h4>
   <ul><li>Use Score only when the answer is an ordered spectrum.</li><li>Describe situations for each level, not just numeric labels.</li><li>Keep each rubric to one dimension.</li><li>Review probabilities and confidence, not only the final score.</li><li>Validate the rubric and action thresholds on your own data.</li></ul>
-  <p><strong>Next:</strong> Part 5 uses Choice to route a ticket among a fixed set of support teams.</p>
-  <ul><li><a href="https://docs.typesafe.ai/primitives/score" target="_blank" rel="noopener noreferrer">Official Score guide</a></li><li><a href="https://docs.typesafe.ai/confidence" target="_blank" rel="noopener noreferrer">Confidence guide</a></li></ul>
+
+
+
+<h4 class="mt-5">A Score is an ordered rubric, not a star rating</h4>
+<p>Score is useful when a judgment lies on a meaningful spectrum. Bug severity, urgency, completeness, and quality can all be ordered if the levels have clear descriptions. The important property is order: level two represents more of the measured property than level one, and level one represents more than level zero. If the labels are categories with no natural order, Choice is the better fit. If the proposition is simply true or false, use Noul. Selecting the wrong primitive makes downstream interpretation harder because the response no longer matches the structure of the product decision.</p>
+<p>Do not begin with numbers and then invent meanings for them. A rubric such as “1 low, 2 medium, 3 high” is too vague to guide consistent evaluation. Describe observable consequences. For a bug, a cosmetic issue may be level zero, a degraded feature with a workaround may be level one, and a blocking failure without a workaround may be level two. The wording should explain what distinguishes adjacent levels and should avoid combining severity with unrelated dimensions such as customer sentiment or engineering effort.</p>
+<h4 class="mt-5">Understand the coordinate system</h4>
+<p>The position of each level is determined by its index in the ordered criteria list, beginning at zero. With three levels, the score ranges from zero to two. The response also includes a probability for each level and a confidence value. The score can fall between two levels, so do not assume it is always an integer. A value such as 1.4 is a location between the middle and highest descriptions, not a fourth category that you must invent.</p>
+<p>The probability distribution and the score answer different questions. The distribution shows how probability mass is assigned across the named levels. The score summarizes a position on the ordered scale. Confidence describes the model's confidence in its answer according to the API contract. Do not treat confidence as a calibrated probability that the entire classification is correct. When a workflow needs to explain why a ticket was routed, retain the distribution and the rubric version rather than storing only a rounded score.</p>
+<h4 class="mt-5">Design levels that are distinguishable</h4>
+<p>Each level should be independently understandable and comparable. If level zero says “minor issue” and level one says “moderate issue,” readers may disagree about the boundary because the descriptions do not identify evidence. Add concrete signals: whether a core workflow is blocked, whether a workaround exists, how broad the affected functionality is, and whether data integrity is at risk. Avoid defining the top level only as “very severe”; describe what makes it materially different from the middle level.</p>
+<p>Keep the scale focused on one dimension. A ticket may be urgent because of a deadline even when its technical impact is small. Another may have severe technical impact but affect very few users. If the application needs both urgency and impact, ask two Score questions or one Score and a separate Choice/Noul question, then combine them with an explicit policy. A single blended score hides trade-offs and makes it difficult to tell which factor changed a route.</p>
+<h4 class="mt-5">Use Score without overclaiming measurement precision</h4>
+<p>A continuous-looking value can create an illusion of precision. A score of 1.37 is not necessarily meaningfully different from 1.42, especially when the underlying judgment is language-based and the evaluation set is small. Avoid dashboards that show unnecessary decimal places. Keep the original response for auditability, but present only the precision that supports a real operational distinction. If a downstream action depends on a threshold, test the behaviour near that threshold rather than assuming tiny score differences are stable.</p>
+<p>Map the score to a small set of application bands only after evaluating the rubric. For example, an application may treat a score below 0.6 as low, between 0.6 and 1.4 as medium, and above 1.4 as high. Those cut points are merely an application convention; they are not built-in Jev severity labels. The chosen boundaries should reflect the distribution and the costs of each routing error. A human review band can be added around a threshold where mistakes are expensive.</p>
+<pre><code class="language-python">from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class ScorePolicy:
+    medium_from: float = 0.6
+    high_from: float = 1.4
+
+    def route(self, score: float, confidence: float) -> str:
+        if not 0.0 <= score <= 2.0:
+            raise ValueError("score is outside the three-level rubric")
+        if not 0.0 <= confidence <= 1.0:
+            raise ValueError("confidence is outside the expected range")
+        if confidence < 0.65:
+            return "human_review"
+        if score >= self.high_from:
+            return "priority_queue"
+        if score >= self.medium_from:
+            return "normal_queue"
+        return "backlog"
+
+def severity_question():
+    from typesafe_sdk import Score
+    return Score(
+        instructions="How severe is the reported software defect?",
+        criteria=[
+            "Cosmetic issue; core behaviour is unaffected.",
+            "Feature is degraded, but a practical workaround exists.",
+            "A core workflow is blocked and no practical workaround exists.",
+        ],
+    )
+</code></pre>
+<p>The helper is application policy, not an SDK feature. The illustrative cut points and confidence gate must be calibrated for the actual queue. The question factory shows the documented Python Score constructor with an ordered criteria list. A live API call is deliberately omitted from this pure policy example, so the threshold behaviour can be unit-tested without a network dependency.</p>
+<h4 class="mt-5">Evaluate ordinal labels and numeric outcomes separately</h4>
+<p>For a rubric, evaluate whether the predicted level is correct and how far an error is from the expected level. Predicting level two for a true level one is different from predicting level two for a true level zero. A simple exact-match accuracy treats both mistakes equally, while an ordinal error measure can reflect their distance. Report the confusion matrix and per-level recall so a high overall score does not hide a failure on rare but important severe issues.</p>
+<p>Do not use an ordinal metric as the only acceptance criterion. If the application automatically escalates severe bugs, false negatives at the top level may be much more expensive than other errors. Define a safety-oriented metric such as recall for the highest-severity class, and inspect the false negatives manually. The evaluation should match the decision the application actually makes, not merely the mathematical convenience of the returned number.</p>
+<h4 class="mt-5">Build examples around boundary cases</h4>
+<p>Boundary examples are more valuable than a large collection of obvious cases. Include a feature that fails for one browser but works elsewhere, a degraded workflow with a documented workaround, an outage that blocks all users, a cosmetic layout defect, a security issue with uncertain exploitability, and a report that lacks enough detail to determine impact. Decide whether “unknown” is a separate application state. Score itself always evaluates the ordered criteria you provide; uncertainty or missing evidence may need a separate Noul question or an explicit review rule.</p>
+<p>Use two reviewers or a documented adjudication process to create the reference labels for high-impact examples. If human annotators disagree, preserve the disagreement rather than pretending the label is precise. A rubric is only useful if people applying it can distinguish the levels. Revise the descriptions when the disagreement reveals a genuine ambiguity, then relabel the evaluation set consistently and record the rubric version.</p>
+<h4 class="mt-5">Do not combine incomparable scores blindly</h4>
+<p>Composite scoring can be useful, but scores from different rubrics are not automatically commensurate. A 0-to-2 severity score and a 0-to-4 customer-impact score have different ranges and meanings. Normalizing both to zero through one makes arithmetic possible, not semantically justified. Before combining them, define what each dimension measures, why it matters, and how the weights reflect an explicit product or operational objective. Part 7 explores that composition pattern in more detail.</p>
+<p>If the final route is a hard safety decision, do not average away a critical signal. A high customer-impact score should not cancel a known data-integrity failure. Keep mandatory rules as separate gates and use composite scores only for prioritization within the allowed set. This is the same principle used in deterministic authorization: a soft ranking signal should not override a hard permission boundary.</p>
+<h4 class="mt-5">Version the rubric as carefully as the model</h4>
+<p>Changing the wording of a level changes the meaning of the scale even if the code still reads <code>score</code>. Give each rubric a version and store it with the result. When a rubric changes, rerun the evaluation set and compare the old and new distributions. A model release can shift outputs while the rubric stays constant; a rubric edit can shift outputs even when the model stays constant. Recording both versions prevents those causes from being confused.</p>
+<p>Jev 1.16.0 is now TypeSafe's first LTSafe model, but the 24-month availability guarantee does not remove the need to test your own threshold behaviour. TypeSafe explicitly notes that model upgrades can affect tuned use cases. Pin the model, retain representative examples, and evaluate before migrating. Long-term availability is an operational benefit, not a substitute for application-specific validation.</p>
+<h4 class="mt-5">Operational safeguards for severity routing</h4>
+<p>Validate the response key, answer type, score range, and probability values before using them. A missing response must not be treated as a low severity score. Track request failures separately from model classifications. If the service is unavailable, preserve the ticket in a pending or manual triage queue. Do not silently drop a ticket because the scoring dependency timed out.</p>
+<p>Use Score to prioritize work, not to replace engineering ownership. A high score can move a ticket to a queue, but a human still needs to reproduce the defect, assess affected versions, and decide the remediation plan. For security vulnerabilities or data-loss incidents, follow the incident process rather than relying on a model score to decide whether the issue deserves attention. A typed judgment is useful only when its place in the workflow is clear.</p>
+<h4 class="mt-5">A checklist before shipping a Score question</h4>
+<p>Confirm that the levels are ordered and each one has observable meaning. Confirm that the question measures one dimension. Keep an explicit “insufficient evidence” path if the product needs one. Test all level boundaries and the full range of the returned score. Inspect the probability distribution for confusion between adjacent levels. Report per-level metrics and error costs. Version the rubric and model. Finally, keep the policy that maps the result to a queue or action in deterministic code with tests.</p>
+
+
+<h4 class="mt-5">References and next step</h4><ul><li><a href="https://docs.typesafe.ai/primitives/score" target="_blank" rel="noopener noreferrer">Score</a></li><li><a href="https://docs.typesafe.ai/confidence" target="_blank" rel="noopener noreferrer">Confidence</a></li><li><a href="https://docs.typesafe.ai/models" target="_blank" rel="noopener noreferrer">Models</a></li></ul><p>Continue with <a href="Jev_Part5_Choice.html">Choice in Practice: Routing Tickets by Intent with Jev</a>. The series overview links all eleven installments and provides the complete learning path.</p>
 </div>
 <footer class="bg-light py-4 mt-5 border-top"><div class="container text-center"><p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p><p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script><script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script><script src="../data/blog-post.js?v=1.0.0"></script>

@@ -38,7 +38,8 @@
   </div>
   <hr />
 
-  <p class="lead">This article makes the first Jev request using a support message. We will try the idea in the Playground, then send the same state and Noul question from Python. The goal is to understand the request and answer, not to build the full ticket router yet.</p>
+  <p class="small text-muted mb-3"><strong>Required prerequisites: basic Python, JSON, HTTP request/response concepts, and a local Python 3.11+ environment. Optional further reading: <a href="Python_Setup.html">Python environment setup</a> and <a href="Python_Asyncio.html">Python asyncio</a>. Examples target <code>typesafe-sdk==0.7.6</code> and use the versioned model <code>jev-1.16.0</code> where shown; configure <code>TYPESAFE_API_KEY</code> outside source control.</strong></p>
+  This article makes the first Jev request using a support message. We will try the idea in the Playground, then send the same state and Noul question from Python. The goal is to understand the request and answer, not to build the full ticket router yet.</p>
 
   <h4 class="mt-5">1. Start in the Playground</h4>
   <p>Open the <a href="https://console.typesafe.ai/playground" target="_blank" rel="noopener noreferrer">TypeSafe Playground</a> and sign in. Paste this customer message as the state:</p>
@@ -53,14 +54,14 @@
   <p>The question ID, <code>refund_requested</code>, is a key for your program. The full judgment is written in <code>instructions</code>.</p>
 
   <h4 class="mt-5">2. Install the Python SDK and configure a key</h4>
-  <p>The documentation's Python SDK requires Python 3.10 or newer. Install the package with pip:</p>
-  <pre><code class="language-bash">pip install typesafe-sdk</code></pre>
+  <p>The current Python SDK release used in this series is 0.7.6 and requires Python 3.11 or newer. Pin the dependency so a future package release does not silently change the client interface:</p>
+  <pre><code class="language-bash">uv add "typesafe-sdk==0.7.6"</code></pre>
   <p>Create an API key in the <a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener noreferrer">TypeSafe console</a>, then expose it to your process as <code>TYPESAFE_API_KEY</code>. For a local macOS or Linux shell:</p>
-  <pre><code class="language-bash">export TYPESAFE_API_KEY="your-key-here"</code></pre>
+  <pre><code class="language-bash">export TYPESAFE_API_KEY="REPLACE_WITH_LOCAL_SECRET"</code></pre>
   <p>Use your real key only in your local environment or a secrets manager. Do not place it in source code, commit it to a repository, or publish it in the tutorial.</p>
 
   <h4 class="mt-5">3. Send the same evaluation from Python</h4>
-  <p>The SDK reads the API key from the environment. With no model override, its documented default is <code>jev-latest</code>.</p>
+  <p>The SDK reads the API key from the environment. Without a model override, the SDK default is <code>jev-latest</code>, which currently points to Jev 1.14.0. The versioned examples below explicitly select <code>jev-1.16.0</code> so the intended LTSafe model is unambiguous.</p>
   <pre><code class="language-python">from typesafe_sdk import Noul, TypeSafeClient
 
 state = {
@@ -76,7 +77,7 @@ questions = {
 }
 
 with TypeSafeClient() as client:
-    response = client.system_one(state=state, questions=questions)
+    response = client.system_one(model="jev-1.16.0", state=state, questions=questions)
 
 answer = response.answers["refund_requested"]
 print(answer.noul)</code></pre>
@@ -98,13 +99,67 @@ print(answer.noul)</code></pre>
 
   <div class="alert alert-warning mt-4" role="note"><strong>Keep in mind:</strong> No Jev API call was required to write this tutorial. Run the example with your own account, and treat outputs as model judgments that still need application logic and evaluation.</div>
 
-  <h4 class="mt-5">Next in the series</h4>
-  <p>Part 3 focuses on Noul: how to frame a yes/no judgment, clarify its true and false boundary, and choose a review threshold for a refund-request detector.</p>
-  <ul>
-    <li><a href="https://docs.typesafe.ai/introduction/quickstart" target="_blank" rel="noopener noreferrer">Official quickstart</a></li>
-    <li><a href="https://docs.typesafe.ai/sdk/python" target="_blank" rel="noopener noreferrer">Python SDK installation and examples</a></li>
-    <li><a href="https://docs.typesafe.ai/api" target="_blank" rel="noopener noreferrer">HTTP API request and response reference</a></li>
-  </ul>
+
+
+<h4 class="mt-5">The request is a typed contract, not a chat completion</h4>
+<p>It helps to think of a System One request as a small evaluation program. The state is the evidence under consideration; the questions describe the judgments to make; and each question identifier is the stable key by which the application reads the answer. This differs from a conventional chat-completion request, where the caller often asks for prose and then has to parse that prose into an application decision. Here the answer type is declared before execution. The API can therefore return a Noul probability, a Choice selection, or a Score position in a known shape. That shape reduces parsing ambiguity, but it does not make the judgment objectively correct. Your application still owns the meaning of the state, the policy applied to an answer, and the consequences of a wrong classification.</p>
+<p>Keep the state focused. A refund detector rarely needs an entire account history, payment instrument, and unrelated support transcript. Pass the smallest relevant message and safe context fields. A compact state is easier to evaluate, cheaper to send, less likely to expose unrelated information, and easier to reproduce in a test fixture. If a decision depends on order status, pass a synthetic or explicitly authorized status field rather than asking the model to infer it from a vague narrative. Do not put credentials, raw payment details, or unnecessary personal information into an evaluation just because the API accepts arbitrary JSON.</p>
+<h4 class="mt-5">Pin the SDK and model independently</h4>
+<p>There are two version boundaries in this integration. The Python package determines the client interface, serialization, retry behaviour, and supported question classes. The model identifier determines the judgment service that processes a request. The official package page lists <code>typesafe-sdk</code> 0.7.6, released on November 25, 2026, and requires Python 3.11 or newer. Pin the package in the application lockfile and record the exact model identifier in configuration. Jev 1.16.0 is the first LTSafe model; TypeSafe announced a 24-month guaranteed lifespan and at least 12 months' deprecation notice for LTSafe releases on December 16, 2026. A model alias is convenient for exploration, but a versioned identifier is easier to reproduce in production.</p>
+<p>Pinning does not mean never upgrading. It means an upgrade becomes a deliberate change with a known before-and-after evaluation. Save the resolved model field returned by the service alongside a run identifier, SDK version, question-template version, and evaluation dataset revision. This record makes a probability shift diagnosable. If a deployment uses an alias, the alias may resolve to a different model without a code change; if it uses a fixed identifier, the service's announced support window gives a planning horizon, not a guarantee that the model will behave identically for every input.</p>
+<pre><code class="language-toml">[project]
+requires-python = ">=3.11"
+dependencies = [
+  "typesafe-sdk==0.7.6",
+]
+</code></pre>
+<p>This minimal project declaration is illustrative of a pinned dependency. Use your repository's existing package manager and lockfile workflow; do not add a second dependency manager to an established project. Keep the API key outside the manifest and source tree. A local environment variable or a managed secret reference is appropriate; a committed <code>.env</code> file containing a real value is not.</p>
+<h4 class="mt-5">Separate exploration from a repeatable request</h4>
+<p>The Playground is useful for discovering whether a question is understandable and whether the response shape fits the application. It is not a substitute for a reproducible test. Once the wording is promising, move it into source control as a named question template and build a small fixture set around the intended boundary. Include positive, negative, ambiguous, adversarial, and out-of-scope examples. A single successful request only proves that one request completed. It does not establish a useful operating point or demonstrate that the question generalizes to different writing styles.</p>
+<p>Keep the first program small enough that each part is visible: load a synthetic record, construct one question, call the SDK, read the typed result, and print a safe summary. Avoid adding a web server, database, queue, or agent framework before the request contract is understood. That reduces the number of possible failure sources. When the first call works, wrap the request behind an application function whose inputs and outputs are explicit. The function boundary is where you can later add timeouts, policy checks, metrics, and test doubles without changing every caller.</p>
+<h4 class="mt-5">Understand the response before using it</h4>
+<p>The response contains the model identifier, answers keyed by the question IDs, and usage information. Do not rely on the order of answers; use the identifier. Do not treat the output as a string when the declared primitive returns a numeric probability or a typed choice. Validate that the expected key exists and that the returned type matches the question your code submitted. A missing key or unexpected answer shape is an integration failure, not a negative classification. Fail closed for sensitive operations: route the item to a safe error path rather than guessing what a missing answer means.</p>
+<p>Usage data is useful for cost and capacity observation, but it is not a quality metric. Track latency and token usage separately from correctness. A short response can still be wrong, and a high token count does not imply a better judgment. Avoid logging the complete state by default. A request ID, model ID, question-template version, latency, status, and coarse outcome are often sufficient for operations. If you need examples for debugging, use a controlled redaction process and a retention policy rather than writing raw user text into ordinary application logs.</p>
+<h4 class="mt-5">Choose synchronous or asynchronous execution intentionally</h4>
+<p>The synchronous client is a good fit for a command-line utility, a low-volume worker, or a request handler that already runs outside an event loop. In an asynchronous application, use the asynchronous client and await the request instead of calling synchronous network I/O on the event-loop thread. The two interfaces do not change the semantic meaning of a question. They change how your application waits for network work and how it manages connection lifetimes. Reuse a client within a bounded application lifecycle where appropriate; repeatedly constructing clients in a hot loop can discard connection pooling benefits.</p>
+<p>Concurrency should be bounded. Sending hundreds of independent evaluations at once can exhaust a local connection pool or hit a provider rate limit. Start with a small semaphore or worker limit, measure queue time and request latency, then increase concurrency only when the service and your own capacity support it. A retry is not free: it increases load and can duplicate cost. Retry transient transport failures only under a bounded policy, and do not retry malformed requests or invalid credentials as though they were temporary network problems.</p>
+<pre><code class="language-python">import asyncio
+from typesafe_sdk import AsyncTypeSafeClient, Noul
+
+async def classify(message: str) -> float:
+    async with AsyncTypeSafeClient() as client:
+        response = await client.system_one(
+            model="jev-1.16.0",
+            state={"message": message},
+            questions={
+                "refund": Noul(
+                    instructions="Does the customer explicitly request a refund?"
+                )
+            },
+        )
+    return response.answers["refund"].noul
+
+async def main() -> None:
+    probability = await classify(
+        "The duplicate charge is still on my account. Please return it."
+    )
+    print(f"refund probability: {probability:.3f}")
+
+if __name__ == "__main__":
+    asyncio.run(main())
+</code></pre>
+<p>This example demonstrates the async call shape documented by TypeSafe. It still requires a configured <code>TYPESAFE_API_KEY</code> and a network call; it has not been executed as part of this article validation. In a service, create one client in the service lifespan and inject it into request handlers rather than opening a new client for every message. The example uses one request so the result remains easy to inspect.</p>
+<h4 class="mt-5">Treat failures as distinct states</h4>
+<p>A robust caller distinguishes invalid input, authentication failure, rate limiting, provider unavailability, timeout, and a successful response that fails application validation. These states should not all collapse into a generic <code>False</code>. A false classification means the model answered the question and judged the proposition unlikely. A timeout means no trustworthy judgment was obtained. Those outcomes need different routes. Keep a bounded retry budget for transient failures, add jitter when many workers retry together, and surface a clear review or deferred state when the budget is exhausted. Do not repeatedly retry a request that the service rejected as structurally invalid.</p>
+<p>Timeouts should reflect the user-facing service objective and the expected size of the state. A caller that waits indefinitely can exhaust worker capacity. A caller that times out too aggressively can create avoidable retries. Measure request latency under representative inputs and choose a deadline that leaves room for downstream work. When a request is cancelled, release local resources and avoid assuming that cancellation means the remote service never received it. If the operation has side effects outside Jev, use an idempotency design in your own system rather than relying on network cancellation to undo work.</p>
+<h4 class="mt-5">Build a fixture before tuning a question</h4>
+<p>Use a table of examples with a stable expected label. For a refund question, include an explicit refund request, a duplicate-charge complaint without a request, a request for store credit, a cancellation request, and a message that quotes another person's request. Decide whether store credit counts as a refund before evaluating the model. This is a product definition, not something the model should silently invent. Label ambiguous examples as review cases instead of forcing every record into yes or no.</p>
+<p>Split examples into a development set and a held-out evaluation set. Change wording using the development set, then use the held-out set to estimate how the new question behaves on unseen examples. If the same examples are used for repeated wording edits and final reporting, the reported quality will be optimistic. Keep a changelog of question wording and model version so a change in the decision boundary can be traced to a specific release. Re-run the evaluation when either the question or model changes.</p>
+<h4 class="mt-5">What a first integration should and should not do</h4>
+<p>A first integration should make one request, parse the typed answer, report the resolved model and handle a failure without leaking the API key or raw state. It should not automatically issue a refund, change account permissions, or send a customer-facing message based on a single probability. Keep consequential actions behind deterministic application policy and the appropriate authorization checks. Jev provides a structured judgment; it does not authenticate the customer, verify a payment ledger, or grant authority to mutate an account.</p>
+
+
+<h4 class="mt-5">References and next step</h4><ul><li><a href="https://docs.typesafe.ai/introduction/quickstart" target="_blank" rel="noopener noreferrer">Quickstart</a></li><li><a href="https://docs.typesafe.ai/sdk/python" target="_blank" rel="noopener noreferrer">Python</a></li><li><a href="https://docs.typesafe.ai/api/system-one" target="_blank" rel="noopener noreferrer">System One</a></li><li><a href="https://pypi.org/project/typesafe-sdk/0.7.6/" target="_blank" rel="noopener noreferrer">PyPI: typesafe-sdk 0.7.6</a></li></ul><p>Continue with <a href="Jev_Part3_Noul.html">Noul in Practice: Detecting Refund Requests with Jev</a>. The series overview links all eleven installments and provides the complete learning path.</p>
 </div>
 <footer class="bg-light py-4 mt-5 border-top"><div class="container text-center"><p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p><p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
