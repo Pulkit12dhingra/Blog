@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Tree.html" />
-  <meta name="description" content="Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, and visualization." />
+  <meta name="description" content="Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, AVL rotations and Red-Black balancing." />
   <title>Binary Search Trees in Python: From Scratch | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -16,7 +16,7 @@
 
   <!-- Open Graph -->
   <meta property="og:title" content="Binary Search Trees in Python: From Scratch" />
-  <meta property="og:description" content="Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, and visualization." />
+  <meta property="og:description" content="Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, AVL rotations and Red-Black balancing." />
   <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Tree.html" />
@@ -24,7 +24,7 @@
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Binary Search Trees in Python: From Scratch" />
-  <meta name="twitter:description" content="Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, and visualization." />
+  <meta name="twitter:description" content="Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, AVL rotations and Red-Black balancing." />
   <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
 
   <!-- Critical CSS loaded first -->
@@ -98,11 +98,12 @@
     <li>Search for a value</li>
     <li>Delete nodes while preserving BST rules</li>
     <li>Display the tree in a readable format</li>
+    <li>Rebalance with AVL rotations and understand Red-Black trees</li>
   </ul>
 
   <h4 class="mt-4">Prerequisites</h4>
   <p>
-    This tutorial assumes basic knowledge of Python and recursion. No external libraries are requiredeverything is built using pure Python.
+    This tutorial assumes basic knowledge of Python and recursion. No external libraries are required; everything is built using pure Python.
   </p>
   <p>
     <strong>What you'll learn:</strong>
@@ -167,7 +168,7 @@
         return search(root.left, value)
     return search(root.right, value)</code></pre>
   <p>
-    Searching leverages the BST property for efficiency. At each node, we compare the target value with the current node's value. If the target is smaller, we search the left subtree; if larger, we search the right subtree. This eliminates half of the remaining nodes at each step.
+    Searching leverages the BST property for efficiency. At each node, we compare the target value with the current node's value. If the target is smaller, we search the left subtree; if larger, we search the right subtree. This excludes the opposite subtree; it need not contain half the remaining nodes unless the shape and subtree sizes are suitably balanced.
   </p>
 
   <h4 class="mt-4">Step 5: Delete a Node</h4>
@@ -231,14 +232,131 @@
     Understanding the performance characteristics of BST operations is crucial:
   </p>
   <ul>
-    <li><strong>Search:</strong> O(h) where h is the height of the tree. Best case O(log n) for balanced trees, worst case O(n) for skewed trees.</li>
+    <li><strong>Search:</strong> O(h) where h is the height of the tree. Best case O(1) when the target is the root, worst-case O(log n) for balanced trees and O(n) for skewed trees.</li>
     <li><strong>Insertion:</strong> O(h) - same as search, since we traverse from root to leaf.</li>
     <li><strong>Deletion:</strong> O(h) - requires searching plus potential subtree operations.</li>
-    <li><strong>In-order Traversal:</strong> O(n) - must visit every node once.</li>
+    <li><strong>In-order Traversal:</strong> O(n) node visits with direct emission. The list-concatenation implementation above additionally copies lists: O(n log n) for a balanced tree and O(n²) in the worst skewed case.</li>
   </ul>
   <p>
     <strong>Note:</strong> For worst-case scenarios where the tree becomes a linked list (inserting sorted data), consider using self-balancing trees like AVL or Red-Black trees.
   </p>
+
+  <h4 class="mt-4" id="balanced-trees">Self-Balancing Search Trees</h4>
+  <p>Our plain BST preserves ordering, but does not control its shape. Insert the keys 10, 20 and 30 in that order and the right-hand path becomes a chain. Insert 20 first and the same keys fit into two levels. An index that receives new inventory codes throughout the day cannot rely on a lucky insertion order. A self-balancing tree repairs its structure as updates arrive, keeping paths short without sorting the entire collection again.</p>
+  <p>A <strong>rotation</strong> changes the parent-child connections within a subtree while preserving the sorted order of all keys. It is a local operation, not a rebuild. This distinction matters: moving a node requires preserving the references to any subtrees attached to it, and reconnecting the replacement subtree root to its original parent.</p>
+
+  <h5 id="avl-trees">AVL trees: balance by height</h5>
+  <p>An AVL tree stores the height of each subtree. Here an empty subtree has height zero and a leaf has height one. The balance factor of a node is <code>height(left) - height(right)</code>. Every node must have a factor of -1, 0 or +1. A factor of +2 indicates an excessively tall left subtree; -2 indicates an excessively tall right subtree. After insertion, we recalculate heights while returning up the recursive call chain and repair an imbalance as soon as we find it.</p>
+  <p>For example, insert 30, 20 and 10. The root 30 has a left height of two and right height of zero, giving +2. A right rotation promotes 20, makes 30 its right child and retains 10 on the left. The new root's balance is zero. The in-order sequence remains 10, 20, 30.</p>
+  <pre><code class="language-text">    30                      20
+   /                       /  \
+  20      rotate right    10   30
+ /
+10</code></pre>
+  <p>The reverse case uses a left rotation. When the heavy child leans in the opposite direction, one rotation is not sufficient. First straighten the child subtree, then rotate its parent. The four insertion patterns are shown below; LL and RR describe the heavy path, not the direction of the repair.</p>
+  <div class="table-responsive">
+    <table class="table table-bordered">
+      <thead><tr><th>Pattern</th><th>Insertion order</th><th>Repair</th><th>Resulting root</th></tr></thead>
+      <tbody>
+        <tr><td>Left-left (LL)</td><td>30, 20, 10</td><td>Right at 30</td><td>20</td></tr>
+        <tr><td>Right-right (RR)</td><td>10, 20, 30</td><td>Left at 10</td><td>20</td></tr>
+        <tr><td>Left-right (LR)</td><td>30, 10, 20</td><td>Left at 10, right at 30</td><td>20</td></tr>
+        <tr><td>Right-left (RL)</td><td>10, 30, 20</td><td>Right at 30, left at 10</td><td>20</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>With larger subtrees the same rule applies. In a right rotation at 30 with left child 20, any former right subtree of 20 must become the left subtree of 30: its keys are greater than 20 but less than 30. Rotations preserve this interval. A rotation touches a constant number of references, but locating the node and updating ancestors still takes time proportional to tree height.</p>
+  <h5>Implement AVL insertion in Python</h5>
+  <p>This independent implementation uses cached heights and unique keys (duplicate inserts are ignored, unlike our earlier BST). Refresh the demoted node before the promoted node: the latter's new height depends on the former. The recursive function returns the root of the repaired subtree so the caller can reconnect it. AVL deletion is not implemented here; it uses ordinary BST deletion followed by height updates and potentially repeated repairs toward the root.</p>
+  <pre><code class="language-python">class AVLNode:
+    def __init__(self, key):
+        self.key = key
+        self.left = self.right = None
+        self.height = 1
+
+def height(node):
+    return node.height if node else 0
+
+def refresh(node):
+    node.height = 1 + max(height(node.left), height(node.right))
+
+def balance(node):
+    return height(node.left) - height(node.right)
+
+def rotate_right(z):
+    y = z.left
+    z.left = y.right
+    y.right = z
+    refresh(z)
+    refresh(y)
+    return y
+
+def rotate_left(z):
+    y = z.right
+    z.right = y.left
+    y.left = z
+    refresh(z)
+    refresh(y)
+    return y
+
+def avl_insert(node, key):
+    if node is None:
+        return AVLNode(key)
+    if key &lt; node.key:
+        node.left = avl_insert(node.left, key)
+    elif key &gt; node.key:
+        node.right = avl_insert(node.right, key)
+    else:
+        return node  # Unique keys in this example.
+
+    refresh(node)
+    bf = balance(node)
+    if bf &gt; 1:
+        if balance(node.left) &lt; 0:
+            node.left = rotate_left(node.left)
+        return rotate_right(node)
+    if bf &lt; -1:
+        if balance(node.right) &gt; 0:
+            node.right = rotate_right(node.right)
+        return rotate_left(node)
+    return node</code></pre>
+  <p>Try the four patterns independently. Each produces the same balanced root and children, although the rotations used differ.</p>
+  <pre><code class="language-python">for values in ([30, 20, 10], [10, 20, 30],
+               [30, 10, 20], [10, 30, 20]):
+    root = None
+    for value in values:
+        root = avl_insert(root, value)
+    print(values, &#x27;-&gt;&#x27;, root.key, root.left.key, root.right.key)</code></pre>
+  <pre><code class="language-text">[30, 20, 10] -&gt; 20 10 30
+[10, 20, 30] -&gt; 20 10 30
+[30, 10, 20] -&gt; 20 10 30
+[10, 30, 20] -&gt; 20 10 30</code></pre>
+  <p>The output lists the insertion order followed by the root, left child and right child. Keeping heights cached means each visited node does constant additional work. AVL search, insertion and deletion take O(log n) time in the worst case when the invariant is maintained. See <a href="https://www.cs.cornell.edu/courses/cs3110/2008fa/lectures/lec_avl.html">Cornell's AVL tree lecture</a> for the height argument and rotation diagrams.</p>
+
+  <h5 id="red-black-trees">Red-Black trees: balance by colour</h5>
+  <p>A Red-Black tree is another BST family. Each node carries a red or black marker, not a height balance factor. The root is black, empty child references count as black leaves, a red node cannot have a red child, and every path from a node to an empty descendant contains the same number of black nodes. The last two constraints mean a longest root-to-leaf path cannot be more than twice the length of a shortest one. The tree therefore has logarithmic height, without requiring every pair of sibling subtrees to differ in height by at most one.</p>
+  <p>Consider a black root 20 with red children 10 and 30. Insert 5 as a red left child of 10. The red parent and red child violate the rule. Because the uncle (30) is red, recolour 10 and 30 black, recolour 20 red, and then restore the root to black. No rotation is needed in this particular case. If the parent is red and the uncle is black, rotations and recolouring can instead be needed; for instance, inserting 10 into a black root 30 with red left child 20 leads to a right rotation and a black root 20 with red children 10 and 30.</p>
+  <pre><code class="language-text">B = black, R = red
+
+    20B              20B
+   /   \    repair  /   \
+  10R  30R   ----&gt; 10B  30B
+  /                 /
+ 5R                5R</code></pre>
+  <p>Recolouring can propagate upward. Deleting a black node may also disturb black-height equality and require a separate fix-up. These examples illustrate insertion repairs rather than a full Red-Black implementation. For more detail, see the <a href="https://algs4.cs.princeton.edu/33balanced/index.php">Princeton balanced search trees notes</a>, which teach a left-leaning Red-Black variant.</p>
+
+  <h5>Choosing a search tree</h5>
+  <div class="table-responsive">
+    <table class="table table-bordered">
+      <thead><tr><th>Structure</th><th>Balance strategy</th><th>Worst-case search / insert / delete</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td>Plain BST</td><td>None</td><td>O(n)</td><td>Simple; shape depends on insertion order</td></tr>
+        <tr><td>AVL</td><td>Height difference at most one</td><td>O(log n)</td><td>Tighter height bound; update height metadata and rotate when required</td></tr>
+        <tr><td>Red-Black</td><td>Colour and black-height invariants</td><td>O(log n)</td><td>Looser height bound; recolouring and rotation repair rules</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>AVL is a useful starting point for understanding strict height balance. Red-Black trees permit more varied shapes, making them a common design choice when supporting frequent updates. Actual performance depends on implementation, workload and memory layout; this table compares asymptotic guarantees, not benchmark measurements. Neither tree makes a complete traversal sublinear: visiting every key still requires at least linear work.</p>
 
   <h4 class="mt-4">Common Pitfalls & Best Practices</h4>
   <ul>

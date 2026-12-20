@@ -1144,7 +1144,7 @@
   {
     "file": "Tree.html",
     "title": "Binary Search Trees in Python: From Scratch",
-    "summary": "Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, and visualization.",
+    "summary": "Learn how to implement a Binary Search Tree (BST) from scratch in Python, covering insertion, search, deletion, traversal, and visualization. Learn AVL rotations and Red-Black tree balancing.",
     "tags": [
       "Data Structures",
       "Python",
