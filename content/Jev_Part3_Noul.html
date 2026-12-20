@@ -38,7 +38,8 @@
   </div>
   <hr />
 
-  <p class="lead">A yes/no detector is useful only when “yes” and “no” have a clear meaning. This article builds a refund-request detector with Jev's Noul primitive, then uses ordinary Python to decide what to do with strong, weak, and uncertain signals.</p>
+  <p class="small text-muted mb-3"><strong>Required prerequisites: the request and response shape from <a href="Jev_Part2_Quickstart.html">Part 2</a>, Python 3.11+, and basic classification metrics. Optional further reading: <a href="Python_Asyncio.html">Python asyncio</a>. Examples target <code>typesafe-sdk==0.7.6</code> and <code>jev-1.16.0</code>; all thresholds are illustrative application policy.</strong></p>
+  A yes/no detector is useful only when “yes” and “no” have a clear meaning. This article builds a refund-request detector with Jev's Noul primitive, then uses ordinary Python to decide what to do with strong, weak, and uncertain signals.</p>
 
   <h4 class="mt-5">1. When to use Noul</h4>
   <p>Use Noul when one question has two possible outcomes and the probability of “yes” is useful to your application. Examples include whether a message asks for a refund, whether a passage contains a cited fact, or whether a ticket expresses urgency.</p>
@@ -77,6 +78,7 @@ message = "I was charged twice. Please refund the duplicate charge."
 
 with TypeSafeClient() as client:
     response = client.system_one(
+        model="jev-1.16.0",
         state=message,
         questions={"refund_requested": question},
     )
@@ -112,8 +114,71 @@ def refund_route(probability_yes: float) -> str:
     <li>Criteria can clarify what true and false mean.</li>
     <li>Thresholds and review paths belong to your application and must be evaluated on your data.</li>
   </ul>
-  <p><strong>Next:</strong> Part 4 uses Score to rate issue severity against a descriptive rubric.</p>
-  <ul><li><a href="https://docs.typesafe.ai/primitives/noul" target="_blank" rel="noopener noreferrer">Official Noul guide</a></li><li><a href="https://docs.typesafe.ai/confidence" target="_blank" rel="noopener noreferrer">Confidence and decision thresholds</a></li></ul>
+
+
+
+<h4 class="mt-5">A probability is evidence, not a command</h4>
+<p>Noul returns one probability for the proposition expressed by the question. A value close to one means the model considers the proposition likely; a value close to zero means it considers it unlikely. The number is not a calibrated guarantee that the proposition is true in the statistical sense for your production population. It is a model judgment conditioned on the state, wording, model version, and distribution of examples seen during training. Treat it as a signal that an application policy can use, not as an authorization token or a fact retrieved from a database.</p>
+<p>This distinction matters in the refund example. A high probability that a message requests a refund does not prove that the customer owns the order, that the order is eligible, or that a duplicate charge exists. Those facts belong to identity, order, and payment systems. Noul can identify language that should enter a refund workflow; deterministic services must establish the account and transaction state before any money movement. Keep the boundary visible in code so a classification cannot accidentally become a refund operation.</p>
+<h4 class="mt-5">Write a proposition with a testable boundary</h4>
+<p>Good Noul questions describe one proposition. “Is this a billing issue that needs urgent escalation?” mixes topic and urgency. A positive answer could mean either billing or urgent, and a reviewer cannot tell which factor drove it. Split the question into independent propositions: whether the message concerns billing, whether it explicitly requests a refund, and whether it asks for immediate assistance. This produces separate signals that can be evaluated and combined by application policy.</p>
+<p>Criteria are useful when the true and false cases are easy to confuse. State what qualifies as true and what should remain false. Include the negative boundary explicitly: a customer reporting a duplicate charge is not automatically asking for a refund. Avoid writing criteria that merely repeat the question in different words. A strong criterion describes the evidence that should count and the evidence that should not. If your criteria require a business definition, resolve that definition with the product owner before measuring model behaviour.</p>
+<h4 class="mt-5">Create a labelled evaluation set</h4>
+<p>Build a small but deliberately varied dataset before selecting thresholds. Include direct requests, indirect requests, complaints without a request, requests for an explanation, cancellation requests, store-credit requests, quoted messages, sarcasm, multilingual text if your product supports it, and unrelated messages. The label should represent the policy definition, not the model's prediction. Record the reason for ambiguous labels and decide whether they belong in a review category. Synthetic examples are useful for early testing, but they do not replace representative and properly governed evaluation data.</p>
+<p>Keep the fixture schema simple: an identifier, a synthetic message, a ground-truth label, and perhaps a slice such as channel or language. Do not include real customer identifiers or transaction details. The test set should be versioned with the question template. When the definition changes, update labels transparently instead of silently changing the expected answer to match the latest model. A useful evaluation record tells you which examples changed outcome after a wording or model update.</p>
+<pre><code class="language-python">from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Example:
+    text: str
+    expected: bool
+
+FIXTURES = [
+    Example("Please refund the duplicate charge.", True),
+    Example("Can you explain this extra charge?", False),
+    Example("I want store credit instead.", True),  # assuming store credit counts as a refund in this product policy
+    Example("The receipt says 'refund requested' but I disagree.", False),
+]
+
+def classify_route(probability: float) -> str:
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("Noul probability must be between 0 and 1")
+    if probability >= 0.85:
+        return "refund_intake"
+    if probability <= 0.20:
+        return "general_support"
+    return "human_review"
+
+def confusion_counts(rows: list[tuple[bool, str]]) -> dict[str, int]:
+    counts = {"tp": 0, "fp": 0, "tn": 0, "fn": 0}
+    for expected, route in rows:
+        predicted = route == "refund_intake"
+        key = ("t" if expected else "f") + ("p" if predicted else "n")
+        counts[key] += 1
+    return counts
+</code></pre>
+<p>The code is a provider-independent policy and evaluation helper. It does not call Jev; it makes the application's threshold policy testable with fixed probabilities. The fixture labels above are illustrative and should be reviewed against the product's exact meaning of “refund.” A separate adapter can supply the Noul probability. This separation lets you test routing and metrics without making paid or network-dependent model calls in every unit test.</p>
+<h4 class="mt-5">Choose thresholds from error costs</h4>
+<p>Two thresholds create three outcomes: accept the positive route, accept the negative route, or ask for review. The positive threshold should reflect the cost of a false positive. If a false positive only opens a draft support ticket, the risk is lower than if it triggers an irreversible refund. The negative threshold should reflect the cost of missing a genuine request. Between the thresholds, the system can ask a person or collect more context. A review band is often more honest than forcing every ambiguous message into a binary queue.</p>
+<p>Measure precision and recall for the positive class. Precision asks how many routed refund requests are genuine requests; recall asks how many genuine requests the system catches. A conservative positive threshold often raises precision while lowering recall. A lower threshold often catches more requests but sends more non-requests to the refund workflow. Report both values with the dataset size and class distribution. If only a small number of positive examples exist, the metric can swing sharply with one case; show the underlying counts as well as percentages.</p>
+<p>Do not choose thresholds because they “feel safe” or because a probability of 0.8 sounds confident. Tune them on the development set, evaluate them on a held-out set, and examine false positives and false negatives individually. A threshold is a policy choice informed by measured errors. It is not a universal property of Noul and should not be copied between different questions or model versions.</p>
+<h4 class="mt-5">Check calibration and drift separately</h4>
+<p>Discrimination and calibration are different. A model can rank positive examples above negative examples while its numerical probabilities are systematically too high or too low. Calibration asks whether examples assigned a given probability band are positive at roughly the corresponding frequency. With a small evaluation set, calibration estimates are noisy, so use sensible bins and show counts. Avoid presenting a smooth calibration curve as meaningful when each bin contains only a handful of examples.</p>
+<p>Production traffic can also drift. A new support channel, a new refund policy, a product launch, or a change in customer language may alter the inputs. Monitor the distribution of probabilities, review rates, and confirmed outcomes over time. Do not infer model drift from a single day of traffic. Compare like-for-like slices and keep the question version and resolved model in the telemetry. If the label process changes, record that too; otherwise a change in metrics may reflect new labelling rather than a change in model quality.</p>
+<h4 class="mt-5">Handle missing, invalid, and uncertain outputs</h4>
+<p>Validate the numeric range and the presence of the expected answer key. If the request fails, do not substitute zero. Zero means a successful Noul judgment that the proposition is unlikely; a timeout means no judgment exists. If the response is missing, malformed, or associated with an unexpected model, route it to a service-error path. This prevents an availability incident from silently becoming a surge in negative classifications.</p>
+<p>Use a bounded retry policy only for transient errors. Rate limiting and server errors may be retryable with backoff, but invalid question structure and authentication failures require correction rather than repeated requests. Keep retries visible in metrics and do not log the API key or full customer message. If the review queue is unavailable, fail safely by preserving the request in a durable pending state instead of dropping it or taking the most permissive action.</p>
+<h4 class="mt-5">Keep the application policy explicit</h4>
+<p>The policy function should be small, deterministic, and covered by unit tests. It should receive a validated probability and return a named route, not perform a payment or update a customer record itself. The caller then verifies authorization, loads authoritative order state, and decides whether the route is eligible for an action. This layered design means a model update can change the probability distribution without silently changing business permissions.</p>
+<p>Document the threshold rationale and owner of the policy. If a business team changes what counts as a refund request, update the criteria and labels together. If the legal or operational meaning of a route changes, the model question may not need to change, but the policy tests certainly do. Treat the definition as an application contract with review history rather than a sentence buried in an API call.</p>
+<h4 class="mt-5">A practical test matrix</h4>
+<p>Test the classifier at values below, exactly on, and above each threshold. Test 0 and 1, reject values outside the valid range, and ensure that a missing response is not mapped to a negative answer. Add cases for the examples that produced false positives and false negatives in evaluation. When thresholds are configuration, validate them at startup and ensure the positive threshold is greater than the negative threshold. A configuration error should fail deployment rather than produce an undefined review band.</p>
+<p>For integration tests, mock the client at the adapter boundary and return representative typed Noul answers. Keep a separate opt-in live test that uses a controlled synthetic request and an authorized key. The live test is not a unit test: it depends on network availability, provider behaviour, account limits, and cost. Never run it as part of an ordinary offline test suite or print credentials in test output.</p>
+<h4 class="mt-5">When Noul is the wrong primitive</h4>
+<p>Use Noul for a single yes/no proposition. If the task is to select one queue from a fixed set, Choice is clearer. If the task is to place an item on an ordered severity scale, Score preserves the levels and returns a position across them. A series of separate Noul questions can be appropriate when each proposition has independent meaning, but it can become awkward when the answer is inherently one of several mutually exclusive categories. Choose the primitive based on the shape of the decision, not on which API call is shortest.</p>
+
+
+<h4 class="mt-5">References and next step</h4><ul><li><a href="https://docs.typesafe.ai/primitives/noul" target="_blank" rel="noopener noreferrer">Noul</a></li><li><a href="https://docs.typesafe.ai/confidence" target="_blank" rel="noopener noreferrer">Confidence</a></li><li><a href="https://docs.typesafe.ai/models" target="_blank" rel="noopener noreferrer">Models</a></li></ul><p>Continue with <a href="Jev_Part4_Score.html">Score in Practice: Rating Ticket Severity with Jev</a>. The series overview links all eleven installments and provides the complete learning path.</p>
 </div>
 <footer class="bg-light py-4 mt-5 border-top"><div class="container text-center"><p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p><p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script><script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script><script src="../data/blog-post.js?v=1.0.0"></script>
