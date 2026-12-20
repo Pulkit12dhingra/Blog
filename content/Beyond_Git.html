@@ -85,6 +85,40 @@
   <p>Now consider a team that delegates three assignments to coding agents. One agent repairs a bug, another adds regression tests, and a third updates documentation. They may begin simultaneously, generate multiple revisions, run tests, and request feedback before a human has reviewed the first result. Each agent needs a reliable view of the codebase, and the integration process must still preserve the work that was already correct.</p>
   <p>We do not need to abandon Git simply because the contributors have changed. But the pattern raises a useful question: what happens when source control becomes infrastructure for thousands of short-lived automated workers? In this article we start with capabilities already available in Git, examine how Anthropic approached that question with Scion, and explore a different everyday workflow using Jujutsu.</p>
 
+  <style>
+      .bsba-video-section { margin: 1.75rem 0 2rem; }
+      .bsba-video-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        background: #07111f;
+      }
+      .bsba-video-frame iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .bsba-video-note { margin-top: 0.65rem; font-size: 0.9rem; }
+    </style>
+    <section class="bsba-video-section" aria-labelledby="bsba-video-heading">
+      <h4 id="bsba-video-heading" class="mt-4">Watch the Video Lesson</h4>
+      <div class="bsba-video-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/nrmQEH6np7Y"
+          title="Beyond Git | Source Control for AI Coding Agents (Scion, Worktrees &amp; Jujutsu)"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+    </section>
+
   <h4 class="mt-4">1. What Git already solves</h4>
   <p>Git is a distributed version control system. A commit identifies a version of a project's files and its relationship to earlier commits. A branch is a movable reference to a commit, not a physical copy of the project. A remote repository allows contributors to exchange their history. GitHub, by contrast, is a hosting and collaboration platform that provides features such as pull requests, issues, review and automated workflows.</p>
   <p>In a conventional checkout, the working directory contains the files we are editing. If two agents operate in that same directory, they can overwrite each other's files, interfere with commands that switch branches, or accidentally include another agent's edits in a commit. Creating a fresh clone for each agent solves the overlapping directory problem, but may duplicate repository data.</p>
