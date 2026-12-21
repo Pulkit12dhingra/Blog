@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_Java_2x_Graph_Workflows.html" />
+  <meta name="description" content="Build typed graph workflows with Google ADK for Java 2.0.1: compose agents, tools and Java functions, route work, add resilience, and migrate safely." />
+  <title>Google ADK for Java 2.0: Typed Graph Workflows and Production Patterns | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+  <meta property="og:title" content="Google ADK for Java 2.0: Typed Graph Workflows and Production Patterns" />
+  <meta property="og:description" content="A practical guide to typed Java workflow nodes, graph routing, parallel execution, retries, resumability and migration in Google ADK 2.0.1." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_Java_2x_Graph_Workflows.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Google ADK for Java 2.0: Typed Graph Workflows and Production Patterns" />
+  <meta name="twitter:description" content="Compose Java functions, agents and tools into typed ADK graph workflows with explicit routing and resilience." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Google ADK for Java 2.0: Typed Graph Workflows and Production Patterns</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <div class="alert alert-secondary small"><strong>Version scope:</strong> examples target Google ADK for Java 2.0.1, released 18 December 2026, and Java 17+. The 2.0.1 release is a bug-fix release on top of the 2.0 graph-workflow API.</div>
+
+  <p>Java teams building agent applications often reach a point where a single conversational agent is no longer a useful description of the system. A request may need deterministic validation, a model-assisted decision, a call to an existing business service, parallel checks, and a final response. Putting every step inside one large prompt makes the control flow difficult to inspect. Splitting everything into separate agents can be equally awkward when some steps are ordinary Java code and must always run in a known order.</p>
+
+  <p>Google Agent Development Kit (ADK) for Java 2.0 addresses that problem with a graph workflow runtime. It lets an application compose LLM agents, typed Java functions, tools, and nested workflows as nodes connected by explicit edges. The model can still contribute decisions, but the application owns the graph, the contracts between steps, and the points where execution may pause or retry.</p>
+
+  <p>This article focuses on the Java API rather than repeating the Python graph concepts covered in the <a href="Google_ADK_2x_Graph_Workflows.html">ADK graph-workflows guide</a>. We will build a small typed pipeline, examine branching and fan-out, and then look at the operational details that matter when a workflow runs inside a JVM service.</p>
+
+  <h4 class="mt-4">1. What changed in ADK for Java 2.0</h4>
+  <p>ADK Java 2.0 makes the workflow graph a first-class application root. A <code>Workflow</code> is itself a <code>Node</code>, and agents can also participate as nodes. A graph can therefore combine several kinds of work without forcing every component into the same abstraction. A deterministic function can validate an order, an agent can interpret an ambiguous description, and an ADK tool can call a service that already exists in the application.</p>
+  <p>The most useful change for Java developers is typed data flow. A function node declares the type it accepts and the type it returns. Standard Java classes and records can describe those values; Jackson <code>TypeReference</code> supports generic structures where a plain <code>Class</code> cannot express the full type. When a workflow is built, ADK checks graph structure and compatible edge ports. That moves some wiring errors from the first live request to application construction.</p>
+  <p>This is not a replacement for Java's type system or for domain validation. A type such as <code>OrderRequest</code> says what shape a value should have; it does not prove that the customer is authorized to place the order or that inventory is available. Keep those business checks in deterministic nodes and service boundaries. The model should not be the authority that decides whether a sensitive operation is permitted.</p>
+
+
+  <h4 class="mt-4">2. Prerequisites and dependency setup</h4>
+  <p><strong>Required prerequisites:</strong> Java 17 or newer, basic familiarity with Maven, Java records and functional interfaces, and an understanding of how your application creates ADK sessions. The code below uses the core ADK dependency and does not require a model credential because the first workflow is deterministic.</p>
+  <p><strong>Optional further reading:</strong> the existing <a href="Google_ADK_2x_Overview.html">ADK 2.x architecture and migration overview</a> introduces the shared runtime, while the <a href="Google_ADK_2x_State_Sessions_Memory.html">sessions and state guide</a> explains session persistence and state scopes.</p>
+  <p>Pin the dependency version rather than relying on a floating version. ADK Java 2.0.0 introduced graph workflows on 11 December 2026. Version 2.0.1 followed on 18 December with fixes covering session event tracking, SQLite migration concurrency, logging redaction, and model-stream handling. The following Maven dependency uses that published release. Add the optional development UI only when you need its local graph visualisation.</p>
+  <pre><code class="language-xml">&lt;dependencies&gt;
+  &lt;dependency&gt;
+    &lt;groupId&gt;com.google.adk&lt;/groupId&gt;
+    &lt;artifactId&gt;google-adk&lt;/artifactId&gt;
+    &lt;version&gt;2.0.1&lt;/version&gt;
+  &lt;/dependency&gt;
+
+  &lt;!-- Optional: local development UI and workflow graph view --&gt;
+  &lt;dependency&gt;
+    &lt;groupId&gt;com.google.adk&lt;/groupId&gt;
+    &lt;artifactId&gt;google-adk-dev&lt;/artifactId&gt;
+    &lt;version&gt;2.0.1&lt;/version&gt;
+  &lt;/dependency&gt;
+&lt;/dependencies&gt;</code></pre>
+  <p>The core dependency supplies the workflow, agent, tool, session and runner APIs. The development UI is a separate optional dependency, not a production requirement. Keep the runtime and Dev UI versions aligned so that the UI understands the graph representation emitted by the runtime. The exact transitive dependency graph is controlled by your Maven resolution; commit the project's dependency lock or dependency-management policy where your build uses one.</p>
+
+  <h4 class="mt-4">3. Build a typed pipeline with FunctionNodes</h4>
+  <p>A useful first workflow does not need a model. Consider a support request that must be normalised, assigned to a queue, and rendered as a short response. These steps are deterministic and should be testable without network calls. Each step can be represented by a Java method, then adapted to a workflow node with <code>FunctionNodes.of</code>.</p>
+  <p>The example uses a record to make the hand-off explicit. The first function receives the incoming text. The second returns a typed <code>TriageResult</code>. The last function turns that result into a user-facing string. The <code>Context</code> parameter is supplied by ADK and is available when a node needs session state, invocation metadata, or to emit events; this small example does not need to write state.</p>
+  <pre><code class="language-java">import com.google.adk.agents.Context;
+import com.google.adk.apps.App;
+import com.google.adk.runner.Runner;
+import com.google.adk.workflow.FunctionNodes;
+import com.google.adk.workflow.Node;
+import com.google.adk.workflow.Workflow;
+import com.google.genai.types.Content;
+import com.google.genai.types.Part;
+
+record TriageResult(String queue, String message) {}
+
+public final class SupportWorkflow {
+  static String normalize(Context context, String raw) {
+    return raw == null ? "" : raw.strip();
+  }
+
+  static TriageResult triage(Context context, String message) {
+    String lower = message.toLowerCase(java.util.Locale.ROOT);
+    String queue = lower.contains("invoice") ? "billing"
+        : lower.contains("error") || lower.contains("outage")
+            ? "engineering" : "general";
+    return new TriageResult(queue, message);
+  }
+
+  static String render(Context context, TriageResult result) {
+    return "Queued for " + result.queue() + ": " + result.message();
+  }
+
+  static Workflow createWorkflow() {
+    Node normalize = FunctionNodes.of(
+        "normalize", String.class, String.class,
+        SupportWorkflow::normalize);
+    Node triage = FunctionNodes.of(
+        "triage", String.class, TriageResult.class,
+        SupportWorkflow::triage);
+    Node render = FunctionNodes.of(
+        "render", TriageResult.class, String.class,
+        SupportWorkflow::render);
+
+    return Workflow.builder()
+        .name("support_triage")
+        .edges(g -> g.fromStart().chain(normalize, triage, render))
+        .build();
+  }
+
+  public static void main(String[] args) {
+    runOnce();
+  }
+
+  static void runOnce() {
+    App app = App.builder()
+        .name("support_triage")
+        .rootNode(createWorkflow())
+        .build();
+    Runner runner = Runner.builder().app(app).build();
+    String userId = "demo-user";
+    String sessionId = runner.sessionService()
+        .createSession(app.name(), userId).blockingGet().id();
+
+    runner.runAsync(userId, sessionId,
+        Content.fromParts(Part.fromText("The invoice page shows an error.")))
+        .blockingForEach(event -> {
+          String text = event.stringifyContent();
+          if (!text.isBlank()) System.out.println(text);
+        });
+  }
+}</code></pre>
+  <p>The three <code>FunctionNodes.of</code> calls declare input and output types in the same order as the method reference. The graph's edge chain then expresses the dependency: <code>triage</code> cannot run until <code>normalize</code> produces a string, and <code>render</code> receives the record returned by <code>triage</code>. The workflow builder can validate these port connections before a request is submitted.</p>
+  <p>The example's classification is deliberately simple and deterministic. It demonstrates typed composition, not a recommended production ticket classifier. In a real service, replace the substring rules with domain logic or a model-backed classifier, then validate the resulting route against a finite set of supported outcomes. The downstream action should still enforce authorization independently.</p>
+  <p>The runner creates a session before invoking the workflow. That is important even for a short example: ADK events and workflow progress are associated with a session. In a server application, the session service should be configured for the application's durability and isolation requirements rather than relying on a process-local in-memory store by default.</p>
+
+  <h4 class="mt-4">4. Add model-assisted routing without giving up control</h4>
+  <p>Some routing decisions are difficult to express as simple deterministic rules. ADK Java provides <code>ClassifierNode</code> for this case. A classifier asks a typed question and chooses among declared answers. A <code>Question.Choice</code> is useful when the output must be one of a fixed set of labels; a <code>Question.Binary</code> is useful when the workflow needs a thresholded yes/no decision.</p>
+  <p>The official support-triage sample builds an <code>LlmClassifier</code>, then creates a choice classifier with billing, technical and general criteria. A second binary classifier asks whether a technical issue blocks production and uses a probability threshold of 0.7. The graph maps each declared answer to a specific node. This is safer than asking an agent to produce an arbitrary sentence and then parsing that sentence into a route: the set of allowed outcomes is visible in the workflow definition.</p>
+  <p>When you use this pattern, treat the classifier output as a routing signal, not as authorization. A model can misclassify a request, and a high probability is not proof that a side effect is safe. Keep the route table complete, include a conservative fallback where the graph API supports one, and make sensitive operations pass through a deterministic policy node or an authenticated approval boundary before execution.</p>
+
+
+  <h4 class="mt-4">5. Parallel branches, joins and nested workflows</h4>
+  <p>Graph workflows become especially useful when independent checks can run concurrently. An order pipeline might validate an address, inspect stock, and calculate a risk score. Those operations do not need to wait for one another, but a later decision may require all three results. ADK supports fan-out from a node and a <code>JoinNode</code> barrier that waits for the incoming branches before the graph continues.</p>
+
+  <p>Parallelism is not automatically a performance win. Branches compete for executor threads, database connections, provider quotas and downstream capacity. Bound concurrency at the application and dependency layers. A join also changes failure semantics: if one required branch fails, the combined decision may not be safe to make. Define whether a branch failure should fail the workflow, use an explicit degraded path, or request operator review. Do not silently treat a missing risk result as a low-risk result.</p>
+
+
+  <h4 class="mt-4">6. Retries, timeouts and resumable human input</h4>
+  <p>ADK Java 2.0 exposes node-level configuration through <code>NodeConfig</code>. A node can have a timeout and an exponential-backoff <code>RetryConfig</code>. This is useful for transient failures in a read-only service call, but retries should be narrow. Retry network timeouts and temporary connection failures only when the operation is safe to repeat. A timeout does not prove that a remote write did not complete; the server may have committed the change before the response was lost.</p>
+  <p>For side effects, use an application-level idempotency key and a durable operation record. On retry, the service should either return the existing result for the same operation or reject a duplicate key with a different payload. The retry configuration controls attempts; it does not create an exactly-once transaction across the workflow and a remote service. The existing <a href="Google_ADK_2x_Human_Approval_Resilience.html">ADK approval and resilience guide</a> discusses these boundaries in more detail.</p>
+  <p>Human input is another workflow boundary. <code>FunctionNodes.requestInput(...)</code> can pause a node and wait for a person to approve, reject, or provide feedback. ADK rebuilds workflow progress from session events when the run resumes. That makes the interaction part of the workflow lifecycle rather than an unrelated web form, but it does not authenticate the reviewer. Your application must bind the response to an authenticated identity, verify that the person is allowed to approve the action, and preserve the exact request being approved.</p>
+
+
+  <h4 class="mt-4">7. Migration and security checks for Java 2.0</h4>
+  <p>Agent-rooted applications that use the established <code>rootAgent</code> entry point can generally continue to run. Move to <code>rootNode</code> when the root is a graph workflow or when an agent tree uses explicit agent modes. Review the 2.0 migration notes rather than assuming that a dependency bump is behaviour-neutral: the release tightened several security defaults.</p>
+  <p>First, file URIs from callers and remote agents are no longer passed to the model by default. They are converted to text placeholders unless the application explicitly allows trusted URI prefixes through <code>FileUriPolicy</code>. Second, <code>ContainerCodeExecutor</code> now uses a fresh hardened container by default, with no network access, a read-only root filesystem and resource limits. Third, YAML <code>config_path</code> values must remain within the parent agent directory; absolute paths and escaping symlinks are rejected. The development server also confines compiled agent loading to the configured source directory by default.</p>
+  <p>These changes are safer defaults, not a complete application security model. A trusted URI prefix can still point to content that should not be sent to a model. A code-execution container is not a replacement for reviewing the code and its inputs. A valid YAML path does not prove that the referenced configuration is trustworthy. Define the data classification, tool permissions and trust boundaries at the application layer, and do not allow model-generated text to widen them.</p>
+  <p>Before migrating, search for code that relies on the old file-URI behaviour, unrestricted code execution, or absolute YAML paths. Replace paths with relative references inside the agent directory. If an integration genuinely needs network access from a code executor, make that an explicit, reviewed configuration decision and apply an egress policy outside the model's control. Keep credentials in the runtime's secret-management system, never in source files or prompts.</p>
+
+  <h4 class="mt-4">8. Observability and testing strategy</h4>
+  <p>ADK's development UI can render workflow graphs, which is useful for checking that the built graph matches the design. OpenTelemetry tracing adds spans for workflow invocation, individual nodes and model calls. Those boundaries help answer practical questions: which node consumed time, whether a branch retried, where a pause occurred, and which model call contributed to the final response.</p>
+  <p>Keep traces useful without turning them into a second copy of user data. Record node names, durations, attempt counts, status codes and correlation identifiers. Avoid logging full prompts, tool arguments, document contents or personal identifiers unless a specific, approved diagnostic requirement exists. Redact provider errors before forwarding them to general application logs.</p>
+  <p>Test deterministic function nodes with ordinary unit tests and fake dependencies. Test graph construction separately so incompatible ports and missing route targets are caught before a request reaches the model. For classifier nodes, use a labelled evaluation set and measure confusion between routes rather than relying on a few manually selected prompts. Test threshold boundaries and an unknown or low-confidence outcome. For parallel branches, test both successful joins and one-branch failures. For pauses, test approval, rejection, invalid reviewer identity, restart and resume.</p>
+
+
+  <h4 class="mt-4">9. When Java graph workflows are a good fit</h4>
+  <p>Use a graph when the process has meaningful typed stages, explicit dependencies, conditional branches, or parallel work that must converge. It is particularly useful when the surrounding application already has Java services and domain records that should remain the source of truth. Keep a simple agent root when the task is genuinely conversational and the model is expected to choose its next tool dynamically. The graph should make the control flow clearer, not add ceremony to a two-step prompt.</p>
+
+  <p>The main design principle is to keep authority and uncertainty in the right place. Use Java functions for deterministic policy and data validation. Use agents for language tasks where model reasoning adds value. Use classifiers for constrained routing. Use joins for explicit synchronization. Use durable session events for resume. Use application-owned idempotency and authorization for side effects. The graph then becomes an inspectable orchestration layer rather than a prompt that happens to contain a workflow description.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>ADK for Java 2.0 brings graph-based orchestration to the JVM while retaining the familiar App, Runner and event lifecycle. Typed function nodes make Java code a natural part of the graph, and the workflow builder provides explicit sequencing, routing, parallelism and joins. The reliability features are useful when they are paired with durable session storage, bounded retries, idempotency and authenticated human approval.</p>
+  <p>Start with a deterministic graph and verify its typed contracts. Add model-assisted routing only where it improves the decision, and keep sensitive operations behind deterministic policy checks. Then add parallelism, retries and resumability only when the workflow's failure semantics are understood and tested.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://developers.googleblog.com/announcing-adk-for-java-20-graph-based-workflows-for-production-jvm-agents/" target="_blank" rel="noopener noreferrer">Google Developers Blog: Announcing ADK for Java 2.0 (16 December 2026)</a></li>
+    <li><a href="https://github.com/google/adk-java/releases" target="_blank" rel="noopener noreferrer">Google ADK for Java releases and 2.0.1 changelog (18 December 2026)</a></li>
+    <li><a href="https://github.com/google/adk-java/blob/main/README.md" target="_blank" rel="noopener noreferrer">Google ADK for Java README and dependency coordinates</a></li>
+    <li><a href="https://github.com/google/adk-java/blob/main/examples/workflows/ClassifierNodeWorkflow.java" target="_blank" rel="noopener noreferrer">Official Java ClassifierNode workflow sample</a></li>
+    <li><a href="https://adk.dev/2.0/adk-java/" target="_blank" rel="noopener noreferrer">ADK for Java 2.0 documentation</a></li>
+    <li><a href="https://adk.dev/graphs/" target="_blank" rel="noopener noreferrer">ADK graph workflows documentation</a></li>
+  </ul>
+</div>
+
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
