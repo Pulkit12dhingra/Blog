@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_315_Frozendict.html" />
+  <meta name="description" content="Learn how Python 3.15 frozendict provides shallowly immutable mappings, when hashing and caching are safe, and how it differs from dict and MappingProxyType." />
+  <title>Python 3.15 frozendict: Immutable Mappings, Hashing, and API Boundaries | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <meta property="og:title" content="Python 3.15 frozendict: Immutable Mappings, Hashing, and API Boundaries" />
+  <meta property="og:description" content="Use Python 3.15's built-in frozendict for immutable configuration, hashable cache keys and safer mapping contracts—without confusing shallow immutability with deep freezing." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_315_Frozendict.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python 3.15 frozendict: Immutable Mappings, Hashing, and API Boundaries" />
+  <meta name="twitter:description" content="Understand Python 3.15 frozendict construction, hashing, shallow immutability, mapping compatibility and practical API design." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-0">Python 3.15 frozendict: Immutable Mappings, Hashing, and API Boundaries</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+
+  <p>Python dictionaries are convenient because they are mutable. A caller can add a key, replace a value, or remove an entry without rebuilding the mapping. That flexibility becomes a liability when a dictionary represents a shared configuration, a cache key, a policy table, or a value that should remain stable after it crosses an API boundary. A function may receive a dictionary and assume it will not change, while another part of the program still holds a reference and can mutate it. The resulting behaviour depends on ownership conventions that the type itself does not enforce.</p>
+  <p>CPython 3.15 adds <code>frozendict</code>, a built-in immutable mapping type specified by <a href="https://peps.python.org/pep-0814/" target="_blank" rel="noopener noreferrer">PEP 814</a>. It provides a dictionary-like read interface without dictionary mutation methods. When every key and value is hashable, the mapping is hashable too, which makes it useful in sets, as a key in another mapping, and as an argument to memoized functions. The important qualification is that <code>frozendict</code> is shallowly immutable: it prevents replacing its entries, but it does not recursively freeze objects stored as values. This guide explains the contract, practical uses, migration concerns and the limits that matter in real applications.</p>
+
+  <h4 class="mt-4">Prerequisites and version scope</h4>
+  <ul>
+    <li><strong>Required:</strong> Python mapping and dictionary fundamentals, functions, type annotations and basic exception handling.</li>
+    <li><strong>Required:</strong> CPython 3.15 for the built-in <code>frozendict</code> type shown here. Earlier Python versions do not provide this constructor.</li>
+    <li><strong>Optional further reading:</strong> <a href="./Python_Setup.html">setting up Python environments</a>, <a href="./Pyproject_TOML_Guide.html">project configuration with pyproject.toml</a>, and <a href="./Python_Threading.html">Python threading and shared-state behaviour</a>.</li>
+  </ul>
+  <p>The examples use only the standard library and target Python 3.15. The new type is not a subclass of <code>dict</code>; it implements the mapping protocol directly. That distinction affects type checks, extension code and libraries that assume every mapping is a dictionary.</p>
+
+  <h4 class="mt-4">1. Why an immutable mapping is useful</h4>
+  <p>A read-only convention is not the same as an immutable value. Consider a module-level dictionary used to describe supported report formats. Any code that imports the module can still mutate the dictionary unless the application carefully controls every reference. A function that stores a caller-owned dictionary also has no guarantee that the contents remain stable after the call. Defensive copying can reduce the risk, but it creates another object and still leaves the copy mutable.</p>
+  <p>Immutable mappings make the contract explicit. A function can accept a mapping whose entries cannot be reassigned, and a configuration object can be safely shared by code that promises not to mutate its contained values. The same property is valuable in concurrent code: readers do not need a lock merely to protect the mapping structure from another thread changing a key or value reference. This is a guarantee about the mapping's structure, not a guarantee that nested objects are safe to share.</p>
+  <p>Before Python 3.15, developers often used <code>types.MappingProxyType</code>, third-party frozen mapping packages, tuples of pairs, or private copies. Each approach has a different contract. A mapping proxy is a dynamic read-only view of an underlying dictionary, so changes to that dictionary remain visible. A tuple of pairs is immutable but does not provide the normal mapping interface or efficient key lookup. The new built-in gives the standard library and application code a concrete immutable mapping value.</p>
+
+  <h4 class="mt-4">2. Construction and the mapping interface</h4>
+  <p><code>frozendict</code> accepts the familiar dictionary construction shapes: keyword arguments, a mapping, or an iterable of key-value pairs. It can also combine a mapping with keyword arguments. Construction copies the mapping entries into a new object; it does not keep a live view of the original dictionary. The copy is shallow, so the keys and values themselves are the same objects unless the caller created new ones.</p>
+  <pre><code class="language-python">from collections.abc import Mapping
+
+source = {"region": "west", "retries": 3}
+settings = frozendict(source, timeout=2.5)
+
+source["retries"] = 99
+assert settings["retries"] == 3
+assert isinstance(settings, Mapping)
+assert not isinstance(settings, dict)
+
+print(dict(settings))
+# {'region': 'west', 'retries': 3, 'timeout': 2.5}</code></pre>
+  <p>The example shows two useful properties. First, later changes to <code>source</code> do not replace entries in <code>settings</code>. Second, the right abstraction for a read-only consumer is usually <code>collections.abc.Mapping</code>, not <code>dict</code>. Code that uses <code>isinstance(value, dict)</code> as a proxy for “supports key lookup” is too narrow for this new type and for other mapping implementations.</p>
+  <p>Iteration preserves insertion order, just as it does for dictionaries. Equality, however, is based on mapping contents rather than order. Two <code>frozendict</code> instances with the same key-value pairs compare equal even when constructed in a different order. They can also compare equal to an ordinary dictionary with the same entries. The constructor validates keys using the normal hashability requirements for dictionary keys; values may be arbitrary objects.</p>
+
+  <h4 class="mt-4">3. Hashing and cache keys</h4>
+  <p>The most useful difference from a normal dictionary is conditional hashability. A <code>frozendict</code> can be hashed when all of its keys and values are hashable. This means an immutable mapping can become a cache key or a member of a set. A dictionary cannot serve that role because its contents can change after insertion, which would make a stable hash contract impossible.</p>
+  <p>For example, a function that derives a display label from a fixed set of options can use <code>functools.lru_cache</code>. The caller passes a <code>frozendict</code> rather than a mutable dictionary, so the cache key is stable for the lifetime of the entry:</p>
+  <pre><code class="language-python">from functools import lru_cache
+
+@lru_cache(maxsize=128)
+def format_label(options: frozendict[str, str]) -> str:
+    return f"{options['theme']}:{options['density']}"
+
+compact = frozendict(theme="dark", density="compact")
+spacious = frozendict(theme="dark", density="spacious")
+
+assert format_label(compact) == "dark:compact"
+assert format_label(spacious) == "dark:spacious"
+assert format_label.cache_info().misses == 2
+assert format_label(compact) == "dark:compact"
+assert format_label.cache_info().hits == 1</code></pre>
+  <p>The function annotation communicates the expected key type, and the cache can safely use the mapping's hash. This does not mean every <code>frozendict</code> is hashable. If a value is a list or another unhashable object, calling <code>hash()</code> raises <code>TypeError</code>. A mapping can therefore be immutable at the top level without being suitable as a hash key.</p>
+  <p>Hash equality follows mapping equality rather than insertion order. Applications should not persist hash values or use them as cross-process identifiers: Python's hash values are not a stable serialization format. If a cache must survive process restarts, derive a canonical representation and a cryptographic digest using an explicitly defined encoding instead of relying on <code>hash()</code>.</p>
+
+  <h4 class="mt-4">4. Shallow immutability is not deep freezing</h4>
+  <p>The word “immutable” can suggest that the entire object graph is frozen. That is not what <code>frozendict</code> promises. It prevents adding, removing or replacing mapping entries, but a value can still be a mutable list, dictionary or custom object. The reference stored in the mapping cannot be replaced, while the object reached through that reference may still change.</p>
+  <pre><code class="language-python">profile = frozendict(
+    name="sample",
+    flags=["preview"],
+)
+
+profile["name"] = "changed"  # TypeError
+profile["flags"].append("beta")
+
+assert profile["flags"] == ["preview", "beta"]
+try:
+    hash(profile)
+except TypeError:
+    print("Nested list makes this mapping unhashable")</code></pre>
+  <p>This distinction is central to API design. If the requirement is only “callers must not replace configuration entries”, a shallow immutable mapping may be sufficient. If the requirement is “no state reachable from this value may change”, the application needs a deeper data model: immutable nested values, defensive copies, frozen domain objects, or a validation layer that rejects mutable members. Converting a nested dictionary to <code>frozendict</code> does not automatically convert lists to tuples or recursively freeze arbitrary objects.</p>
+  <p>Sharing a <code>frozendict</code> between threads is safe for its mapping structure, provided the values are not concurrently mutated. That is not a universal thread-safety guarantee for the objects it contains. A frozen outer mapping that contains a mutable list still needs synchronization around that list if multiple threads access it.</p>
+
+  <h4 class="mt-4">5. Updates create new values</h4>
+  <p>There are no in-place mutation methods such as <code>update()</code>, <code>pop()</code> or <code>clear()</code>. The mapping union operator provides a convenient way to derive a new value from existing entries. The right-hand mapping wins when both sides contain the same key. The augmented assignment operator <code>|=</code> also produces a new <code>frozendict</code>; it does not mutate the object previously referenced by the variable.</p>
+  <pre><code class="language-python">base = frozendict(timeout=5, retries=2)
+shared_reference = base
+
+base |= {"retries": 4, "region": "west"}
+
+assert shared_reference == frozendict(timeout=5, retries=2)
+assert base == frozendict(timeout=5, retries=4, region="west")
+assert base is not shared_reference</code></pre>
+  <p>This is useful when building layered configuration. A default mapping can be shared, and a request-specific mapping can be derived without modifying the default. The operation creates a new mapping, so it should not be mistaken for a constant-time persistent data structure. PEP 814 describes construction from an existing mapping as an O(n) shallow copy. For very large mappings with frequent updates, benchmark the workload and consider a data structure designed for persistent updates.</p>
+  <p>Because <code>|=</code> rebinds the local name, code that holds another reference continues to see the original object. This is a useful property, but it can surprise readers who associate augmented assignment with mutation. Prefer a direct expression such as <code>updated = defaults | overrides</code> when the intent is to create a distinct configuration value.</p>
+
+  <h4 class="mt-4">6. Choosing between dict, MappingProxyType and frozendict</h4>
+  <p>These types solve related but different problems. A mutable <code>dict</code> is still the right choice when the program needs to build or update a mapping. <code>MappingProxyType</code> is useful when a live read-only view of a dictionary is intentional—for example, exposing a registry while allowing a private owner to update it. <code>frozendict</code> is appropriate when the API should receive a snapshot value that cannot have its entries changed after construction.</p>
+  <div class="table-responsive">
+    <table class="table table-bordered table-sm">
+      <thead><tr><th>Type</th><th>Mutation model</th><th>Hashable</th><th>Best fit</th></tr></thead>
+      <tbody>
+        <tr><td><code>dict</code></td><td>Mutable in place</td><td>No</td><td>Building and updating data</td></tr>
+        <tr><td><code>MappingProxyType</code></td><td>Read-only live view of a backing mapping</td><td>No</td><td>Expose a changing registry without granting mutation methods</td></tr>
+        <tr><td><code>frozendict</code></td><td>Immutable mapping snapshot; derive a new value for updates</td><td>When all keys and values are hashable</td><td>Stable configuration values and cache keys</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Do not replace every dictionary with <code>frozendict</code>. A type that is immutable is not automatically a better type for every workload. If a function is expected to mutate a mapping, accept a mutable mapping or return a new mapping explicitly. If it only reads, annotate against <code>Mapping[K, V]</code> where practical; this keeps the interface open to dictionaries, frozen dictionaries and custom mapping implementations.</p>
+
+  <h4 class="mt-4">7. Serialization and compatibility</h4>
+  <p>Python 3.15 updates several standard-library modules to accept <code>frozendict</code>, including <code>copy</code>, <code>json</code>, <code>marshal</code>, <code>pickle</code>, <code>pprint</code> and <code>xml.etree.ElementTree</code>. The exact behaviour still depends on the module's purpose: for example, <code>plistlib</code> support is for serialization. Do not infer that every third-party library that accepts a dictionary will automatically accept a <code>frozendict</code>.</p>
+  <p>The most important compatibility point is that the type does not inherit from <code>dict</code>. A library that performs a strict dictionary type check may reject it even though it supports the mapping protocol. Prefer protocol-based checks such as <code>isinstance(value, Mapping)</code> when the implementation only needs mapping operations. If an external API specifically requires a real dictionary, convert at that boundary with <code>dict(value)</code> and make the copy explicit.</p>
+  <p>Pickle support is useful for Python object transport, but pickle is not a safe interchange format for untrusted input. Never unpickle data from a user-controlled source. For JSON or other cross-language formats, validate the resulting data and document whether nested values are copied, normalised or preserved. A <code>frozendict</code> is a Python object contract, not a substitute for a wire schema.</p>
+
+  <h4 class="mt-4">8. Copying, defaults and operational trade-offs</h4>
+  <p>A shallow <code>copy()</code> of a <code>frozendict</code> can return the same object in CPython because the mapping cannot be modified. A deep copy is different: it recursively copies values where the objects support that operation. The distinction matters when a mapping contains mutable values. Deep copying may be expensive, may fail for some objects, and may not be appropriate for values that represent external resources.</p>
+  <p>Immutable mappings can also be useful as function defaults. A shared default <code>frozendict</code> avoids the familiar mutable-default problem because callers cannot add or remove mapping entries. Still, do not store mutable nested values in a default mapping if the function assumes the whole configuration is stable. Immutability at one layer does not make a nested object safe to share.</p>
+  <p>There are also practical costs. Creating a <code>frozendict</code> from a dictionary copies its entries, and deriving a new one with a union creates another mapping. Hashing requires hashable keys and values and may add work the first time a hash is needed. These costs are usually reasonable for configuration-sized mappings, but they should be measured before using the type for large, frequently rebuilt structures. It is a semantic tool first, not a blanket performance optimisation.</p>
+
+  <h4 class="mt-4">9. Testing the contract</h4>
+  <p>Tests should verify the guarantees the application relies on, rather than only checking that the constructor succeeds. For a configuration object, test that mutation methods are unavailable, that later changes to the source dictionary do not affect the constructed mapping, and that nested mutable values are either rejected or handled intentionally. If the mapping is used as a cache key, test both cache hits and the expected <code>TypeError</code> for unhashable values.</p>
+  <p>Compatibility tests should exercise the actual consumers. A type annotation that accepts <code>Mapping</code> does not prove that a third-party dependency does the same internally. Test serialization, validation, plugin registration and any C-extension boundary that receives the object. If the application supports Python versions before 3.15, keep a compatibility representation or a version-specific adapter rather than importing the new built-in unconditionally. The fallback should have a clearly documented contract; a mapping proxy is not identical to a frozen snapshot.</p>
+  <p>Finally, test the depth of the immutability you need. If configuration values must be deeply immutable, a test should attempt to mutate a nested object and verify that the domain layer prevents it. This is not a responsibility that <code>frozendict</code> can fulfil on its own. A precise test makes the boundary visible to future maintainers.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>Python 3.15's <code>frozendict</code> gives applications a standard immutable mapping with familiar lookup and iteration behaviour. It is especially useful for stable configuration snapshots, mapping-oriented APIs and cache keys whose entries are all hashable. Its design deliberately differs from <code>dict</code>: it is not a dictionary subclass, mutation-style methods are absent, and updates create new values. The most important limitation is shallow immutability. Choose the type when a stable mapping structure is the contract you need, use <code>Mapping</code> for general read-only interfaces, and model nested state separately when deeper guarantees are required.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://peps.python.org/pep-0814/" target="_blank" rel="noopener noreferrer">PEP 814 — Add frozendict built-in type</a></li>
+    <li><a href="https://docs.python.org/3.15/whatsnew/3.15.html#pep-814-add-frozendict-built-in-type" target="_blank" rel="noopener noreferrer">What’s New in Python 3.15 — PEP 814</a></li>
+    <li><a href="https://docs.python.org/3.15/library/stdtypes.html#mapping-types-dict" target="_blank" rel="noopener noreferrer">Python 3.15 Built-in Types — Mapping types and frozendict</a></li>
+    <li><a href="https://docs.python.org/3.15/library/functools.html#functools.lru_cache" target="_blank" rel="noopener noreferrer">Python 3.15 functools — lru_cache</a></li>
+    <li><a href="https://docs.python.org/3.15/library/types.html#types.MappingProxyType" target="_blank" rel="noopener noreferrer">Python 3.15 types — MappingProxyType</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+</body>
+</html>
