@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Graph_Workflows.html" />
-  <meta name="description" content="Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops." />
+  <meta name="description" content="Build deterministic Google ADK 2.x graph workflows with typed nodes, parallel fan-out, bounded loops, and ADK 2.17 multi-question classifier routing." />
   <title>Google ADK 2.x: Building Graph-Based Workflows with Python | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -433,7 +433,91 @@ Refinement passes: 2</code></pre>
     Keep the boundary clear: use the model for interpretation and generation, and use graph edges, typed outputs, and Python logic for deterministic orchestration. Tool calls still need least-privilege permissions, validation, timeouts, and approval controls where they can cause side effects. A graph makes the execution plan explicit; it does not automatically make every tool safe or every model output correct.
   </p>
 
-  <h4 class="mt-4">10. Migrating from the older workflow agents</h4>
+  <h4 class="mt-4">10. Route on several classification questions with ADK 2.17</h4>
+  <p>
+    The graph patterns above use deterministic Python rules for routing. ADK 2.17.0 adds another option for workflows where the input needs semantic interpretation: <code>ClassifierNode</code> can ask several typed questions in one classifier call, then route on one answer or a combination of answers. Chaining three classifier nodes would make three sequential calls; a multi-question node submits the questions together and stores their answers for later nodes.
+  </p>
+  <p>
+    The classifier API is in the experimental <code>google.adk.labs.classifiers</code> package, so pin and verify the ADK version you deploy. The example below targets <code>google-adk==2.17.0</code>. It uses a typed <code>Choice</code> for the department and a <code>Binary</code> question for urgency. The routing function combines both answers and sends a refusal or otherwise unhandled response to a manual-review fallback.
+  </p>
+  <pre><code class="language-python">from google.adk import Context, Workflow
+from google.adk.workflow import DEFAULT_ROUTE, START
+from google.adk.labs.classifiers import (
+    Binary,
+    Choice,
+    ClassifierNode,
+    GeminiDecisionsClassifier,
+    RefusalAnswer,
+)
+
+classifier = GeminiDecisionsClassifier()
+
+questions = {
+    "department": Choice(
+        instructions="Which team should handle this request?",
+        criteria={
+            "billing": "Invoices, payments, or refunds",
+            "technical": "Product bugs, outages, or API failures",
+        },
+    ),
+    "urgent": Binary(
+        instructions="Does this request describe a production outage?",
+    ),
+}
+
+
+def choose_route(response, ctx: Context):
+    department = response.answers["department"]
+    if isinstance(department, RefusalAnswer):
+        return None  # use the DEFAULT_ROUTE edge
+
+    urgency = response.answers["urgent"]
+    if isinstance(urgency, RefusalAnswer):
+        return None
+
+    urgent = urgency.probability >= 0.7
+    if department.choice == "technical" and urgent:
+        return "page_oncall"
+    return department.choice
+
+
+triage = ClassifierNode(
+    name="triage",
+    classifier=classifier,
+    questions=questions,
+    route_fn=choose_route,
+    routes={"billing", "technical", "page_oncall"},
+    answer_key="triage_answers",
+)
+
+# Define billing_agent, technical_agent, page_oncall, and manual_review
+# as ADK nodes or agents before constructing this workflow.
+workflow = Workflow(
+    name="multi_question_triage",
+    edges=[
+        (START, triage),
+        (triage, {
+            "billing": billing_agent,
+            "technical": technical_agent,
+            "page_oncall": page_oncall,
+            DEFAULT_ROUTE: manual_review,
+        }),
+    ],
+)</code></pre>
+  <p>
+    This is a focused graph excerpt: the four destination nodes are application-defined and must be created before the <code>Workflow</code> constructor runs. The classifier receives the same input once and returns named answers in <code>response.answers</code>. <code>route_fn</code> can inspect the complete response and context; the declared <code>routes</code> let graph construction validate the possible route names. Returning <code>None</code> deliberately selects the <code>DEFAULT_ROUTE</code> fallback rather than turning a refusal into an ordinary business decision.
+  </p>
+  <p>
+    The <code>answer_key</code> stores a serializable mapping of all answers in session state, so downstream nodes can inspect the department probabilities and urgency result without repeating classification. If only one question should control the edge, use <code>route_question="department"</code> instead of a custom routing function. A callable <code>questions</code> value can build question labels from the current context—for example, a booking choice drawn from IDs already present in session state—but its possible labels are not known when the graph is built. Supply <code>routes</code> or a fallback edge so the graph can validate the routing contract.
+  </p>
+  <p>
+    A <code>Score</code> question can be included in the batch and saved for later use, but it cannot directly drive <code>route_question</code>; use a <code>route_fn</code> if a score must influence a combined decision. For a binary route, the threshold defaults to <code>0.5</code>. Raising it can make escalation more conservative, but the returned probabilities are model-stated confidence values, not measured frequencies. Tune thresholds against a representative evaluation set and keep a safe fallback for refusals and unexpected data. The node passes its original input through unchanged, so downstream handlers still need to validate their own inputs and authorize any side effects.
+  </p>
+  <p>
+    ADK 2.17.0 also adds Vertex AI Decisions API support to <code>GeminiDecisionsClassifier</code> through <code>vertexai=True</code> and changes the default classifier model to <code>gemini-decision-2</code>. If an application tuned thresholds against <code>gemini-decision-1</code>, explicitly selecting the old model or recalibrating against the new one is part of the upgrade—not an optional cosmetic change. The classifier remains experimental, and provider access, IAM configuration, model availability, and evaluation quality must be verified in the deployment environment.
+  </p>
+
+  <h4 class="mt-4">11. Migrating from the older workflow agents</h4>
   <p>
     If you have followed the original ADK series, the concepts will look familiar. The migration is mainly about expressing orchestration in a general graph rather than choosing one of three fixed workflow wrappers.
   </p>
@@ -478,6 +562,9 @@ Refinement passes: 2</code></pre>
     <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/graph/index.md" target="_blank" rel="noopener noreferrer">ADK Python: Workflow graph guide</a></li>
     <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/workflow/index.md" target="_blank" rel="noopener noreferrer">ADK Python: Workflow runtime</a></li>
     <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/workflow/function_node/index.md" target="_blank" rel="noopener noreferrer">ADK Python: Function nodes</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/labs/classifiers/classifier_node/index.md" target="_blank" rel="noopener noreferrer">ADK Python 2.17: ClassifierNode guide</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/main/docs/guides/labs/classifiers/gemini_decisions_classifier/index.md" target="_blank" rel="noopener noreferrer">ADK Python 2.17: GeminiDecisionsClassifier guide</a></li>
+    <li><a href="https://github.com/google/adk-python/releases/tag/v2.17.0" target="_blank" rel="noopener noreferrer">ADK Python v2.17.0 release notes</a></li>
     <li><a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/examples/workflows/workflow_patterns.py" target="_blank" rel="noopener noreferrer">Complete runnable example in adk-guide</a></li>
     <li><a href="https://github.com/Pulkit12dhingra/adk-guide/blob/master/adk-guide/tests/test_workflow_patterns.py" target="_blank" rel="noopener noreferrer">Offline workflow tests</a></li>
   </ul>
