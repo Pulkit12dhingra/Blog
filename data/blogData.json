@@ -350,7 +350,7 @@
   {
     "file": "Google_ADK_2x_Graph_Workflows.html",
     "title": "Google ADK 2.x: Building Graph-Based Workflows with Python",
-    "summary": "Build deterministic, testable Google ADK 2.x workflows with typed Python nodes, explicit edges, parallel fan-out and JoinNode, conditional routing, and bounded loops.",
+    "summary": "Build deterministic Google ADK 2.x graph workflows with typed nodes, parallel fan-out, bounded loops, and ADK 2.17 multi-question classifier routing.",
     "date": "2026-11-30",
     "tags": [
       "AI",
@@ -360,7 +360,10 @@
       "Graph",
       "Python",
       "Agents",
-      "Tutorial"
+      "Tutorial",
+      "ClassifierNode",
+      "Gemini Decisions API",
+      "Routing"
     ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
