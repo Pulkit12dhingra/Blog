@@ -73,7 +73,7 @@
 
   <h4 class="mt-5">4. Replace the module initialization hook</h4>
   <p>Traditional extension modules commonly export <code>PyInit_modulename()</code> and return a <code>PyObject *</code> created from a <code>PyModuleDef</code>. The <code>abi3t</code> migration replaces this with the Python 3.15 module export hook, <code>PyModExport_modulename()</code>. The hook returns a pointer to static <code>PySlot</code> data describing the module. It should not perform arbitrary initialization work; move executable setup into module creation or execution slots.</p>
-  <p>The following abbreviated example demonstrates the shape of a module export. It assumes that <code>module_methods</code> and <code>module_exec</code> are defined elsewhere, and that the module has no per-module state. It is an API-focused excerpt rather than a complete project file; the method implementation is intentionally small so the export structure remains visible:</p>
+  <p>The following abbreviated example demonstrates the shape of a module export. It includes a small method and an execution callback, and assumes that the module has no per-module state. It is an API-focused excerpt rather than a complete project file:</p>
   <pre><code class="language-c">#include &lt;Python.h&gt;
 
 static PyObject *version_impl(PyObject *self, PyObject *unused) {
