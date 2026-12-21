@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_Grid_Search_Optimization.html" />
+  <meta name="description" content="Use Google ADK's experimental GridSearchAgentOptimizer to compare agent configurations across quality, latency, and token usage, with Pareto selection and successive halving." />
+  <title>Optimizing Google ADK Agents with Multi-Objective Grid Search and Successive Halving | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Optimizing Google ADK Agents with Multi-Objective Grid Search and Successive Halving</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <p class="small text-muted">Required prerequisites: Python 3.11+, basic Google ADK agent construction, and an evaluation dataset. Optional further reading: <a href="Google_ADK_2x_Evaluation_Observability.html">Evaluating, Tracing, and Observing ADK Agents</a> and <a href="Google_ADK_2x_Overview.html">the ADK 2.x workflow runtime overview</a>.</p>
+  <p>Agent quality is rarely controlled by one setting. A model that produces stronger answers may be slower or more expensive. A lower temperature may improve consistency on one evaluation set while reducing coverage on another. A larger model may recover difficult cases but spend more tokens on routine requests. Optimizing an agent therefore means choosing among trade-offs, not simply maximizing one score.</p>
+  <p>Google Agent Development Kit (ADK) introduced <code>GridSearchAgentOptimizer</code> in the 2.16.0 release. It expands parameter combinations, evaluates the resulting agent variants, and returns a Pareto front: candidates for which no other feasible candidate is at least as good on every tracked objective and strictly better on one. ADK 2.17.0 added an optional successive-halving scheduler to reduce evaluation work on larger sweeps. This article explains the design, the configuration surface, and the limits that matter when using it.</p>
+  <div class="alert alert-warning" role="note"><strong>Version and stability note:</strong> the optimizer is marked experimental. The examples below target the implementation at <code>google-adk 2.17.0</code>; ADK 2.17.1 was released on 17 December 2026. The optimizer is implemented in an underscore-prefixed module, so its import path and configuration should be treated as version-sensitive rather than as a stable public API. Check the release notes and source for the exact version you install.</div>
+
+  <h4 class="mt-4">1. Why ordinary parameter tuning is not enough</h4>
+    <p>Imagine a support assistant evaluated against a fixed collection of synthetic requests. Candidate A answers more cases correctly but averages 1,400 tokens and 2.4 seconds per turn. Candidate B is slightly less accurate but averages 500 tokens and 0.7 seconds. Candidate C is more accurate than B and uses fewer tokens than A, but it is slower than B. There may be no single candidate that wins every dimension. A weighted score can force a ranking, but the result depends on weights that may be difficult to justify.</p>
+  <p>Multi-objective optimization keeps those dimensions visible. ADK's grid search treats quality as a value to maximize and token usage and latency as values to minimize. It can also apply feasibility thresholds before returning candidates. The result is a shortlist of non-dominated configurations that a developer can compare against product requirements.</p>
+  <p>This is not a replacement for evaluation design. The optimizer can only search the dimensions and parameter values you supply, and it can only learn from the examples and metrics returned by its sampler. A weak dataset, an unrepresentative quality metric, or missing telemetry will produce a misleading shortlist even if the search algorithm behaves exactly as designed.</p>
+
+  <h4 class="mt-4">2. The sampler, candidates, and optimizer</h4>
+  <p>ADK separates the work into three roles. The initial agent is the configuration to improve. The parameter grid describes the candidate changes. The sampler evaluates each candidate on a named set of examples and returns scores plus optional per-example evaluation data. The optimizer clones the agent with each parameter combination, asks the sampler to score those variants, aggregates their results, applies feasibility rules, and builds the Pareto front.</p>
+  <p>The sampler is important because it defines the experiment. A local evaluation sampler can use ADK evaluation sets and criteria, while a custom sampler can connect the optimizer to a domain-specific test harness. In either case, it must return stable example identifiers and scores consistently. For the grid optimizer, the full evaluation data is used to read quality metrics, invocation duration, and token usage where those are reported.</p>
+  <p>The optimizer does not discover useful parameters automatically. It only explores the paths and values in <code>param_grid</code>. Paths can refer to an agent field such as <code>model</code> or <code>instruction</code>, a generation setting such as <code>generate_content_config.temperature</code>, or a nested child under <code>sub_agents</code> or <code>tools</code>. Nested paths use agent or tool names, so a rename can invalidate a previously saved grid.</p>
+
+  <h4 class="mt-4">3. Build a small, interpretable parameter grid</h4>
+  <p>Start with a narrow experiment. The example below assumes an agent package named <code>support_agent</code> whose <code>agent.py</code> module exposes <code>root_agent</code>, plus local training and validation evaluation sets. It uses the documented <code>LocalEvalSampler</code> pattern and the optimizer implementation available in ADK 2.17.0. The optimizer import is intentionally shown in full so the version-sensitive boundary is visible.</p>
+  <pre><code class="language-python">import asyncio
+import os
+
+import agent
+
+from google.adk.features import FeatureName, override_feature_enabled
+from google.adk.evaluation.eval_config import EvalConfig
+from google.adk.evaluation.local_eval_sets_manager import LocalEvalSetsManager
+from google.adk.optimization.local_eval_sampler import (
+    LocalEvalSampler,
+    LocalEvalSamplerConfig,
+)
+from google.adk.optimization._grid_search_agent_optimizer import (
+    GridSearchAgentOptimizer,
+    GridSearchAgentOptimizerConfig,
+)
+
+
+async def main() -&gt; None:
+    # The feature is experimental; this explicit override makes the
+    # intent clear and avoids relying on a registry default.
+    override_feature_enabled(FeatureName.GRID_SEARCH_AGENT_OPTIMIZER, True)
+
+    sampler_config = LocalEvalSamplerConfig(
+        eval_config=EvalConfig(
+            criteria={"response_match_score": 0.75}
+        ),
+        app_name="support_agent",
+        train_eval_set="support_train",
+        validation_eval_set="support_validation",
+    )
+    eval_sets = LocalEvalSetsManager(
+        agents_dir=os.path.dirname(os.getcwd())
+    )
+    sampler = LocalEvalSampler(sampler_config, eval_sets)
+
+    optimizer_config = GridSearchAgentOptimizerConfig(
+        param_grid={
+            "model": [
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash",
+            ],
+            "generate_content_config.temperature": [0.0, 0.2, 0.4],
+        },
+        quality_metric="response_match_score",
+        min_quality_score=0.70,
+        max_concurrent_candidates=2,
+        example_set="train",
+    )
+    optimizer = GridSearchAgentOptimizer(optimizer_config)
+    result = await optimizer.optimize(agent.root_agent, sampler)
+
+    if not result.optimized_agents:
+        raise RuntimeError("No candidate satisfied the evaluation constraints")
+
+    for candidate in result.optimized_agents:
+        print(
+            candidate.overall_score,
+            candidate.latency_sec,
+            candidate.token_usage,
+            candidate.metadata["params"],
+        )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+  <p>Run the script from the agent package directory after creating the two evaluation sets and configuring the model provider in your normal ADK environment. The example uses synthetic support scenarios; it does not include prompts, customer records, or credentials. The score threshold is illustrative and must be calibrated to your own evaluation rubric. The printed candidates are the non-dominated results, not a guaranteed single winner.</p>
+  <p>The model IDs are examples of active Gemini endpoints listed in Google's model lifecycle documentation as of this writing. Model availability and retirement dates change independently of ADK releases; verify the provider and region you use before running a sweep, and avoid carrying retired model IDs into a new experiment.</p>
+    <p><code>max_concurrent_candidates</code> controls how many candidate evaluations may run at once. Raising it can shorten wall-clock time when the provider and sampler support concurrency, but it can also increase request bursts, quota pressure, and simultaneous cost. It is a concurrency limit, not a total budget. Use a conservative value first and monitor provider throttling.</p>
+
+  <h4 class="mt-4">4. Read the Pareto front correctly</h4>
+  <p>For each candidate, ADK aggregates per-example quality and, when complete telemetry is available, mean token counts and mean invocation duration. A candidate dominates another when it is no worse on quality, tokens, and latency, and strictly better on at least one. Dominated candidates are removed. The remaining candidates form the Pareto front.</p>
+  <p>Consider this synthetic illustration. Candidate A has quality 0.91, 1,100 mean tokens, and 1.8 seconds. Candidate B has quality 0.88, 620 mean tokens, and 0.8 seconds. Candidate C has quality 0.85, 1,300 mean tokens, and 1.5 seconds. B is better than C on all three dimensions, so C is dominated. A and B remain because A has higher quality while B is cheaper and faster. The example is conceptual; these are not measured ADK results.</p>
+  <p>Use <code>min_quality_score</code> to reject candidates below a minimum average quality. <code>max_latency_sec</code> limits mean turn duration across the evaluated turns and examples; <code>max_total_tokens</code> limits the mean per-example token total, summed across turns. Both ceilings are available during exhaustive search and are only meaningful when the sampler reports the corresponding telemetry. Missing latency or token data does not become a free pass: a candidate without the required data fails the corresponding ceiling and is treated as worst on that objective for Pareto comparison.</p>
+  <p>Quality selection is separate from efficiency metrics. The <code>quality_metric</code> field can name one quality metric, provide non-negative weights for a combination of metrics, or accept a callable that maps metric scores to a quality value. Efficiency metrics such as <code>token_usage_v1</code> and <code>invocation_duration_v1</code> are not valid quality metrics; they are separate objectives. If the sampler reports metric names but omits the configured quality metric, the optimizer raises an error. If no usable quality value is available for an example, that example is unscored and contributes no positive score; missing evaluation data should be investigated rather than treated as success.</p>
+  <p>Unscored examples count as zero in the candidate's average, which makes missing evaluation results visible as a quality penalty. Candidates with no scored examples are excluded. If no candidate satisfies the feasibility thresholds, the optimizer returns an empty result. Your calling code should handle that outcome explicitly rather than assuming the first result always exists.</p>
+
+  <h4 class="mt-4">5. Use successive halving when a grid is large</h4>
+  <p>Exhaustive search is straightforward: every candidate is evaluated against every example. Its work is approximately the number of candidates multiplied by the number of examples, before accounting for turns and model calls. For a large grid, many candidates may be obviously weaker after a small initial sample. Successive halving reduces work by evaluating candidates in rounds and dropping weaker candidates before spending the full evaluation budget.</p>
+  <p>ADK 2.17.0 added <code>scheduler="successive_halving"</code> as an opt-in option; <code>exhaustive</code> remains the default. The implementation shuffles example IDs with the configured seed, scores candidates on an initial subset, keeps the stronger half, and increases the number of examples in later rounds. Finalists are evaluated on the remaining examples so the returned Pareto comparison uses the full example set.</p>
+  <pre><code class="language-python">halving_config = GridSearchAgentOptimizerConfig(
+    param_grid={
+        "model": [
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.8-flash",
+        ],
+        "generate_content_config.temperature": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
+    },
+    quality_metric="response_match_score",
+    min_quality_score=0.70,
+    scheduler="successive_halving",
+    seed=17,
+    max_concurrent_candidates=3,
+)
+
+optimizer = GridSearchAgentOptimizer(halving_config)
+result = await optimizer.optimize(agent.root_agent, sampler)</code></pre>
+  <p>This is a replacement configuration for the optimizer in the previous example; keep the same <code>agent</code> and <code>sampler</code> objects. The grid has 18 candidates. The implementation requires at least 18 candidates and 64 examples to run successive halving; smaller sweeps log a warning and fall back to exhaustive search. The initial round starts with 16 examples, then the example count increases between rounds. The scheduler keeps at least nine finalists and uses deterministic tie-breaking based on the seed. More than 81 candidates triggers a warning because the validated operating range is exceeded and the narrowing process may lose Pareto alternatives.</p>
+  <p>There is an important trade-off: early rounds prune on quality alone. For that reason, ADK rejects <code>max_latency_sec</code> and <code>max_total_tokens</code> when successive halving is selected. A candidate that is slightly weaker on early quality but much more efficient could otherwise be removed before its efficiency is measured across the full dataset. <code>min_quality_score</code> remains supported and is checked after finalists complete the full evaluation. If efficiency ceilings are mandatory, use exhaustive search.</p>
+
+  <h4 class="mt-4">6. Design the evaluation so the search is trustworthy</h4>
+  <p>Do not use the same small set of examples for every decision and then interpret the best score as a general guarantee. Keep training and validation cases separate. Use the training split to explore configurations, then compare finalists on a held-out validation set that was not used to select the grid. ADK lets the optimizer choose the training or validation example set; the sampler configuration must make both sets available if you want that separation.</p>
+  <p>Evaluation cases should cover routine requests, ambiguous inputs, boundary conditions, tool failures, refusal cases, and adversarially phrased content where those behaviours matter. A response-match threshold can measure similarity to a reference answer, but it does not automatically establish factuality, policy compliance, or correct tool use. Add explicit trajectory, safety, groundedness, and domain-specific checks where they are relevant. The existing <a href="Google_ADK_2x_Evaluation_Observability.html">ADK evaluation and observability guide</a> explains dataset design, behavioural criteria, and trace-based diagnosis.</p>
+  <p>Use deterministic checks for properties that do not need a model: required JSON keys, allowed enum values, citation identifiers, tool argument schemas, and routing invariants. Keep model-backed evaluations for behaviour that genuinely requires language understanding. Mixing the two without naming the difference can make a single average score difficult to interpret.</p>
+
+  <h4 class="mt-4">7. Cost, concurrency, and operational safety</h4>
+    <p>Successive halving can reduce the number of evaluations, but it does not make the experiment free or deterministic in the face of model variability. A fixed seed controls the example shuffle and tie-breaking in the scheduler; it does not make model responses deterministic. Repeat promising configurations when the provider or task is stochastic, and report variation rather than relying on a single run.</p>
+  <p>Keep the evaluation dataset synthetic or properly approved for the environment. Avoid logging raw prompts, tool arguments, retrieved documents, or personal data merely to debug a sweep. Store configuration identifiers and aggregate metrics where possible. If traces are needed, apply the same payload-minimization and access controls described in the <a href="Google_ADK_2x_Evaluation_Observability.html">observability guide</a>.</p>
+  <p>Candidate generation also deserves review. A parameter grid is executable configuration, not harmless metadata: it can change the model, instruction, tool or child-agent behaviour. Keep the candidate set bounded and review the final configuration before promotion. Never allow an optimization result to rewrite production settings automatically. Treat the Pareto front as decision support, then run the selected candidate through the same release checks as any other agent change.</p>
+
+  <h4 class="mt-4">8. Common failure modes and what to inspect</h4>
+    <p>A large sweep can become slow even with concurrency. Check whether the grid is accidentally multiplying independent settings, whether the provider is throttling, and whether each evaluation case triggers several model or tool calls. Use successive halving only when the candidate and dataset counts meet its guardrails, and avoid it when token or latency ceilings are hard constraints. A very large candidate count can also increase the risk that the quality-only pruning phase removes an efficient but slightly lower-scoring configuration.</p>
+  <p>Finally, check that the parameter paths still match the agent tree. A renamed sub-agent or tool can make a dotted path invalid. Start with one parameter, validate the candidate clone, and expand the grid only after the small case behaves as expected. Treat changes in ADK's experimental module as potential compatibility changes during upgrades.</p>
+
+  <h4 class="mt-4">9. A practical selection workflow</h4>
+  <p>Use grid search to narrow choices, not to outsource product judgement. First define the minimum quality required by the use case. Next identify the operational ceilings that matter: latency, tokens, or both. Then build a small grid around plausible models and generation settings. Run exhaustive search when the sweep is small or when efficiency ceilings must be applied. For a sufficiently large sweep without hard efficiency ceilings, try successive halving and compare its finalists against a held-out validation set.</p>
+  <p>Review the Pareto front as a set of alternatives. Choose the configuration that meets the product's quality and operating constraints, not necessarily the candidate with the highest score. Save the selected settings and experiment metadata, run regression tests, and observe the deployed agent for changes in latency, token usage, failure rates, and user-visible quality. If production evidence contradicts the offline evaluation, update the dataset and rerun the experiment rather than trusting the old ranking.</p>
+  <p>ADK's optimizer provides a useful foundation for structured, repeatable parameter exploration. Its value comes from making trade-offs explicit and preserving non-dominated options. The quality of the outcome still depends on the evaluation design, the completeness of telemetry, and a deliberate human decision about what should ship.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://adk.dev/optimize/" target="_blank" rel="noopener noreferrer">Google ADK: Optimize agents — sampler and optimizer concepts</a></li>
+    <li><a href="https://github.com/google/adk-python/releases/tag/v2.16.0" target="_blank" rel="noopener noreferrer">ADK Python 2.16.0 release — initial multi-objective grid optimizer</a></li>
+    <li><a href="https://github.com/google/adk-python/releases/tag/v2.17.0" target="_blank" rel="noopener noreferrer">ADK Python 2.17.0 release — successive-halving scheduler</a></li>
+    <li><a href="https://docs.cloud.google.com/gemini/platform/models/model-versions" target="_blank" rel="noopener noreferrer">Google Gemini model versions and lifecycle — active IDs and retirement dates</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/v2.17.0/src/google/adk/optimization/_grid_search_agent_optimizer.py" target="_blank" rel="noopener noreferrer">Versioned GridSearchAgentOptimizer implementation</a></li>
+    <li><a href="https://github.com/google/adk-python/commit/a6ece03cbe93eb4a41f3cb080ed64283096660be" target="_blank" rel="noopener noreferrer">Successive-halving implementation change and guardrails</a></li>
+    <li><a href="https://github.com/google/adk-python/blob/v2.17.0/tests/unittests/optimization/grid_search_agent_optimizer_test.py" target="_blank" rel="noopener noreferrer">Upstream optimizer tests</a></li>
+  </ul>
+</div>
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
