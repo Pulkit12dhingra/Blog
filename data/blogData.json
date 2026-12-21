@@ -1,5 +1,23 @@
 [
   {
+    "file": "Python_InterpreterPoolExecutor.html",
+    "title": "Python 3.14 InterpreterPoolExecutor: Parallelism with Isolated Interpreters",
+    "summary": "Use CPython 3.14 InterpreterPoolExecutor for CPU-bound parallel work with isolated subinterpreters, explicit serialization boundaries, robust error handling and informed executor selection.",
+    "date": "2026-12-21",
+    "tags": [
+      "Python",
+      "Python 3.14",
+      "InterpreterPoolExecutor",
+      "Subinterpreters",
+      "Concurrency",
+      "Parallelism",
+      "GIL",
+      "Tutorial"
+    ],
+    "topic": "Python",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Google_ADK_Java_2x_Graph_Workflows.html",
     "title": "Google ADK for Java 2.0: Typed Graph Workflows and Production Patterns",
     "summary": "Build typed JVM agent workflows with Google ADK 2.0.1 by composing Java functions, agents and tools, then add explicit routing, parallel execution, retries and resumable human input.",
