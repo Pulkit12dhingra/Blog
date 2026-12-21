@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/NodeJS_Permission_Model.html" />
+  <meta name="description" content="Use the Node.js Permission Model to limit trusted application capabilities, audit access, and avoid treating runtime permissions as a security sandbox." />
+  <title>Node.js Permission Model: Practical Least-Privilege Runtime Controls | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Node.js Permission Model: Practical Least-Privilege Runtime Controls" />
+  <meta property="og:description" content="A hands-on guide to Node.js process permissions, audit mode, capability checks, and the limits of runtime isolation." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/NodeJS_Permission_Model.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Node.js Permission Model: Practical Least-Privilege Runtime Controls" />
+  <meta name="twitter:description" content="Limit trusted Node.js application capabilities and understand exactly what the Permission Model does not protect." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Node.js Permission Model: Practical Least-Privilege Runtime Controls</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <div class="alert alert-warning small"><strong>Security boundary:</strong> Node.js permissions are a defence-in-depth control for trusted application code. They are not a sandbox for hostile JavaScript and do not replace operating-system isolation, container policy, or process separation.</div>
+
+  <p>A Node.js service often needs only a small subset of the capabilities available to the process that runs it. An image worker may need to read a queue payload and write a result directory, but it should not need to modify application source files. A report generator may need read access to templates and write access to one output folder, but not unrestricted network access or the ability to launch arbitrary child processes. Without an explicit runtime policy, those capabilities are usually inherited from the operating-system account.</p>
+  <p>The Node.js Permission Model lets an operator start a process with a deny-by-default policy and selectively grant access to file-system paths, network connections, child processes, worker threads, native add-ons, and other sensitive facilities. This creates a useful least-privilege boundary around trusted application code. It can reduce accidental access and make operational assumptions visible in deployment commands.</p>
+  <p>The important qualification is the word <em>trusted</em>. Node.js explicitly says the model does not defend against malicious code. It is a runtime guardrail, not a secure execution environment for user-supplied scripts. This article builds a small example, audits its required permissions, and then examines the constraints that should shape a real deployment.</p>
+
+  <h4 class="mt-4">1. Prerequisites and version scope</h4>
+  <p><strong>Required prerequisites:</strong> basic JavaScript, Node.js command-line usage, ES modules, and familiarity with file-system operations. The examples target Node.js 26.x and use only built-in modules. The Permission Model was introduced in Node.js 20 and became non-experimental in 22.13.0 and 23.5.0. The current Node.js 26 documentation identifies it as stable. Check the exact runtime installed in CI and production before adopting a command-line flag.</p>
+  <p><strong>Optional further reading:</strong> the <a href="Python_Subprocess.html">Python subprocess guide</a> discusses process boundaries and child-process lifecycle from another runtime. The <a href="Secure_Streamlit_File_Uploads.html">secure file-upload article</a> covers input validation and temporary-file handling; those application-level controls remain necessary even when runtime permissions are enabled.</p>
+  <p>The Permission Model is enabled with <code>--permission</code>. Once enabled, access to protected resources is denied unless a matching grant is supplied. A denied operation normally raises <code>ERR_ACCESS_DENIED</code>. The runtime's entry-point file is automatically included in the read allowlist, but imported files and data files still need appropriate access. Be explicit rather than granting an entire project directory by accident.</p>
+
+  <h4 class="mt-4">2. Start with a narrow file-system policy</h4>
+  <p>Consider a report process that reads one JSON configuration file and prints a derived report. It does not need to write files, access the network, or spawn other processes. The following example checks the permission state before doing work and handles a denied write as an expected policy outcome. Save it as <code>permission-demo.mjs</code> beside <code>config.json</code>.</p>
+  <pre><code class="language-javascript">import { readFileSync, writeFileSync } from 'node:fs';
+
+const configPath = new URL('./config.json', import.meta.url);
+const outputPath = new URL('./report.txt', import.meta.url);
+
+console.log('config read allowed:',
+  process.permission.has('fs.read', configPath.pathname));
+console.log('output write allowed:',
+  process.permission.has('fs.write', outputPath.pathname));
+
+const config = JSON.parse(readFileSync(configPath, 'utf8'));
+console.log(`Report for ${config.name}: ${config.items.length} items`);
+
+try {
+  writeFileSync(outputPath, 'generated report');
+} catch (error) {
+  if (error.code !== 'ERR_ACCESS_DENIED') throw error;
+  console.log('write blocked by runtime policy');
+}</code></pre>
+  <p>Create a synthetic configuration file containing <code>{"name":"demo","items":["alpha","beta"]}</code>. Run the program from that directory:</p>
+  <pre><code class="language-bash">node --permission --allow-fs-read=./config.json permission-demo.mjs</code></pre>
+  <p>The expected behaviour is that the program reads the configuration and prints the report summary, while the write attempt is rejected. The script itself is readable because it is the entry point. The separate JSON file is readable because it was explicitly granted. No write permission was supplied, so the output file is not created. The exact absolute path reported by a permission error depends on the current working directory and platform.</p>
+  <p>This is a useful design exercise: list the files and resources an application genuinely needs, then grant those capabilities at process startup. A common mistake is to use <code>--allow-fs-read=*</code> or <code>--allow-fs-write=*</code> simply to make an application start. Those flags remove most of the value of a narrow policy. Prefer the smallest directory or file scope that supports the workload.</p>
+  <p>Path grants support relative paths, absolute paths and wildcards. An existing directory grant is expanded to include its contents. A wildcard also has simple matching semantics: after the first <code>*</code>, later characters are ignored. Avoid assuming these patterns behave exactly like a shell glob. Validate the effective grants with the versioned Node documentation and tests on the deployment platform.</p>
+
+  <h4 class="mt-4">3. Understand the capability categories</h4>
+  <p>The Permission Model is broader than file-system access. The main categories include:</p>
+  <ul>
+    <li><strong>File system:</strong> <code>--allow-fs-read</code> and <code>--allow-fs-write</code> grant access to selected paths.</li>
+    <li><strong>Network:</strong> <code>--allow-net</code> grants network access, optionally scoped to hosts and ports.</li>
+    <li><strong>Child processes:</strong> <code>--allow-child-process</code> enables process creation through supported Node APIs.</li>
+    <li><strong>Workers:</strong> <code>--allow-worker</code> enables worker-thread creation.</li>
+    <li><strong>Native and specialised facilities:</strong> separate flags cover native add-ons, WASI, FFI, inspector access, OpenSSL STORE loaders and virtual file-system mounting.</li>
+  </ul>
+  <p>Do not add every flag to a shared start command. A web API that makes outbound requests may need network access but not child processes. A CPU-bound worker pool may need workers but not network access. A migration utility may need read and write access to a specific workspace, but should not inherit the broader permissions of a general-purpose service. Treat each executable role as a separate capability profile.</p>
+  <p>Network grants deserve particular care. A broad network grant can allow the process to contact services that were never part of the application's intended workflow. Where the runtime and application design permit it, constrain destinations and keep application-level allowlists as a second layer. Runtime permissions do not validate the business meaning of a URL or prevent server-side request forgery by themselves.</p>
+
+  <h4 class="mt-4">4. Discover required access with audit mode</h4>
+  <p>Enabling enforce mode immediately can reveal hidden dependencies in libraries, telemetry exporters, cache directories and startup code. Node.js provides <code>--permission-audit</code> to observe permission violations without denying the operation. Violations are published through <code>node:diagnostics_channel</code>, with channels for file-system, network, child-process, worker, inspector and other categories.</p>
+  <p>Audit mode is useful during migration because an existing service can continue running while the team records which capabilities it would need under enforcement. Subscribe to the relevant diagnostics channels early in startup and send a compact event to the normal telemetry pipeline. Avoid logging sensitive paths or request details indiscriminately; a permission audit can expose deployment layout and customer-specific filenames.</p>
+  <p>Audit mode is not a substitute for a negative test. Because it does not block the operation, a successful audit-mode run does not prove the application works under enforce mode. After collecting representative traffic and startup paths, build an explicit allowlist, enable <code>--permission</code> in a test environment, and exercise success, error, shutdown and recovery paths. Keep the audit output as evidence for the policy review, not as an automatically generated production allowlist.</p>
+
+  <h4 class="mt-4">5. Inspect and reduce permissions at runtime</h4>
+  <p>When the model is enabled, <code>process.permission.has(scope, reference)</code> can check whether a capability is available. This is useful when a feature is optional: the application can disable an export function if write access is intentionally absent, rather than discovering the restriction only after a user requests the export. Do not use the check as authorization for a user. It answers whether the process has a runtime capability, not whether a particular caller is entitled to use it.</p>
+  <p>The complementary <code>process.permission.drop(scope, reference)</code> API irreversibly removes a grant for future access checks. An application might read its startup configuration and then drop access to that configuration directory if it no longer needs it. Dropping a permission does not close already-open file descriptors, sockets, child processes or worker threads. The application must close those resources itself. A grant made for a directory must be dropped using the same directory reference; an individual child path is not interchangeable with the original grant.</p>
+  <p>Runtime checks can improve diagnostics, but they should not replace a clear launch policy. Prefer declaring stable permissions in deployment configuration, documenting why each one exists, and testing that the process fails closed when a required grant is removed. Avoid dynamically broadening access in response to user-controlled input.</p>
+
+  <h4 class="mt-4">6. Workers, modules and compatibility constraints</h4>
+  <p>Worker threads require deliberate treatment. A worker created without an explicit <code>execArgv</code> inherits the parent's Node command-line flags, including permission flags. If an application supplies <code>execArgv</code> explicitly, it replaces those inherited flags. An empty array therefore does not mean “inherit the parent's permissions”; it means the worker starts without those permission flags. Include the required permission flags deliberately when creating workers, and test the actual worker startup path.</p>
+  <p>Native add-ons, FFI, WASI, the inspector and child processes are also affected. Some applications rely on native modules indirectly through dependencies, so a permission-enabled startup can fail even when the application's own source does not import a native module. Audit representative production-like flows and identify which dependency requires the capability before granting it. A grant should have an owner and a reason, not simply be added to silence an exception.</p>
+  <p>There are additional edge cases. The model is initialized after parts of Node's environment setup, so certain operator flags that read files before initialization are outside its enforcement. Existing file descriptors can also provide access that path-based checks cannot meaningfully constrain. Symbolic links may resolve outside granted paths; the documentation warns that relative symlinks in allowed paths can lead to access beyond the intended directory. These details make filesystem layout and startup configuration part of the threat model.</p>
+
+  <h4 class="mt-4">7. Why this is not a sandbox for hostile code</h4>
+  <p>The most important security decision is knowing what the feature does not promise. Node's security policy assumes that code passed to the runtime is trusted. The Permission Model is designed to prevent trusted code from accidentally accessing resources that were not granted. It does not guarantee that malicious JavaScript cannot escape the restrictions or execute arbitrary code. Do not use it as the sole boundary for running user-submitted plugins, model-generated code, package install scripts, or other untrusted programs.</p>
+  <p>For hostile code, use a stronger isolation boundary: a separate operating-system identity, a container or virtual machine with a minimal filesystem and network policy, resource limits, syscall restrictions where supported, and an explicit lifecycle for terminating the process. Keep secrets out of the execution environment entirely. A runtime flag is useful defence in depth, but it is not equivalent to a kernel-enforced sandbox.</p>
+  <p>The permission model also does not replace application authorization. A process may have read access to a directory containing many tenants' files; the runtime does not know which tenant is allowed to access which record. The application must still authenticate callers, authorize each operation, validate paths and identifiers, and avoid turning untrusted input into arbitrary file or network destinations.</p>
+
+  <h4 class="mt-4">8. A practical rollout checklist</h4>
+  <p>Introduce permissions incrementally rather than changing every deployment at once. Start with one service role and one representative environment. Inventory its file, network, child-process, worker and native-module requirements. Use audit mode to discover access patterns, then write a reviewed allowlist. Keep read and write grants separate, and avoid wildcards unless their scope is genuinely intended.</p>
+  <p>Next, run the service under enforce mode in CI or staging. Test startup, health checks, normal requests, error paths, background jobs, shutdown, log rotation and any dependency that loads native code. Include tests for denied operations: a process that cannot write outside its output directory should remain unable to do so after a refactor. Record the Node version because flags and edge-case behaviour are version-sensitive.</p>
+  <p>Finally, monitor denied-access errors after rollout. A new denial may indicate an undocumented dependency, an accidental permission expansion, or a deployment path that differs from the tested environment. Do not immediately respond by granting global access. Reproduce the operation, identify the exact resource, and decide whether the application should be changed or the policy should be narrowly extended.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>Node.js process permissions provide a practical way to express least-privilege expectations for trusted services. Start with <code>--permission</code>, grant only the paths and capabilities the process needs, use audit mode to discover hidden dependencies, and verify the final policy under enforcement. Runtime checks and permission dropping can make the lifecycle more explicit, but neither changes the fundamental security boundary. For untrusted code, use operating-system isolation and keep secrets outside the process. The safest permission policy is the smallest one that is tested against the application's real workload and whose limitations are understood by the team operating it.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://nodejs.org/api/permissions.html" target="_blank" rel="noopener noreferrer">Node.js v26.15.1 — Permissions</a></li>
+    <li><a href="https://nodejs.org/api/cli.html#--permission" target="_blank" rel="noopener noreferrer">Node.js command-line options — --permission</a></li>
+    <li><a href="https://github.com/nodejs/node/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Node.js Security Policy</a></li>
+    <li><a href="https://nodejs.org/en/blog/release/v26.0.0" target="_blank" rel="noopener noreferrer">Node.js 26.0.0 release notes</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js"></script>
+</body>
+</html>
