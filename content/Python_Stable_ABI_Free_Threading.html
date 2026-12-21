@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_Stable_ABI_Free_Threading.html" />
+  <meta name="description" content="Understand CPython 3.15 abi3t: migrate C extensions to the free-threaded Stable ABI, replace module initialization and object layouts, and package compatible wheels." />
+  <title>Building Python C Extensions for the Free-Threaded Stable ABI (abi3t) | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+  <meta property="og:title" content="Building Python C Extensions for the Free-Threaded Stable ABI (abi3t)" />
+  <meta property="og:description" content="A practical CPython 3.15 migration guide covering abi3t, PyModExport, opaque PyObject storage, build configuration and wheel tags." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_Stable_ABI_Free_Threading.html" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Building Python C Extensions for the Free-Threaded Stable ABI (abi3t)" />
+  <meta name="twitter:description" content="A practical CPython 3.15 migration guide covering abi3t, PyModExport, opaque PyObject storage, build configuration and wheel tags." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Building Python C Extensions for the Free-Threaded Stable ABI (abi3t)</h2>
+    <a href="../index.html" class="btn btn-primary mt-2 mt-md-0">← Back to Home</a>
+  </div>
+  <hr />
+  <p>Python's free-threaded build changes more than how Python code runs on multiple cores. It also changes the compatibility problem faced by maintainers of native extension modules. A wheel compiled for a conventional CPython build is not automatically safe or loadable in a free-threaded interpreter, and the existing Stable ABI, commonly called <code>abi3</code>, does not by itself promise compatibility with free-threaded builds.</p>
+  <p>CPython 3.15 introduces a second stable ABI for this purpose: <code>abi3t</code>. It aims to reduce the need to publish a new native wheel for every Python minor release while preserving compatibility with both free-threaded and conventional builds from Python 3.15 onward. The trade-off is a stricter C API and a real source migration. This guide explains the packaging model, the important code changes, and a practical way to evaluate whether an extension should migrate now.</p>
+
+  <h4 class="mt-5">Required prerequisites and optional further reading</h4>
+  <ul>
+    <li><strong>Required:</strong> familiarity with C, the CPython extension API, reference counting, compilation, and Python wheel distribution.</li>
+    <li><strong>Required:</strong> CPython 3.15 headers and a build tool that understands the target ABI. The examples use the CPython 3.15 C API.</li>
+    <li><strong>Optional further reading:</strong> <a href="./Python_Threading.html">Python threading, the GIL and free-threaded builds</a> for runtime behaviour; <a href="./Python_InterpreterPoolExecutor.html">InterpreterPoolExecutor</a> for interpreter isolation; and the official <a href="https://docs.python.org/3/howto/abi3t-migration.html" target="_blank" rel="noopener noreferrer">abi3t migration guide</a>.</li>
+  </ul>
+
+  <h4 class="mt-5">1. Why a second Stable ABI?</h4>
+  <p>The Stable ABI exists to reduce the number of binary artifacts a project must build and publish. Without it, an extension commonly needs a distinct wheel for each supported CPython minor version, operating system, and processor architecture. The existing <code>abi3</code> contract lets a compatible extension built for a selected Python 3.x baseline work on later conventional CPython releases. That can dramatically reduce release-matrix growth.</p>
+  <p>Free-threaded CPython introduced a separate binary compatibility dimension. Starting with Python 3.13, free-threaded builds use a <code>t</code> ABI marker, such as <code>cp313t</code>. The conventional <code>abi3</code> promise does not cover that runtime. A package that wants both interpreter families has therefore needed separate conventional and free-threaded artifacts, often repeated for each minor version.</p>
+  <p>PEP 803 defines <code>abi3t</code> for CPython 3.15 and later. An extension targeting it can be loaded by free-threaded builds and, when packaged with the recommended combined tag, conventional builds too. The compatibility promise is useful, but it is not a magic switch: the extension must use the limited API subset and avoid assumptions that depend on the internal layout of Python objects.</p>
+  <p>There are two stable ABI targets to keep distinct. <code>abi3</code> supports conventional builds; <code>abi3t</code> supports free-threaded builds and has stricter API limitations. An extension can target both. The combined wheel ABI tag is <code>abi3.abi3t</code>. This is not the same as saying every existing <code>abi3</code> wheel is now free-threading compatible.</p>
+
+  <h4 class="mt-5">2. Decide whether migration is appropriate</h4>
+  <p>Start with your supported Python range and the language used to implement the extension. The official migration guide assumes a hand-written C or C++ extension. Projects built with Cython, PyO3, or another code generator should first verify that the generator and build backend support <code>abi3t</code>. A project should not hand-edit generated C files as a substitute for supported toolchain integration.</p>
+  <p>The recommended starting point is an extension that already builds for <code>abi3</code>. That means it has already accepted the limited API's compatibility constraints. If the extension still depends on private CPython structures or version-specific macros, porting to <code>abi3</code> first may be a separate project. Free-threading correctness is also distinct from ABI compatibility: an extension can load under a free-threaded interpreter and still contain data races in its own global state or native dependencies.</p>
+  <p>Multi-phase module initialization is another important prerequisite. The new export mechanism uses a static slot array rather than the traditional <code>PyModuleDef</code> initialization function. The module should also be isolated or explicitly constrained to load at most once per process. Extensions that define variable-sized types through <code>Py_tp_itemsize</code> or <code>tp_itemsize</code> cannot be ported to the Python 3.15 <code>abi3t</code> contract as currently specified.</p>
+  <p>Do not migrate solely because the feature is new. If your project must continue supporting Python 3.11 or earlier, the new API requirements may make a single source path awkward. You can retain version-specific wheels, use carefully maintained preprocessor branches, or wait until your minimum supported version advances. A smaller artifact matrix is valuable only when the maintenance and compatibility cost is acceptable.</p>
+
+  <h4 class="mt-5">3. Select the ABI in the build</h4>
+  <p>Prefer a build backend's native <code>abi3t</code> configuration when it is available. The Python documentation lists meson-python, scikit-build-core, and Maturin among tools with support. The build system should coordinate compiler definitions, extension suffixes, and wheel metadata; setting a preprocessor macro alone does not guarantee that the produced wheel is tagged correctly.</p>
+  <p>For a low-level build or a toolchain that has not yet added a dedicated option, CPython 3.15 defines <code>Py_TARGET_ABI3T</code>. The value <code>0x30f0000</code> selects the Python 3.15 ABI baseline. Define it before including <code>Python.h</code>, or pass it as a compiler definition. The following excerpt is a diagnostic guard, not a complete build configuration:</p>
+  <pre><code class="language-c">#define Py_TARGET_ABI3T 0x30f0000
+#include &lt;Python.h&gt;
+
+#if Py_TARGET_ABI3T+0 &lt; 0x30f0000
+#  error "The build is not targeting the CPython 3.15 abi3t API"
+#endif</code></pre>
+  <p>The check catches a build that did not receive the expected target macro. It does not prove that the source is fully compatible, thread-safe, or correctly packaged. If you manually set the macro, you must also arrange the correct output filename and wheel tags. When both stable ABI macros are defined, the headers expose only API compatible with both targets. Follow the build backend's current documentation rather than assuming that a flag accepted by one release has the same meaning in another.</p>
+
+  <h4 class="mt-5">4. Replace the module initialization hook</h4>
+  <p>Traditional extension modules commonly export <code>PyInit_modulename()</code> and return a <code>PyObject *</code> created from a <code>PyModuleDef</code>. The <code>abi3t</code> migration replaces this with the Python 3.15 module export hook, <code>PyModExport_modulename()</code>. The hook returns a pointer to static <code>PySlot</code> data describing the module. It should not perform arbitrary initialization work; move executable setup into module creation or execution slots.</p>
+  <p>The following abbreviated example demonstrates the shape of a module export. It includes a small method and an execution callback, and assumes that the module has no per-module state. It is an API-focused excerpt rather than a complete project file:</p>
+  <pre><code class="language-c">#include &lt;Python.h&gt;
+
+static PyObject *version_impl(PyObject *self, PyObject *unused) {
+    return PyUnicode_FromString("1.0");
+}
+
+static PyMethodDef module_methods[] = {
+    { "version", version_impl, METH_NOARGS, "Return a demo version." },
+    { NULL, NULL, 0, NULL }
+};
+
+static int module_exec(PyObject *module) {
+    return PyModule_AddStringConstant(module, "kind", "abi3t-demo");
+}
+
+PyABIInfo_VAR(abi_info);
+
+static PySlot module_slots[] = {
+    PySlot_STATIC_DATA(Py_mod_abi, &amp;abi_info),
+    PySlot_STATIC_DATA(Py_mod_name, "abi3t_demo"),
+    PySlot_STATIC_DATA(Py_mod_doc, "Small abi3t migration example."),
+    PySlot_STATIC_DATA(Py_mod_methods, module_methods),
+    PySlot_FUNC(Py_mod_exec, module_exec),
+    PySlot_END
+};
+
+PyMODEXPORT_FUNC
+PyModExport_abi3t_demo(void) {
+    return module_slots;
+}</code></pre>
+  <p>The static ABI information slot is required. The remaining slots describe the module name, documentation, methods, and execution callback. The execution callback performs runtime work after the module object exists. Keep the export hook limited to returning static metadata, as required by the documented API contract. For modules with state, add the appropriate state-size and lifecycle slots rather than sharing mutable globals between module instances.</p>
+  <p>There are migration edge cases. Existing <code>Py_mod_create</code> callbacks must tolerate a <code>NULL</code> second argument because the old module definition is no longer associated with the module. Multiple <code>Py_mod_exec</code> slots should be consolidated into one execution callback. If code uses <code>PyModule_GetDef()</code> or <code>PyType_GetModuleByDef()</code>, replace definition identity with module tokens and the corresponding token lookup APIs. On some Windows setuptools versions, an obsolete linker export flag may still expect <code>PyInit_*</code>; consult the current migration guide for the documented compatibility workaround.</p>
+
+  <h4 class="mt-5">5. Treat PyObject as opaque</h4>
+  <p>The largest source migration is often custom object storage. Under <code>abi3t</code>, <code>PyObject</code> and <code>PyVarObject</code> are opaque. Code must not access members such as <code>ob_refcnt</code>, <code>ob_type</code>, or <code>ob_size</code> directly. Use supported getter and setter APIs instead. More importantly, the size and layout of the base object are not compile-time facts that extension code can embed in a custom C structure.</p>
+  <p>A traditional extension might define a type structure beginning with <code>PyObject_HEAD</code> and then calculate <code>basicsize</code> from the entire structure. That approach assumes the size of the base object. For <code>abi3t</code>, define a structure containing only the extension's additional fields, and tell CPython how much extra storage the type needs. The type's <code>basicsize</code> is negative to express extra instance storage:</p>
+  <pre><code class="language-c">typedef struct {
+    long sample_count;
+} CounterData;
+
+static PyType_Spec Counter_spec = {
+    .name = "abi3t_demo.Counter",
+    .basicsize = -sizeof(CounterData),
+    .flags = Py_TPFLAGS_DEFAULT,
+    .slots = counter_slots,
+};
+
+/* In a method, use the defining class supplied by METH_METHOD. */
+static PyObject *counter_value(
+    PyObject *self,
+    PyTypeObject *defining_class
+) {
+    CounterData *data =
+        PyObject_GetTypeData(self, defining_class);
+    if (data == NULL) {
+        return NULL;
+    }
+    return PyLong_FromLong(data->sample_count);
+}</code></pre>
+  <p>This illustrates the key data-access pattern, not a complete type implementation. The example assumes <code>counter_slots</code> is a separately defined slot table. A real type needs valid slots, construction, initialization, and lifetime handling. The defining class matters. For a subclassable type, do not blindly pass <code>Py_TYPE(self)</code> to <code>PyObject_GetTypeData()</code>: a Python subclass may have its own additional storage, so the returned address could point into the subclass's area. A <code>METH_METHOD</code> method can receive the defining class; other paths can use a unique type token and <code>PyType_GetBaseByToken()</code>.</p>
+  <p>If a type is not subclassable, its runtime type can be used in the simpler case described by the migration guide. Do not calculate raw offsets or infer layout from <code>sys.getsizeof()</code>. The runtime layout is deliberately opaque and may change. Search for direct object-member access, casts between custom structures and <code>PyObject *</code>, and code that assumes a base object's size. Rename old storage structures during the migration so unsafe casts become compiler-visible review points.</p>
+
+  <h4 class="mt-5">6. Review version checks and free-threading assumptions</h4>
+  <p>Build-time version macros no longer answer every question once one binary is intended to run across multiple CPython versions. Use <code>Py_Version</code> when you need the runtime interpreter version. Use <code>Py_TARGET_ABI3T</code> to reason about the C API baseline available to the compiled extension. Under the <code>abi3t</code> target, <code>Py_GIL_DISABLED</code> is always defined; code must not assume that this means the GIL is necessarily disabled at runtime, because a free-threaded build can enable it again.</p>
+  <p>Audit process-global mutable state, caches, static buffers, native library callbacks, and reference ownership. The ABI contract does not make application data structures thread-safe. Prefer per-module state and explicit synchronization for shared native state. If the module declares that it does not need the GIL, that declaration must be true for every operation it performs, including calls into third-party libraries. Do not add a free-threading slot merely to suppress a warning or advertise a performance property that has not been established.</p>
+  <p>Also review interpreter isolation. Native modules that keep process-global state may not support multiple interpreters even if their basic ABI is compatible. The module's multi-interpreter support declaration and its free-threading declaration describe different guarantees. Test both dimensions; neither implies the other.</p>
+
+  <h4 class="mt-5">7. Package and verify the wheel</h4>
+  <p>On macOS and Linux, an <code>abi3t</code> extension uses an <code>.abi3t.so</code> suffix. On Windows, it uses the normal <code>.pyd</code> suffix. The recommended wheel ABI tag is <code>abi3.abi3t</code>, which signals support for conventional and free-threaded builds. A Python tag such as <code>cp315</code> communicates the minimum Python version targeted by the build. A representative wheel name is <code>example-1.0-cp315-abi3.abi3t-macosx_11_0_arm64.whl</code>.</p>
+  <p>Inspect the built artifact rather than trusting a successful compile. Confirm the extension suffix, wheel filename, platform tag, and metadata. Then install the wheel into clean environments for every supported platform and test it on both conventional and free-threaded CPython. The stable ABI promises binary compatibility, not behavioural compatibility or correctness of your own concurrency code. Run functional tests, stress tests, and tests for module teardown and repeated imports. Include the oldest supported baseline and the newest interpreter in the matrix.</p>
+  <p>Keep a version-specific build when it provides meaningful performance or uses APIs unavailable in the stable subset. The Python documentation notes that the Stable ABI can impose a performance cost because some macros and inlined operations are unavailable. A project can distribute a fast version-specific wheel alongside a portable stable-ABI fallback. Measure before choosing; do not assume one artifact is automatically faster or simpler in every environment.</p>
+
+  <h4 class="mt-5">8. A practical migration checklist</h4>
+  <ol>
+    <li>Confirm that the extension is written in C or C++, supports the existing <code>abi3</code> target, and uses a compatible build backend.</li>
+    <li>Make the module multi-phase and review whether its state is isolated or restricted to one load per process.</li>
+    <li>Enable the <code>abi3t</code> target and verify that the build sees the expected macro value.</li>
+    <li>Replace <code>PyInit_*</code> and <code>PyModuleDef</code> with the documented <code>PyModExport_*</code> and <code>PySlot</code> mechanism.</li>
+    <li>Remove direct <code>PyObject</code> layout assumptions; migrate custom types to extra storage and <code>PyObject_GetTypeData()</code>.</li>
+    <li>Review module tokens, version checks, global state, free-threading declarations, and multiple-interpreter support independently.</li>
+    <li>Inspect wheel tags and test the installed artifact on both interpreter families and every supported platform.</li>
+  </ol>
+
+  <h4 class="mt-5">Conclusion</h4>
+  <p><code>abi3t</code> is a meaningful packaging improvement for native extensions that are ready for the stricter CPython 3.15 C API. It can reduce the free-threaded wheel matrix and let one compatible artifact serve both interpreter families. The migration is not just a compiler flag: module export, object storage, runtime checks, and concurrency assumptions all deserve deliberate review. Start with an extension that already uses the Limited API, migrate one module at a time, and validate the actual wheel across both runtime modes before claiming compatibility.</p>
+
+  <h4 class="mt-5">References</h4>
+  <ul>
+    <li><a href="https://docs.python.org/3/howto/abi3t-migration.html" target="_blank" rel="noopener noreferrer">CPython 3.15: Migrating to the Stable ABI for free threading (abi3t)</a></li>
+    <li><a href="https://docs.python.org/3/c-api/stable.html" target="_blank" rel="noopener noreferrer">CPython C API and ABI Stability</a></li>
+    <li><a href="https://peps.python.org/pep-0803/" target="_blank" rel="noopener noreferrer">PEP 803 — Stable ABI for Free-Threaded Builds</a></li>
+    <li><a href="https://peps.python.org/pep-0793/" target="_blank" rel="noopener noreferrer">PEP 793 — Module Export Hook</a></li>
+    <li><a href="https://docs.python.org/3/howto/free-threading-python.html" target="_blank" rel="noopener noreferrer">CPython: Python support for free threading</a></li>
+    <li><a href="https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/" target="_blank" rel="noopener noreferrer">Python Packaging User Guide: Platform compatibility tags</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-c.min.js"></script>
+</body>
+</html>
