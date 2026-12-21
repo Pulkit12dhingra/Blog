@@ -1,0 +1,220 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="index, follow" />
+<meta name="author" content="Pulkit Dhingra" />
+<link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Singly_Linked_Lists_in_Python.html" />
+<meta name="description" content="Understand singly linked-list nodes, pointer invariants, insertion, deletion, traversal and complexity with a tested Python implementation grounded in a small algorithms notebook." />
+<title>Singly Linked Lists in Python: Nodes, Pointers, and Safe Operations | Byte-Sized-Brilliance-AI</title>
+<link rel="icon" type="image/png" href="../img/icon.png" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+<meta property="og:title" content="Singly Linked Lists in Python: Nodes, Pointers, and Safe Operations" />
+<meta property="og:description" content="Build a small singly linked list and reason about head, tail, insertion, deletion, invariants and operation costs." />
+<meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Singly_Linked_Lists_in_Python.html" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Singly Linked Lists in Python: Nodes, Pointers, and Safe Operations" />
+<meta name="twitter:description" content="A practical Python implementation of singly linked lists, including pointer invariants, safe deletion and complexity trade-offs." />
+<meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+<link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+<link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+<h2 class="fw-bold mb-0">Singly Linked Lists in Python: Nodes, Pointers, and Safe Operations</h2>
+<a href="../index.html" class="btn btn-primary">← Back to Home</a>
+</div>
+<hr />
+<p>A Python list makes insertion, deletion and indexed access feel simple because the language hides the underlying storage strategy. A linked list takes the opposite approach: it makes the links explicit. Each element lives in a node, and each node stores a reference to the next node. That small change gives us a useful way to understand pointer-based data structures, constant-time local updates, and the cost of finding an element before we can update it.</p>
+<p>This article documents the singly linked-list example in the public <a href="https://github.com/Pulkit12dhingra/Algorithms">Algorithms repository</a>, specifically its <a href="https://github.com/Pulkit12dhingra/Algorithms/blob/43beb6c3b0d2e5c4f7785ebb0096d7c598c7aa6f/Singly_Linked_List.ipynb">Singly_Linked_List.ipynb notebook at the inspected revision</a>. The notebook demonstrates a node class, an append operation and indexed or tail removal. We will first examine that design, then build a slightly more explicit implementation with a head, tail and size invariant so that edge cases and complexity are easier to reason about.</p>
+<p>The goal is not to replace Python's built-in list for everyday application code. It is to understand when linked structures are useful, how their operations work, and how to avoid the pointer mistakes that make deletion and insertion surprisingly fragile.</p>
+
+<h4 class="mt-4">Prerequisites and learning goals</h4>
+<ul>
+<li><strong>Required:</strong> basic Python classes, attributes, references, loops, exceptions and type hints.</li>
+<li><strong>Useful background:</strong> <a href="https://pulkit12dhingra.github.io/Blog/content/Tree.html">binary search trees</a> use the same node-and-reference idea with two child links; <a href="https://pulkit12dhingra.github.io/Blog/content/Sorting_algos.html">sorting algorithms</a> help explain why data layout affects algorithm cost.</li>
+</ul>
+<p>By the end, you should be able to trace a node chain, explain the role of the head and tail, implement append and removal safely, identify common edge cases, and compare linked-list operations with Python's dynamic array-backed list.</p>
+
+<h4 class="mt-4">What a singly linked list actually stores</h4>
+<p>A singly linked list is a sequence of nodes connected in one direction. A node contains a value and a reference named, for example, <code>next</code>. The list itself keeps a reference to the first node, called the <em>head</em>. If the list is empty, the head is <code>None</code>. The final node has <code>next = None</code>, which marks the end of the chain.</p>
+<p>Consider the values 5, 10 and 42. Their logical order is represented by three separate node objects: the head refers to the node containing 5; that node refers to the node containing 10; the second refers to the node containing 42; and the final reference is empty. The nodes do not need to occupy adjacent memory locations. The links, rather than physical position, establish the order.</p>
+<p>This structure changes the meaning of access. An array-like list can calculate the location of an element at index <code>i</code> directly. A singly linked list cannot jump to the fifth node without following the first four links. It must start at the head and move node by node. In exchange, once we already hold a reference to the node before an insertion or deletion point, changing one or two links is constant time.</p>
+<p>There is no backwards link. A node knows its successor, but not its predecessor. This is why deleting a node usually requires us to retain the previous node while traversing. If we lose that reference, we may have to restart from the head.</p>
+
+<h4 class="mt-4">Reading the repository's notebook implementation</h4>
+<p>The inspected notebook defines <code>Linked_List_Node</code> with <code>val</code> and <code>next</code> attributes. It uses a node whose value is <code>None</code> and whose next reference is also <code>None</code> as an empty-head sentinel. Its <code>append</code> method fills that sentinel for the first value; later appends walk to the last node and attach a new node. The example then removes the node at index 1 and prints the remaining chain.</p>
+<p>This is a compact teaching example, and the traversal makes the core mechanism visible. It also has design choices worth calling out. First, the empty state is represented by a special node rather than by <code>head is None</code>. That means a stored value of <code>None</code> is ambiguous: it looks like the sentinel. Second, append walks from the head each time, so appending to a list of length <em>n</em> costs O(n). Building a list of <em>n</em> elements through repeated append can therefore take O(n²) total time.</p>
+<p>The notebook's <code>pop</code> handles the head when index is zero and computes the last index when no index is supplied. For a normal positive index it keeps a predecessor and bypasses the removed node. That is the essential deletion operation. However, negative indexes are not given Python-list semantics, and an out-of-range index quietly leaves the list unchanged. Those behaviours may be acceptable in a short demonstration, but a reusable data structure should define them explicitly.</p>
+<p>We will keep the notebook's central idea while making the empty state unambiguous and adding a tail reference. A tail lets append attach a new node without traversing the chain. We will make removal return the removed value and raise an IndexError for an invalid index, so callers can distinguish a successful removal from a missing position.</p>
+
+<h4 class="mt-4">Define node and list invariants before writing methods</h4>
+<p>An invariant is a condition that must remain true before and after every public operation. For this implementation, an empty list has both <code>head</code> and <code>tail</code> set to <code>None</code>, and its size is zero. A non-empty list has both references set, the head is the first node, the tail is the last node, and <code>tail.next</code> is always <code>None</code>. The number of nodes reachable from the head equals the stored size.</p>
+<p>These rules are more useful than a vague expectation that the structure “looks right”. They tell us exactly what to update when the first node is added, when the only node is removed, and when the tail is deleted. If a method changes one field but forgets another, an invariant breaks. For example, removing the final node must clear both head and tail; clearing only head leaves a stale tail reference.</p>
+<p>We will use a private node class and expose operations through a list class. The node is intentionally small: it stores a value and one successor reference. The list owns the head, tail and size. Callers should not manipulate node links directly because doing so would bypass the invariants.</p>
+<pre><code class="language-python">from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Generic, Iterator, TypeVar
+
+T = TypeVar("T")
+
+@dataclass(slots=True)
+class _Node(Generic[T]):
+    value: T
+    next: _Node[T] | None = None
+
+
+class SinglyLinkedList(Generic[T]):
+    def __init__(self) -> None:
+        self._head: _Node[T] | None = None
+        self._tail: _Node[T] | None = None
+        self._size = 0
+
+    def __len__(self) -> int:
+        return self._size
+
+    def append(self, value: T) -> None:
+        node = _Node(value)
+        if self._tail is None:
+            self._head = self._tail = node
+        else:
+            self._tail.next = node
+            self._tail = node
+        self._size += 1
+
+    def __iter__(self) -> Iterator[T]:
+        current = self._head
+        while current is not None:
+            yield current.value
+            current = current.next
+
+    def remove_at(self, index: int) -> T:
+        if index < 0 or index >= self._size:
+            raise IndexError("linked-list index out of range")
+
+        previous: _Node[T] | None = None
+        current = self._head
+        for _ in range(index):
+            previous, current = current, current.next
+
+        assert current is not None
+        if previous is None:
+            self._head = current.next
+        else:
+            previous.next = current.next
+
+        if current is self._tail:
+            self._tail = previous
+        self._size -= 1
+        if self._size == 0:
+            self._head = self._tail = None
+        return current.value</code></pre>
+<p>The generic type parameter <code>T</code> lets the same structure hold integers, strings or application objects without changing its implementation. The node is a dataclass for concise construction, and <code>slots=True</code> avoids a normal per-instance attribute dictionary. The list itself does not expose the node type. Its iterator follows the chain and yields values, so normal Python iteration works without revealing internal links.</p>
+
+<h4 class="mt-4">Trace append and removal carefully</h4>
+<p>Appending has two paths. If the tail is empty, the list was empty and the new node becomes both head and tail. Otherwise, the current tail's <code>next</code> reference is set to the new node, then the tail reference advances. The size increases exactly once in either path. Since the method already has a tail reference, it does not need to traverse the existing nodes.</p>
+<p>Removal starts by validating the index. This implementation deliberately rejects negative indexes rather than interpreting them from the end. That makes the contract explicit and avoids surprising behaviour when porting code from a Python list. It then walks to the target while retaining the previous node. For index zero there is no predecessor, so the head advances. For any later index, the predecessor skips over the target by pointing to the target's successor.</p>
+<p>If the removed node was the tail, the predecessor becomes the new tail. If the list becomes empty, both references are cleared. The size is decremented once, and the removed value is returned. The method does not need to mutate the removed node's <code>next</code> field for correctness; once no list reference reaches it, Python's garbage collector can reclaim it when no other references remain.</p>
+<p>Here is a short usage example. It demonstrates first insertion, append, iteration and the three important removal positions: head, middle and tail. The code assumes the class above is saved in a file named <code>linked_list.py</code>.</p>
+<pre><code class="language-python">from linked_list import SinglyLinkedList
+
+items = SinglyLinkedList[int]()
+for value in (5, 10, 42):
+    items.append(value)
+
+print(list(items), len(items))
+print(items.remove_at(0))  # head
+print(items.remove_at(1))  # tail after the first removal
+print(list(items), len(items))</code></pre>
+<p>Expected output:</p>
+<pre><code class="language-text">[5, 10, 42] 3
+5
+42
+[10] 1</code></pre>
+<p>The example's second removal uses index 1 after the first element has already been removed, so it removes the current tail. The list remains valid with one node serving as both head and tail. Removing index zero again would transition to the empty state. The returned value is useful to callers that need to update a UI or record which item was removed.</p>
+
+<h4 class="mt-4">Complexity: fast links do not mean fast search</h4>
+<p>With a head and tail reference, append is O(1): it performs a fixed number of reference assignments regardless of list length. Reading the first element is also O(1) if an accessor is provided. Iteration is O(n), because every node must be visited. Removing at an arbitrary index is O(n), because we must first find the target and predecessor. Once those references are known, the relinking itself is O(1).</p>
+<p>Space usage is O(n) for n nodes. Each node stores a value and a successor reference, and the list stores only a fixed number of additional fields. In CPython, each node is a separate Python object, so pointer chasing and per-object overhead can make a linked list slower and more memory-hungry than a built-in list for many practical workloads. Big-O notation describes growth, not constant factors or cache behaviour.</p>
+<div class="table-responsive">
+<table class="table table-bordered align-middle">
+<thead><tr><th>Operation</th><th>Singly linked list</th><th>Python list</th></tr></thead>
+<tbody>
+<tr><td>Append at end</td><td>O(1) with a tail</td><td>Amortized O(1)</td></tr>
+<tr><td>Access by index</td><td>O(n)</td><td>O(1)</td></tr>
+<tr><td>Insert after a known node</td><td>O(1)</td><td>O(n) due to shifting</td></tr>
+<tr><td>Remove by index</td><td>O(n) to locate, O(1) to relink</td><td>O(n) due to shifting</td></tr>
+<tr><td>Search by value</td><td>O(n)</td><td>O(n)</td></tr>
+</tbody>
+</table>
+</div>
+<p>A linked list is most interesting when the program already has a node reference and performs many local insertions or removals. If the program repeatedly asks for “the item at index 500”, a linked list is a poor fit. If it mostly appends and iterates, Python's built-in list is usually simpler and often faster. If frequent insertion at both ends is central, a <code>collections.deque</code> may be a better standard-library option than implementing a linked structure yourself.</p>
+
+<h4 class="mt-4">Failure modes and tests that protect the structure</h4>
+<p>The most common linked-list bugs are not complicated algorithms; they are missed edge cases. Deleting the head without updating the head reference loses the rest of the chain. Deleting the tail without moving the tail reference leaves append attaching nodes to a detached object. Deleting the only node without clearing both references creates an inconsistent empty state. Forgetting to update size causes <code>len()</code> to disagree with iteration.</p>
+<p>Tests should exercise transitions, not only a happy-path chain. Start empty, append one value, append a second, remove the head, remove the tail, remove the only remaining node, and check both length and iteration after every step. Also test an invalid index at both boundaries. A property-based test can generate sequences of appends and removals and compare the linked list's observable values with a normal Python list used as a reference model.</p>
+<p>For this educational implementation, a focused deterministic test can use only the standard library. Save the class in <code>linked_list.py</code> and the following in <code>test_linked_list.py</code>. It checks the empty-to-singleton-to-empty transition, middle removal, tail replacement and invalid-index behaviour.</p>
+<pre><code class="language-python">import unittest
+from linked_list import SinglyLinkedList
+
+class LinkedListTests(unittest.TestCase):
+    def test_append_and_remove_edges(self):
+        values = SinglyLinkedList[int]()
+        self.assertEqual(len(values), 0)
+        values.append(7)
+        values.append(11)
+        self.assertEqual(list(values), [7, 11])
+        self.assertEqual(values.remove_at(0), 7)
+        self.assertEqual(values.remove_at(0), 11)
+        self.assertEqual(list(values), [])
+        self.assertEqual(len(values), 0)
+
+    def test_middle_and_tail_removal(self):
+        values = SinglyLinkedList[int]()
+        for item in (3, 6, 9):
+            values.append(item)
+        self.assertEqual(values.remove_at(1), 6)
+        self.assertEqual(list(values), [3, 9])
+        values.append(12)
+        self.assertEqual(list(values), [3, 9, 12])
+        self.assertEqual(values.remove_at(2), 12)
+
+    def test_invalid_index(self):
+        values = SinglyLinkedList[int]()
+        with self.assertRaises(IndexError):
+            values.remove_at(0)
+
+if __name__ == "__main__":
+    unittest.main()</code></pre>
+<p>Run the tests with <code>python -m unittest -v</code> from the directory containing both files. These tests validate the public behaviour, not every internal pointer. For stronger assurance, add an internal invariant checker in test code that counts nodes, confirms the final node is the tail, verifies <code>tail.next is None</code>, and compares the reachable count with <code>_size</code>. Keep such inspection helpers out of the public API unless there is a real operational need.</p>
+
+<h4 class="mt-4">When to use a linked list—and when not to</h4>
+<p>Linked lists are valuable as a learning tool because they expose the relationship between references, traversal and mutation. They also remain useful in specialised implementations where nodes are already available, stable node handles matter, or a larger structure needs constant-time local relinking. A doubly linked list adds a previous reference and makes backward traversal and deletion with a node handle easier, at the cost of more memory and more invariants. A circular list changes the termination condition and can support round-robin traversal, but it requires careful handling because there is no <code>None</code> tail marker.</p>
+<p>For application code, choose the simplest structure that matches the access pattern. Python's built-in list is a strong default for indexed collections and iteration. A deque supports efficient operations at both ends. A linked list is justified when its node-level mutation characteristics solve a concrete problem, not merely because insertion is described as O(1). The location cost still matters: finding the node can dominate the operation.</p>
+
+<h4 class="mt-4">Conclusion</h4>
+<p>A singly linked list is a chain of nodes, but a reliable implementation is more than a node class and a loop. It depends on clear empty-state semantics, consistent head and tail references, accurate size tracking, and well-defined behaviour for invalid operations. The repository notebook provides a concise starting point; adding a tail reference and explicit invariants makes the performance and edge cases easier to explain.</p>
+<p>When you implement a linked structure, write down the invariants first, trace the empty and one-node cases separately, and test every transition that changes the head or tail. Then compare the actual workload with Python's built-in collections. The right data structure is the one whose guarantees and costs fit the operations your program performs.</p>
+
+<h4 class="mt-4">References and source</h4>
+<ul>
+<li><a href="https://github.com/Pulkit12dhingra/Algorithms/blob/43beb6c3b0d2e5c4f7785ebb0096d7c598c7aa6f/Singly_Linked_List.ipynb">Algorithms repository: Singly_Linked_List.ipynb (inspected commit)</a>.</li>
+<li><a href="https://docs.python.org/3/tutorial/datastructures.html">Python documentation: data structures</a>.</li>
+<li><a href="https://docs.python.org/3/library/collections.html#collections.deque">Python documentation: collections.deque</a>.</li>
+<li><a href="https://docs.python.org/3/library/dataclasses.html">Python documentation: dataclasses</a>.</li>
+<li><a href="https://docs.python.org/3/library/unittest.html">Python documentation: unittest</a>.</li>
+</ul>
+<p class="text-muted mt-4"><small>Repository walkthrough grounded in <code>Pulkit12dhingra/Algorithms</code> commit <code>43beb6c3b0d2e5c4f7785ebb0096d7c598c7aa6f</code>. The improved implementation is an educational example, not a claim that the original notebook already contains these additional invariants or APIs.</small></p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+</body>
+</html>

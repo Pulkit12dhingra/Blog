@@ -1,5 +1,20 @@
 [
   {
+    "file": "Singly_Linked_Lists_in_Python.html",
+    "title": "Singly Linked Lists in Python: Nodes, Pointers, and Safe Operations",
+    "summary": "Understand singly linked-list nodes, head and tail invariants, insertion, deletion, traversal and complexity with a practical Python implementation grounded in an algorithms notebook.",
+    "date": "2026-12-21",
+    "tags": [
+      "Python",
+      "Data Structures",
+      "Linked Lists",
+      "Algorithms",
+      "Tutorial"
+    ],
+    "topic": "Algorithms and Data Structures",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Beyond_Git.html",
     "title": "Beyond Git: Source Control for the Age of AI Coding Agents",
     "summary": "Explore parallel coding agents, Git worktrees, Anthropic’s Scion, Google’s Piper, Meta’s Sapling and the Jujutsu version-control workflow.",
