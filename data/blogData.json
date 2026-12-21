@@ -1,5 +1,22 @@
 [
   {
+    "file": "Python_315_Lazy_Imports.html",
+    "title": "Python 3.15 Lazy Imports: Practical Startup Optimisation with PEP 810",
+    "summary": "Use CPython 3.15 explicit lazy imports to defer optional dependencies safely. Learn PEP 810 syntax, __lazy_modules__ compatibility, runtime controls, failure timing, side effects and testing.",
+    "date": "2026-12-22",
+    "tags": [
+      "Python",
+      "Python 3.15",
+      "PEP 810",
+      "Lazy Imports",
+      "Import System",
+      "Performance",
+      "Tutorial"
+    ],
+    "topic": "Python",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Python_InterpreterPoolExecutor.html",
     "title": "Python 3.14 InterpreterPoolExecutor: Parallelism with Isolated Interpreters",
     "summary": "Use CPython 3.14 InterpreterPoolExecutor for CPU-bound parallel work with isolated subinterpreters, explicit serialization boundaries, robust error handling and informed executor selection.",
