@@ -822,7 +822,7 @@
   {
     "file": "Python_Threading.html",
     "title": "Python Concurrency Part 3: Threading  ThreadPoolExecutor & the GIL",
-    "summary": "Understand Python threading on CPython 3.14, including the traditional GIL, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization.",
+    "summary": "Understand Python threading on CPython 3.15, including the traditional GIL, the separate free-threaded build, the Python 3.15 macOS installer default, ThreadPoolExecutor, event-loop integration, runtime GIL checks, and explicit shared-state synchronization.",
     "tags": [
       "Python",
       "threading",
