@@ -1452,5 +1452,21 @@
     ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "NodeJS_Permission_Model.html",
+    "title": "Node.js Permission Model: Practical Least-Privilege Runtime Controls",
+    "summary": "Apply Node.js process permissions to trusted services with narrow file and network grants, audit mode, runtime checks, and a clear understanding of sandbox limitations.",
+    "date": "2026-12-21",
+    "tags": [
+      "Node.js",
+      "JavaScript",
+      "Security",
+      "Permission Model",
+      "Least Privilege",
+      "Runtime Security"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
   }
 ]
