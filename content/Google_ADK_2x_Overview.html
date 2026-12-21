@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Overview.html" />
-  <meta name="description" content="Understand ADK 2.x architecture, choose the right orchestration style, and plan a safe migration from ADK 1.x." />
+  <meta name="description" content="Understand ADK 2.x workflow architecture, select an orchestration style, build a graph, and plan a safe migration from ADK 1.x." />
   <title>Understanding ADK 2.x: The Workflow Runtime and Migration Path | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -16,7 +16,7 @@
 
   <!-- Open Graph -->
   <meta property="og:title" content="Understanding ADK 2.x: The Workflow Runtime and Migration Path" />
-  <meta property="og:description" content="Understand ADK 2.x architecture, choose the right orchestration style, and plan a safe migration from ADK 1.x." />
+  <meta property="og:description" content="Understand ADK 2.x workflow architecture, select an orchestration style, build a graph, and plan a safe migration from ADK 1.x." />
   <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Overview.html" />
@@ -24,7 +24,7 @@
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Understanding ADK 2.x: The Workflow Runtime and Migration Path" />
-  <meta name="twitter:description" content="Understand ADK 2.x architecture, choose the right orchestration style, and plan a safe migration from ADK 1.x." />
+  <meta name="twitter:description" content="Understand ADK 2.x workflow architecture, select an orchestration style, build a graph, and plan a safe migration from ADK 1.x." />
   <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
 
   <!-- Critical CSS loaded first -->
@@ -85,42 +85,99 @@
 <div class="container mt-4">
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Understanding ADK 2.x: The Workflow Runtime and Migration Path</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
 <details class="alert alert-info mb-4"><summary><strong>Google ADK 2.x series — Part 1 of 9</strong> (show all articles)</summary><ol class="mb-0 mt-2"><li><strong>Part 1 — ADK 2.x overview</strong></li><li><a href="Google_ADK_2x_Graph_Workflows.html">Part 2 — Graph workflows</a></li><li><a href="Google_ADK_2x_Dynamic_Workflows.html">Part 3 — Dynamic workflows</a></li><li><a href="Google_ADK_2x_Collaborative_Agents.html">Part 4 — Collaborative agents</a></li><li><a href="Google_ADK_2x_State_Sessions_Memory.html">Part 5 — State and memory</a></li><li><a href="Google_ADK_2x_Human_Approval_Resilience.html">Part 6 — Approval and resilience</a></li><li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Part 7 — MCP and A2A</a></li><li><a href="Google_ADK_2x_Evaluation_Observability.html">Part 8 — Evaluation and observability</a></li><li><a href="Google_ADK_2x_Deployment.html">Part 9 — Deployment</a></li></ol></details>
-<p class="small text-muted">Part 1 — ADK 2.x overview · Python examples use the companion adk-guide repository baseline (google-adk 2.15.1).</p>
-<p>ADK 2.x changes how agent applications express orchestration. The key shift is to separate the model's reasoning from the application's execution plan. Agents still interpret requests and use tools; the Workflow Runtime coordinates nodes, dependencies, routing, state, pause/resume, and execution lifecycle.</p>
-<figure class="my-4 text-center"><img src="../img/adk-2x-runtime-overview.svg" class="img-fluid rounded shadow-sm" alt="ADK 2.x runtime architecture diagram" /><figcaption class="small text-muted mt-2">Orchestration, execution, state, and operations are distinct layers.</figcaption></figure>
-<h4 class="mt-4">1. What ADK 2.x adds</h4><ul><li><strong>Graph workflows:</strong> declared nodes and edges for static paths, joins, and conditional routes.</li><li><strong>Dynamic workflows:</strong> Python control flow and runtime scheduling through <code>ctx.run_node()</code>.</li><li><strong>Collaborative agents:</strong> coordinator/sub-agent patterns with explicit chat, task, and single-turn modes.</li><li><strong>Task API:</strong> delegated work can use typed input/output schemas and the built-in <code>finish_task</code> completion mechanism.</li><li><strong>Runtime capabilities:</strong> state, retries, timeouts, human input, and workflow-aware pause/resume.</li></ul>
-<h4 class="mt-4">2. Choose the orchestration model</h4><table class="table table-bordered"><thead><tr><th>Requirement</th><th>Recommended pattern</th></tr></thead><tbody><tr><td>Known sequence, parallel branches, explicit routes</td><td>Graph workflow</td></tr><tr><td>Variable steps or loops selected at runtime</td><td>Dynamic workflow</td></tr><tr><td>Model-led delegation among specialists</td><td>Collaborative agents</td></tr><tr><td>Delegated task may need clarification and structured completion</td><td><code>mode="task"</code></td></tr><tr><td>Bounded one-shot delegated work</td><td><code>mode="single_turn"</code></td></tr></tbody></table>
-<h4 class="mt-4">3. Minimal workflow example</h4><pre><code class="language-python">from google.adk import Agent, Workflow
+<p class="small text-muted"><strong>Required prerequisites:</strong> basic Python, asynchronous programming concepts, and familiarity with <a href="Google_ADK.html">building an ADK agent</a>. If you need a Python environment first, see <a href="Python_Setup.html">Python setup and virtual environments</a>. <strong>Optional further reading:</strong> the dedicated articles on <a href="Google_ADK_2x_Graph_Workflows.html">graph workflows</a> and <a href="Google_ADK_2x_Dynamic_Workflows.html">dynamic workflows</a>.</p>
+<p>Agent applications become difficult to reason about when every decision is delegated to a model prompt. A model can interpret a request, choose a tool, and synthesize an answer, but a production application also needs ordinary software guarantees: which step runs next, which data crosses a boundary, what happens after a timeout, and where a human must intervene. A long instruction can describe those requirements, yet it cannot by itself enforce every transition. That gap between reasoning and execution is the central problem addressed by Google's Agent Development Kit (ADK) 2.x.</p>
+<p>ADK 2.x introduces a Workflow Runtime that treats agents, tools, and application functions as executable nodes. The runtime coordinates their dependencies and event flow. This does not make model output deterministic. It makes the surrounding process more explicit: application code can define the sequence, routing rules, and control points while an LLM performs the parts that genuinely require language understanding. The result is a more useful separation of responsibilities, not a promise that an agent will always produce the same answer.</p>
+<p>This overview establishes the mental model and helps choose an orchestration style. It does not replace the focused tutorials that follow. Those articles cover graph construction, dynamic execution, collaborative agents, sessions, human approval, integrations, evaluation, and deployment in detail. Here, the goal is to understand how those pieces fit together and what should be reviewed before moving an existing application from ADK 1.x.</p>
+<h4 class="mt-4">1. From agent hierarchy to workflow runtime</h4>
+<p>In an agent hierarchy, a parent agent delegates work to child agents or tools. That model remains useful when delegation is genuinely open-ended: a coordinator can decide which specialist should handle a request, and the specialist can reason through its own task. The difficulty appears when a workflow has requirements that must not be left to the model. A payment review may always require policy validation before a write. A document pipeline may need to extract fields, validate them, and stop for a person when confidence is low. A support flow may run independent checks in parallel and combine their results before responding.</p>
+<p>ADK 2.x makes the execution plan a first-class part of the application. A workflow node can represent an LLM agent, a Python function, a tool, or another workflow. Edges express which node may run after another and, where supported, which route should be taken. The runtime handles scheduling and event propagation. This architecture lets developers place deterministic code between model calls rather than relying on a prompt to remember that a critical check must happen.</p>
+<p>The distinction is not “agents are old, graphs are new.” Both are useful. An agent remains the right abstraction for a bounded reasoning task with tools and instructions. A workflow is the right abstraction for coordinating several such tasks with explicit process rules. A graph can contain an agent node, and a collaborative agent can itself be part of a larger workflow. Choosing the boundary carefully keeps the model responsible for interpretation without giving it unnecessary control over the application's policy.</p>
+<h4 class="mt-4">2. The main building blocks</h4>
+<p><strong>Nodes</strong> are units of execution. A node may call a model, perform a deterministic transformation, invoke a tool, or run a nested workflow. <strong>Edges</strong> define dependencies and transitions. A simple chain passes one step's output to the next; a conditional edge selects a branch; a parallel structure allows independent work to proceed concurrently and later join. <strong>Events</strong> carry execution information and outputs through the runtime. They are also part of the observable history, so event schema changes matter to custom storage and downstream consumers.</p>
+<p>Data flow deserves deliberate design. A workflow should pass the smallest structured value needed by the next node, rather than repeatedly copying a large conversation transcript into every prompt. Typed input and output contracts make assumptions visible and help catch miswired steps. In Python, Pydantic models are a practical way to describe structured values at application boundaries. A schema does not prove that a model's content is true; it verifies shape and types. Domain validation must still check ranges, ownership, referential integrity, and business rules.</p>
+<p>State and session history serve different purposes. A node output is the result of one execution step. Session state is information that must be available across steps or turns. Long-term memory is a separate product capability with retention, retrieval, and privacy implications. Do not treat every value as session state simply because a session object is available. Prefer direct node outputs for short-lived workflow data, session state for conversation-scoped values, and an explicitly governed memory store for information that must survive across sessions.</p>
+<h4 class="mt-4">3. Choose the right orchestration style</h4>
+<p>ADK provides several complementary ways to express multi-step work. <strong>Graph workflows</strong> suit processes whose topology can be described in advance: a known sequence, explicit conditional routes, parallel branches, or joins. The graph makes dependencies reviewable and allows the application to test the path structure independently of model quality. Use a graph when the shape of the process is relatively stable even if the content flowing through it changes.</p>
+<p><strong>Dynamic workflows</strong> suit control flow that is more naturally expressed in ordinary program logic. A loop may depend on a runtime counter, a list may be discovered during execution, or a node may be selected through several nested conditions. Dynamic execution can be clearer than generating a large static graph for a process that is inherently iterative. The trade-off is that the execution topology is less visible at a glance, so developers need explicit bounds, logs, and tests for every branch.</p>
+<p><strong>Template workflows</strong> such as sequential, parallel, and loop patterns remain useful for common compositions where a custom graph would add unnecessary ceremony. <strong>Collaborative agents</strong> are appropriate when a coordinator needs to delegate to specialists based on the task, rather than following a fully predetermined route. A task-oriented child agent can have a defined input and completion contract; a conversational specialist may need a different interaction mode. These choices are not interchangeable. A fixed business rule should live in code or graph structure, while open-ended analysis can remain with the model.</p>
 
-researcher = Agent(
-    name="researcher",
-    model="gemini-2.5-flash",
-    instruction="Research the supplied topic and return concise notes.",
-)
-writer = Agent(
-    name="writer",
-    model="gemini-2.5-flash",
-    instruction="Turn the supplied notes into a clear technical summary.",
+<h4 class="mt-4">4. A small graph-based example</h4>
+<p>The following example follows the Python graph workflow API shown in the official ADK 2.0 documentation. It creates a city name with an agent, passes that value to a deterministic lookup function, and gives the structured result to a reporting agent. The lookup value is deliberately synthetic; this snippet demonstrates composition, not a live time service. The example assumes Python 3.10 or later and <code>google-adk==2.0.0</code>. Install the pinned package in an isolated environment with <code>python -m pip install google-adk==2.0.0</code>. A configured model provider is required to execute the LLM nodes.</p>
+<pre><code class="language-python">from google.adk import Agent, Event, Workflow
+from pydantic import BaseModel
+
+city_generator = Agent(
+    name="city_generator",
+    model="gemini-flash-latest",
+    instruction="Return one city name and no other text.",
 )
 
-root_workflow = Workflow(
-    name="research_and_write",
-    edges=[("START", researcher, writer)],
+class CityTime(BaseModel):
+    city: str
+    time_info: str
+
+def lookup_time(city: str) -> CityTime:
+    # Synthetic value: replace with a bounded, authenticated service call.
+    return CityTime(city=city, time_info="10:10 AM")
+
+reporter = Agent(
+    name="city_reporter",
+    model="gemini-flash-latest",
+    input_schema=CityTime,
+    instruction="Report the supplied city and time accurately.",
+)
+
+def finish(message: str) -> Event:
+    return Event(message=f"{message}\nWORKFLOW COMPLETED.")
+
+root_agent = Workflow(
+    name="city_report_workflow",
+    edges=[("START", city_generator, lookup_time, reporter, finish)],
 )</code></pre>
-<p>This shows the core composition only. A deployable application also needs a Runner, session service, credentials, validation, evaluation, and operational controls. See <a href="Google_ADK_2x_Graph_Workflows.html">Part 2</a> for graph patterns.</p>
-<h4 class="mt-4">4. Agent Config is an additional authoring option</h4><p>Agent Config defines agents using YAML and is useful when configuration should be reviewed separately from Python. It is not exclusive to ADK 2.0: official documentation lists Python support from ADK 1.11.0.</p><pre><code class="language-yaml">name: support_agent
-model: gemini-2.5-flash
-description: Answers support policy questions.
-instruction: |
-  Answer only from the supplied support policy.
-  If evidence is missing, say so.</code></pre><p>See the <a href="https://adk.dev/agents/config/" target="_blank" rel="noopener noreferrer">Agent Config guide</a> for current loading and syntax options.</p>
-<h4 class="mt-4">5. Migration checklist</h4><ol><li>Pin the existing ADK, model SDK, and optional integration versions.</li><li>Review the official <a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">2.0 migration guide</a> for event schema, callback, exception, and runtime changes.</li><li>Plan replacements for Python/TypeScript <code>SequentialAgent</code>, <code>ParallelAgent</code>, and <code>LoopAgent</code>, which are deprecated in favour of graph workflows.</li><li>Audit custom agents, event consumers, session stores, and callbacks for assumptions about the 1.x execution model.</li><li>Re-test state persistence and event serialization with the new runtime.</li><li>Compare tool trajectories, final responses, latency, and token usage against versioned evaluation baselines.</li><li>Roll out gradually with rollback and data compatibility plans.</li></ol>
-<div class="alert alert-warning"><strong>Compatibility is not migration-free.</strong> Custom storage schemas and custom agent subclasses deserve particular attention.</div>
-<h4 class="mt-4">6. Reproducibility baseline</h4><p>Companion examples in <a href="https://github.com/Pulkit12dhingra/adk-guide" target="_blank" rel="noopener noreferrer">adk-guide</a> are locked to <code>google-adk==2.15.1</code> and <code>google-genai==2.34.0</code>. This is the tested baseline for this series, not a claim that it is the newest release.</p><pre><code class="language-bash">git clone https://github.com/Pulkit12dhingra/adk-guide.git
-cd adk-guide/adk-guide
-uv sync --locked --group dev</code></pre>
-<h4 class="mt-4">Conclusion</h4><p>Think of agents as reasoning components and the Workflow Runtime as the execution coordinator. The next articles move from static graphs to dynamic scheduling, structured delegation, durable state, integrations, evaluation, and deployment.</p>
-<h4 class="mt-4">References</h4><ul><li><a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">ADK 2.0 and migration guide</a></li><li><a href="https://adk.dev/workflows/" target="_blank" rel="noopener noreferrer">Workflow concepts</a></li><li><a href="https://adk.dev/agents/config/" target="_blank" rel="noopener noreferrer">Agent Config</a></li></ul>
+<p>The graph expresses the sequence directly: generation, lookup, reporting, and completion. The lookup function does not need a model call, and its typed return value makes the next node's expected input explicit. The final function emits an event rather than asking another model to append a ceremonial sentence. In a real application, replace the synthetic lookup with a service adapter that validates the city, applies a timeout, handles provider errors, and returns a typed result. Do not let an LLM-generated city string become an unrestricted URL or query parameter without validation.</p>
+<p>This is a focused root-agent definition, not a complete deployed service. A runnable application also needs the appropriate runner and session setup for its execution mode, provider configuration, and a way to deliver the user request. The exact invocation and serving options should be taken from the installed version's quickstart rather than copied from a different ADK release. The snippet is suitable for static syntax checking, but its provider calls are not validated here against a live model account.</p>
+<h4 class="mt-4">5. Tools, MCP, and agent-to-agent boundaries</h4>
+<p>Tools are capabilities, not merely functions with descriptions. A tool can read a record, call an external service, or mutate business state. Its schema tells the model how to request an operation; it does not authorize the operation. The application must verify the authenticated principal, resource ownership, permitted action, and input constraints before performing a sensitive operation. Keep tool descriptions clear, but enforce the important rules in code and infrastructure.</p>
+<p>ADK's integration surface includes custom function tools and external protocols such as the Model Context Protocol (MCP) and Agent2Agent (A2A). MCP provides a standard way for a client to discover and invoke tools exposed by a server. A2A supports communication and task exchange between agents or agent services. These protocols solve different interoperability problems: one exposes capabilities, while the other coordinates agent-to-agent work. Neither protocol removes the need to authenticate peers, constrain tool scopes, validate outputs, or treat remote content as untrusted.</p>
+
+<h4 class="mt-4">6. Migration from ADK 1.x requires more than changing a version</h4>
+<p>ADK 2.0 introduces a Workflow Runtime and documents several compatibility changes. The official migration guide should be treated as a checklist for the exact language and version in use. One important event change adds <code>node_info</code> and <code>output</code> fields. A custom session service that stores events in rigid database columns may need a schema update; a service that stores serialized JSON blobs may not need the same structural migration. Downstream API gateways and clients with strict JSON schemas also need to accept the new fields before 2.0 events are written.</p>
+<p>Custom execution subclasses are another risk. In Python, agents become workflow nodes, and legacy overrides of internal execution methods are no longer the right place to inject custom behavior. Move lifecycle logic to the supported callback interfaces. Code that manually appends events to a session can bypass the runtime's event and routing machinery; emit events through the supported node execution path instead. Before migrating, search for custom agent subclasses, direct session mutation, custom event serialization, and downstream code that assumes a fixed event shape.</p>
+<p>Error handling can also change runtime behavior. ADK 2.0 supports framework-managed retries, but a broad <code>except Exception</code> inside a tool may swallow the failure before the runtime can apply its retry policy. Catch only errors the application can genuinely handle locally, and re-raise failures that should be visible to the framework. Do not catch <code>BaseException</code> as a general recovery strategy. Test timeout and retry behavior with controlled failures, and ensure side-effecting tools are idempotent before enabling automatic retries.</p>
+
+<h4 class="mt-4">7. Evaluation and observability belong in the design</h4>
+<p>Workflow structure makes execution more inspectable, but it does not establish answer quality. Evaluate the model-facing parts separately from deterministic code. A route classifier can be measured for route accuracy; an extraction agent can be checked against labelled fields; a final response can be assessed for factual support and policy compliance. Deterministic validators should have ordinary unit tests. Model evaluations should use fixed datasets, documented rubrics, and repeated runs when outputs are nondeterministic.</p>
+<p>Capture a trace that links the request to its workflow run, node executions, tool calls, and final response. Useful operational fields include the workflow and model version, node name, duration, retry count, tool outcome, and a correlation identifier. Avoid logging secrets, raw personal data, or entire prompts by default. Redact sensitive fields before export and define retention for traces separately from application data. Metrics should distinguish a workflow that completed from one that returned a plausible answer after skipping a required step.</p>
+
+<h4 class="mt-4">8. Deployment and operational boundaries</h4>
+
+
+<p>Version the workflow definition alongside the application. A persisted run may outlive the code that created it, so a deployment should know whether old runs can resume on the new graph. If not, drain or explicitly migrate them before rollout. Treat workflow topology changes as application changes with compatibility tests, not as harmless prompt edits. The same principle applies to tool schemas: a changed argument name or output shape can break a node downstream even when the model still produces readable text.</p>
+<h4 class="mt-4">9. A practical decision checklist</h4>
+<ul>
+<li>Use a graph when the process topology is known and must be reviewed or tested explicitly.</li>
+<li>Use a dynamic workflow when runtime data determines loops or complex branches.</li>
+<li>Use a template workflow for a common sequence, parallel group, or bounded loop that does not need custom topology.</li>
+<li>Use collaborative agents when specialist delegation is genuinely model-led.</li>
+<li>Use deterministic code for authorization, validation, accounting, and other rules that must not be delegated to an LLM.</li>
+<li>Use session state for conversation-scoped values and a separately governed store for cross-session memory.</li>
+<li>Make external tool calls narrow, authenticated, timeout-bounded, and idempotent where retries are possible.</li>
+<li>Test event schemas, custom storage, callbacks, failure paths, and evaluation baselines before migrating from 1.x.</li>
+</ul>
+<p>The most reliable design is usually a hybrid. Let the model interpret an ambiguous request or draft a response. Let application code validate the result, let the workflow runtime enforce the required order, and let an explicit authorization layer decide whether a tool may act. That division keeps probabilistic reasoning useful without allowing it to silently replace deterministic policy.</p>
+<h4 class="mt-4">Conclusion</h4>
+<p>ADK 2.x is best understood as an orchestration model as much as an agent SDK. Agents provide language reasoning and tool use; nodes and workflows define execution; sessions and events carry state and history; integrations connect external capabilities; and evaluation plus deployment controls determine whether the application behaves acceptably outside a notebook. Start with the simplest composition that makes the required guarantees visible. Add graph or dynamic workflow structure when the process needs it, and keep security-critical decisions in ordinary application code.</p>
+<h4 class="mt-4">References</h4>
+<ul>
+<li><a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">Official ADK 2.0 overview and migration guidance</a></li>
+<li><a href="https://adk.dev/graphs/" target="_blank" rel="noopener noreferrer">Official graph-based workflow guide</a></li>
+<li><a href="https://adk.dev/graphs/dynamic/" target="_blank" rel="noopener noreferrer">Official dynamic workflow guide</a></li>
+<li><a href="https://adk.dev/get-started/installation/" target="_blank" rel="noopener noreferrer">Official installation instructions</a></li>
+<li><a href="https://developers.googleblog.com/announcing-adk-for-java-20-graph-based-workflows-for-production-jvm-agents/" target="_blank" rel="noopener noreferrer">Google Developers Blog: ADK for Java 2.0, December 16, 2026</a></li>
+</ul>
+<p class="mt-4">Continue with <a href="Google_ADK_2x_Graph_Workflows.html">Part 2: Building Graph-Based Workflows with Python</a>, which turns the execution model into concrete sequential, conditional, parallel, and loop patterns.</p>
+
 </div>
 
 <!-- Footer -->
