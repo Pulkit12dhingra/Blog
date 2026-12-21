@@ -338,7 +338,7 @@
   {
     "file": "Google_ADK_2x_Overview.html",
     "title": "Understanding ADK 2.x: The Workflow Runtime and Migration Path",
-    "summary": "A practical map of ADK 2.x: workflow runtime, graph and dynamic workflows, Task API, Agent Config, migration boundaries, and a reproducible Python baseline.",
+    "summary": "A practical architecture guide to ADK 2.x: workflow nodes and events, graph versus dynamic orchestration, tools and protocols, migration risks, evaluation, and deployment boundaries.",
     "date": "2026-11-30",
     "tags": [
       "AI",
