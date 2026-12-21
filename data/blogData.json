@@ -1503,5 +1503,22 @@
     ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Scooter_IMU_FastAPI_Streamlit_Architecture.html",
+    "title": "Building a Reusable Scooter IMU Analytics Platform with FastAPI and Streamlit",
+    "summary": "Trace a shared scooter gyroscope analytics core from long-format sensor rows through composable detectors to FastAPI batch ingestion and a cached Streamlit dashboard. Includes API testing, unit-contract caveats and operational safeguards.",
+    "date": "2026-12-22",
+    "tags": [
+      "IMU",
+      "FastAPI",
+      "Streamlit",
+      "Python",
+      "Pandas",
+      "Sensor Analytics",
+      "Architecture"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
   }
 ]
