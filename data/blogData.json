@@ -1434,5 +1434,23 @@
     ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Google_ADK_Kotlin_2x_Runtime_Controls.html",
+    "title": "Google ADK for Kotlin 2.2: Runtime Controls for Sessions, Plugins, and Artifacts",
+    "summary": "Use ADK Kotlin 2.2.0 to bound session event history, observe agent-level failures with plugins, inspect artifact version metadata, and handle media in live tool responses.",
+    "date": "2026-12-21",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Kotlin",
+      "ADK 2.2",
+      "Sessions",
+      "Plugins",
+      "Artifacts",
+      "Observability"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
   }
 ]
