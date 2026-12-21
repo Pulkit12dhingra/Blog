@@ -101,26 +101,60 @@
         </p>
         <p><strong>Benefits of Regularization:</strong></p>
         <ul>
-            <li>Prevents overfitting</li>
+            <li>Can reduce overfitting</li>
             <li>Improves stability and generalization</li>
             <li>Especially helpful in high-dimensional or multicollinear data</li>
         </ul>
 
         
+            <style>
+      .bsba-video-section { margin: 1.75rem 0 2rem; }
+      .bsba-video-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        background: #07111f;
+      }
+      .bsba-video-frame iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .bsba-video-note { margin-top: 0.65rem; font-size: 0.9rem; }
+    </style>
+    <section class="bsba-video-section" aria-labelledby="bsba-video-heading">
+      <h4 id="bsba-video-heading" class="mt-4">Watch the Video Lesson</h4>
+      <div class="bsba-video-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/zBXNtXup33U"
+          title="Ridge Regression Explained Visually | L2 Regularization from Scratch in Python"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+    </section>
+
           <h4 class="mt-4"> Ridge Regression (L2)</h4>
           <p>
             Ridge regression adds a penalty to the squared magnitude of weights. This prevents the model from relying too heavily on any single feature:
           </p>
-          <pre><code class="language-python">Loss = MSE + α × Σ(wᵢ²)</code></pre>
+          <pre><code class="language-python">J = (SSE + α × Σ(wᵢ²)) / (2m)</code></pre>
           <ul>
-            <li><strong>MSE</strong>: Mean Squared Error  the average squared difference between predicted and actual target values. This is your primary loss that the model tries to minimize.</li>
+            <li><strong>SSE</strong>: Sum of squared prediction errors; m is the number of training examples. Dividing by 2m simplifies the gradient without changing the minimizer. This uses the same alpha convention as scikit-learn Ridge.</li>
             <li><strong>α (alpha)</strong>: Regularization strength  a hyperparameter that controls how much penalty you apply to the weights. A higher α means more regularization (more shrinkage).</li>
             <li><strong>wᵢ</strong>: Each individual weight/parameter (excluding the bias term). These are the model's coefficients.</li>
-            <li><strong>Σ(wᵢ²)</strong>: The sum of the squares of all weights. This is the L2 penalty  it encourages the model to keep weights small and prevents overfitting.</li>
+            <li><strong>Σ(wᵢ²)</strong>: The sum of the squares of all weights. This is the L2 penalty  it encourages the model to keep weights small and can reduce overfitting.</li>
           </ul>
           
           <p>
-            So, Ridge regression doesn’t just minimize prediction error  it also penalizes large weights. The goal is a balance between fitting the data well (<code>MSE</code>) and keeping the model simple (<code>α × Σ(wᵢ²)</code>).
+            So, Ridge regression doesn’t just minimize prediction error  it also penalizes large weights. The goal is a balance between fitting the data well (<code>SSE</code>) and keeping the model simple (<code>α × Σ(wᵢ²)</code>).
           </p>
         
           <h4 class="mt-4"> Load & Prepare the Data</h4>
@@ -157,7 +191,7 @@
                 for _ in range(self.n_iterations):
                     predictions = X @ self.weights
                     errors = predictions - y
-                    gradient = (1/m) * (X.T @ errors) + (2 * self.alpha / m) * np.r_[0, self.weights[1:]]
+                    gradient = (1/m) * (X.T @ errors) + (self.alpha / m) * np.r_[0, self.weights[1:]]
                     self.weights -= self.learning_rate * gradient
         
             def predict(self, X):
@@ -177,9 +211,8 @@
         print(" Ridge Regression (Gradient Descent):")
         print(f"MSE: {mse:.4f}")
         print(f"R² Score: {r2:.4f}")</code></pre>
-        <div class="mt-2 mb-4 text-center">
-            <img src="../img/Blog_5_1.png" alt="Ridge Gradient Descent Results" class="img-fluid rounded shadow"/>
-          </div>
+        <pre><code>MSE: 0.5560
+R² Score: 0.5757</code></pre>
           <h4 class="mt-4"> Compare with OLS and SGD Regressor</h4>
         
           <h5>OLS (LinearRegression)</h5>
@@ -212,10 +245,11 @@
           <h4 class="mt-4"> Results Comparison</h4>
           <ul>
             <li><strong>OLS</strong>: MSE ≈ <code>0.5559</code>, R² ≈ <code>0.5758</code></li>
-            <li><strong>Ridge GD</strong>: MSE ≈ <code>0.5559</code>, R² ≈ <code>0.5758</code></li>
+            <li><strong>Ridge GD</strong>: MSE ≈ <code>0.5560</code>, R² ≈ <code>0.5757</code></li>
             <li><strong>SGD</strong>: MSE ≈ <code>0.5506</code>, R² ≈ <code>0.5798</code></li>
           </ul>
         
+          <p>With the same alpha of 1, scikit-learn Ridge gives MSE 0.55585 and R² 0.57582. The finite 1,000-step gradient descent run is close but not identical. Ridge does not guarantee better held-out performance than OLS.</p>
           <p> Ridge with gradient descent provides flexibility (custom learning schedules, mini-batching, etc.) while keeping regularization in play.</p>
         
           <h4 class="mt-4"> Reference</h4>
