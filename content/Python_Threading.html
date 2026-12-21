@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_Threading.html" />
-  <meta name="description" content="Understand Python threading on CPython 3.14: the traditional GIL-enabled model, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
+  <meta name="description" content="Understand Python threading on CPython 3.15: the traditional GIL-enabled model, free-threaded builds, the Python 3.15 macOS installer change, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
   <title>Python Concurrency Part 3: threading  The GIL, ThreadPoolExecutor & run_in_executor | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -14,14 +14,14 @@
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
 
   <meta property="og:title" content="Python Concurrency Part 3: threading  The GIL, ThreadPoolExecutor & run_in_executor" />
-  <meta property="og:description" content="Understand Python threading on CPython 3.14: the traditional GIL-enabled model, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
+  <meta property="og:description" content="Understand Python threading on CPython 3.15: the traditional GIL-enabled model, free-threaded builds, the Python 3.15 macOS installer change, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
   <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
   <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_Threading.html" />
   <meta property="og:type" content="article" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Python Concurrency Part 3: threading  The GIL, ThreadPoolExecutor & run_in_executor" />
-  <meta name="twitter:description" content="Understand Python threading on CPython 3.14: the traditional GIL-enabled model, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
+  <meta name="twitter:description" content="Understand Python threading on CPython 3.15: the traditional GIL-enabled model, free-threaded builds, the Python 3.15 macOS installer change, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
   <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
 
   <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
@@ -61,7 +61,7 @@
   <hr />
 
   <p>
-    Python threads are operating-system threads that share one process and its memory. On the traditional CPython build, the <strong>Global Interpreter Lock (GIL)</strong> prevents multiple threads from executing Python bytecode simultaneously. Since Python 3.13, CPython also offers an optional free-threaded build; in Python 3.14 that mode is officially supported and substantially improved, but it is still a distinct build and not the default.
+    Python threads are operating-system threads that share one process and its memory. On the traditional CPython build, the <strong>Global Interpreter Lock (GIL)</strong> prevents multiple threads from executing Python bytecode simultaneously. Since Python 3.13, CPython has also offered a separate free-threaded build. Python 3.14 made that mode officially supported, and Python 3.15 changes how the official macOS installer delivers it: the separate free-threaded build is now selected by default during installation. It remains a distinct interpreter, not a silent change to the conventional <code>python3.15</code> executable.
   </p>
 
   <p>
@@ -88,7 +88,7 @@
   </p>
 
   <p>
-    The practical consequence for a CPU-bound pure-Python loop is that adding threads to a conventional build usually does not provide multi-core execution and can add scheduling overhead. Threads can still overlap I/O, and native extensions may release the GIL while doing work. For CPU-heavy Python code, processes remain a dependable parallelism option unless you deliberately deploy and validate a free-threaded interpreter.
+    For CPU-bound pure-Python loops, threads on a conventional build do not normally provide multi-core execution. They remain useful for overlapping I/O and for native extensions that release the GIL; use processes or a validated free-threaded build when CPU parallelism is required.
   </p>
 
   <p>
@@ -112,14 +112,14 @@
   </table>
 
 
-  <h4 class="mt-5">1A. Python 3.14 and the Free-Threaded Build</h4>
+  <h4 class="mt-5">1A. Python 3.15 and the Free-Threaded Build</h4>
 
   <p>
-    The traditional GIL model is no longer the only CPython option. PEP 703 introduced a build configuration in which the GIL can be disabled. The feature first appeared as experimental in Python 3.13; Python 3.14 marks free-threaded CPython as officially supported and includes important runtime and interpreter improvements. This does not mean that a normal Python 3.14 installation silently becomes free-threaded. You need an interpreter built for free threading, commonly identified by a <code>t</code> suffix in the executable name.
+    PEP 703 introduced a CPython build that can disable the GIL. Free threading was experimental in Python 3.13 and officially supported in 3.14. In Python 3.15, the python.org macOS installer installs the separate build by default, commonly exposed as <code>python3.15t</code>; the ordinary <code>python3.15</code> remains GIL-enabled.
   </p>
 
   <p>
-    A free-threaded interpreter can run Python code from multiple threads on different CPU cores. That makes threads a possible choice for CPU-bound workloads as well as I/O-bound ones. However, parallel execution is not automatically faster. The free-threaded build has additional memory-management and synchronization costs, and Python's 3.14 documentation reports a workload- and platform-dependent single-thread overhead. Measure your actual application rather than assuming that more parallelism means lower latency.
+    A free-threaded interpreter can run Python code from multiple threads on different CPU cores, making threads viable for some CPU-bound workloads. It is not automatically faster: memory-management and synchronization costs can add single-thread overhead. Measure the real application rather than assuming more parallelism means lower latency.
   </p>
 
   <p>
@@ -146,6 +146,33 @@ print(f"GIL currently enabled: {gil_is_enabled}")</code></pre>
 
   <p>
     On a conventional build, the first value is false and the runtime GIL check reports true. On a free-threaded build, the build flag is true; the runtime check tells you whether the GIL is currently disabled. This distinction matters when a dependency changes the runtime mode. For repeatable experiments, record the interpreter executable, Python version, build configuration, dependency versions, and the GIL state alongside timing results.
+  </p>
+
+  <h5 class="mt-4">Python 3.15 on macOS: the installer and interpreter are separate choices</h5>
+
+  <p>
+    The python.org macOS installer selects the free-threaded package by default in Python 3.15, but installs it as a second interpreter. The command-line tools package provides <code>python3.15t</code>; existing shells, editors, services, and environments do not switch automatically. Select the executable deliberately.
+  </p>
+
+  <p>
+    The builds have separate framework and package locations. Dependencies installed for <code>python3.15</code> are not automatically available to <code>python3.15t</code>. Create a virtual environment from the intended executable. These commands assume the python.org command-line tools package is on <code>PATH</code>:
+  </p>
+
+  <pre><code class="language-bash"># Confirm the separate free-threaded interpreter is installed.
+python3.15t -VV
+
+# Create an environment using that interpreter.
+python3.15t -m venv .venv-free-threaded
+
+# Verify the runtime from inside the environment.
+.venv-free-threaded/bin/python -c "import sys; print(sys.version); print('GIL enabled:', sys._is_gil_enabled())"</code></pre>
+
+  <p>
+    The <code>t</code> suffix identifies a free-threaded-capable build; <code>sys._is_gil_enabled()</code> reports the process's current state. An incompatible extension can re-enable the GIL when imported, so check after loading the application's dependencies. Install packages into the selected environment rather than assuming the two builds share site-packages.
+  </p>
+
+  <p>
+    This default applies to the python.org macOS package; other distributors and the Windows installer may differ. Record the interpreter path and version alongside the environment's dependency lockfile.
   </p>
 
   <h4 class="mt-5">1B. Free Threading Does Not Remove the Need for Locks</h4>
@@ -455,7 +482,7 @@ def schedule_save_state(state):
   </p>
 
   <p>
-    This is a practical example of using threads as an adapter for a synchronous library, not as a way to accelerate CPU-bound Python code. SQLite remains synchronous, but its blocking calls no longer occupy the event-loop thread. The implementation and its persistence/shutdown behaviour are covered by offline tests in the repository.
+    This example uses threads to adapt a synchronous library, not to accelerate CPU-bound Python. SQLite remains synchronous, but its blocking calls no longer occupy the event loop. The repository's offline tests cover persistence and shutdown.
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-book me-1"></i><a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">Research Agent README, configuration and tests</a></p>
@@ -481,9 +508,11 @@ def schedule_save_state(state):
 
   <h4 class="mt-5">References</h4>
   <ul>
-    <li><a href="https://docs.python.org/3.14/howto/free-threading-python.html" target="_blank" rel="noopener noreferrer">Python 3.14: Python support for free threading</a> — build detection, runtime GIL state, thread-safety notes, and limitations.</li>
-    <li><a href="https://docs.python.org/3.14/whatsnew/3.14.html" target="_blank" rel="noopener noreferrer">What’s New in Python 3.14</a> — free-threaded mode improvements and support status.</li>
-    <li><a href="https://docs.python.org/3.14/builtins/threadsafety.html" target="_blank" rel="noopener noreferrer">Python 3.14: Thread Safety Guarantees</a> — guarantees for built-in types in free-threaded mode.</li>
+    <li><a href="https://docs.python.org/3.15/howto/free-threading-python.html" target="_blank" rel="noopener noreferrer">Python 3.15: Python support for free threading</a> — build detection, runtime GIL state, thread-safety notes, and limitations.</li>
+    <li><a href="https://docs.python.org/3.15/using/mac.html#installing-free-threaded-binaries" target="_blank" rel="noopener noreferrer">Python 3.15: Installing free-threaded binaries on macOS</a> — default installer selection, the separate <code>python3.15t</code> executable, and environment layout.</li>
+    <li><a href="https://www.python.org/downloads/release/python-3153/" target="_blank" rel="noopener noreferrer">Python 3.15.3 release notes</a> — current maintenance release information.</li>
+    <li><a href="https://docs.python.org/3.15/whatsnew/3.15.html" target="_blank" rel="noopener noreferrer">What’s New in Python 3.15</a> — free-threaded mode improvements and support status.</li>
+    <li><a href="https://docs.python.org/3.15/builtins/threadsafety.html" target="_blank" rel="noopener noreferrer">Python 3.15: Thread Safety Guarantees</a> — guarantees for built-in types in free-threaded mode.</li>
     <li><a href="https://peps.python.org/pep-0703/" target="_blank" rel="noopener noreferrer">PEP 703: Making the Global Interpreter Lock Optional in CPython</a> — design rationale.</li>
   </ul>
 
