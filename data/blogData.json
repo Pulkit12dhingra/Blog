@@ -804,7 +804,7 @@
   {
     "file": "Python_Threading.html",
     "title": "Python Concurrency Part 3: Threading  ThreadPoolExecutor & the GIL",
-    "summary": "Master Python threading: understand the GIL, when threads beat async for blocking libraries, ThreadPoolExecutor, loop.run_in_executor(), thread-safe patterns with Lock and RLock, and thread-local storage  with real examples from the research agent memory layer.",
+    "summary": "Understand Python threading on CPython 3.14, including the traditional GIL, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization.",
     "tags": [
       "Python",
       "threading",

@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_Threading.html" />
-  <meta name="description" content="Master Python threading: understand the GIL, use ThreadPoolExecutor for concurrent I/O, bridge synchronous libraries into async programs with run_in_executor, and protect shared state with locks." />
+  <meta name="description" content="Understand Python threading on CPython 3.14: the traditional GIL-enabled model, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
   <title>Python Concurrency Part 3: threading  The GIL, ThreadPoolExecutor & run_in_executor | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -14,14 +14,14 @@
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
 
   <meta property="og:title" content="Python Concurrency Part 3: threading  The GIL, ThreadPoolExecutor & run_in_executor" />
-  <meta property="og:description" content="Master Python threading: understand the GIL, use ThreadPoolExecutor for concurrent I/O, bridge synchronous libraries into async programs with run_in_executor, and protect shared state with locks." />
+  <meta property="og:description" content="Understand Python threading on CPython 3.14: the traditional GIL-enabled model, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
   <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
   <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_Threading.html" />
   <meta property="og:type" content="article" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Python Concurrency Part 3: threading  The GIL, ThreadPoolExecutor & run_in_executor" />
-  <meta name="twitter:description" content="Master Python threading: understand the GIL, use ThreadPoolExecutor for concurrent I/O, bridge synchronous libraries into async programs with run_in_executor, and protect shared state with locks." />
+  <meta name="twitter:description" content="Understand Python threading on CPython 3.14: the traditional GIL-enabled model, optional free-threaded builds, ThreadPoolExecutor, event-loop integration, and explicit shared-state synchronization." />
   <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
 
   <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
@@ -61,7 +61,7 @@
   <hr />
 
   <p>
-    Python threads are OS-level threads  real, preemptively scheduled units of execution that can run on any CPU core. But there's a catch: the <strong>Global Interpreter Lock (GIL)</strong> means only one thread executes Python bytecode at a time. So threads in Python are concurrent but not parallel for CPU-bound work.
+    Python threads are operating-system threads that share one process and its memory. On the traditional CPython build, the <strong>Global Interpreter Lock (GIL)</strong> prevents multiple threads from executing Python bytecode simultaneously. Since Python 3.13, CPython also offers an optional free-threaded build; in Python 3.14 that mode is officially supported and substantially improved, but it is still a distinct build and not the default.
   </p>
 
   <p>
@@ -84,11 +84,11 @@
   <h4 class="mt-5">1. The Global Interpreter Lock (GIL)</h4>
 
   <p>
-    The GIL is a mutex inside CPython (the standard Python interpreter) that ensures only one thread executes Python bytecode at any given moment. It exists because CPython's memory management (reference counting) is not thread-safe  the GIL protects internal data structures from corruption.
+    In the conventional CPython build, the GIL is a process-wide lock that protects interpreter operations and simplifies parts of memory management. It means only one thread at a time executes Python bytecode, even when the machine has several CPU cores. This is a property of the standard GIL-enabled build, not a universal rule for every Python implementation or every CPython build.
   </p>
 
   <p>
-    The practical consequence: even if you have 8 CPU cores and 8 threads, CPython only ever runs one thread's Python code at a time. For <strong>CPU-bound</strong> work (computation, parsing, numpy operations written in pure Python) this makes threading useless for parallelism.
+    The practical consequence for a CPU-bound pure-Python loop is that adding threads to a conventional build usually does not provide multi-core execution and can add scheduling overhead. Threads can still overlap I/O, and native extensions may release the GIL while doing work. For CPU-heavy Python code, processes remain a dependable parallelism option unless you deliberately deploy and validate a free-threaded interpreter.
   </p>
 
   <p>
@@ -105,10 +105,103 @@
       <tr><td>Network I/O, HTTP calls</td><td> Yes</td><td>GIL released during wait</td></tr>
       <tr><td>Database queries (sqlite3, psycopg2)</td><td> Yes</td><td>GIL released during I/O</td></tr>
       <tr><td>File read/write</td><td> Yes</td><td>GIL released during I/O</td></tr>
-      <tr><td>Pure Python number crunching</td><td> No</td><td>GIL blocks true parallelism</td></tr>
+      <tr><td>Pure Python number crunching (standard build)</td><td> No</td><td>The GIL serializes Python bytecode</td></tr>
+      <tr><td>Pure Python number crunching (free-threaded build)</td><td>Potentially</td><td>Parallel execution is possible; benchmark and synchronize shared state</td></tr>
       <tr><td>numpy / scipy heavy math</td><td> Partially</td><td>numpy releases GIL during C operations</td></tr>
     </tbody>
   </table>
+
+
+  <h4 class="mt-5">1A. Python 3.14 and the Free-Threaded Build</h4>
+
+  <p>
+    The traditional GIL model is no longer the only CPython option. PEP 703 introduced a build configuration in which the GIL can be disabled. The feature first appeared as experimental in Python 3.13; Python 3.14 marks free-threaded CPython as officially supported and includes important runtime and interpreter improvements. This does not mean that a normal Python 3.14 installation silently becomes free-threaded. You need an interpreter built for free threading, commonly identified by a <code>t</code> suffix in the executable name.
+  </p>
+
+  <p>
+    A free-threaded interpreter can run Python code from multiple threads on different CPU cores. That makes threads a possible choice for CPU-bound workloads as well as I/O-bound ones. However, parallel execution is not automatically faster. The free-threaded build has additional memory-management and synchronization costs, and Python's 3.14 documentation reports a workload- and platform-dependent single-thread overhead. Measure your actual application rather than assuming that more parallelism means lower latency.
+  </p>
+
+  <p>
+    There is also a compatibility boundary. Some C-extension modules do not declare support for running without the GIL. Importing one of these modules can cause the interpreter to enable the GIL at runtime, with a warning. A process may therefore start with a free-threaded-capable executable and later run with the GIL enabled. Check the state after importing the application's dependencies, not only at startup.
+  </p>
+
+  <p>
+    The following small diagnostic works on Python 3.13 and later. It distinguishes a build that supports free threading from a process in which the GIL is actually disabled. The second check is deliberately optional because it is not present on older interpreters.
+  </p>
+
+  <pre><code class="language-python">import sys
+import sysconfig
+
+supports_free_threading = (
+    sysconfig.get_config_var("Py_GIL_DISABLED") == 1
+)
+
+gil_check = getattr(sys, "_is_gil_enabled", None)
+gil_is_enabled = gil_check() if gil_check is not None else None
+
+print(f"Python: {sys.version.split()[0]}")
+print(f"Free-threaded build: {supports_free_threading}")
+print(f"GIL currently enabled: {gil_is_enabled}")</code></pre>
+
+  <p>
+    On a conventional build, the first value is false and the runtime GIL check reports true. On a free-threaded build, the build flag is true; the runtime check tells you whether the GIL is currently disabled. This distinction matters when a dependency changes the runtime mode. For repeatable experiments, record the interpreter executable, Python version, build configuration, dependency versions, and the GIL state alongside timing results.
+  </p>
+
+  <h4 class="mt-5">1B. Free Threading Does Not Remove the Need for Locks</h4>
+
+  <p>
+    It is tempting to think that the free-threaded build makes synchronization unnecessary. The opposite is true: once Python code can execute in parallel, unsynchronized application-level read-modify-write sequences become even more important to review. A built-in dictionary or list has internal protections for certain individual operations, but that does not make a multi-step business operation atomic. For example, checking whether a key exists and then incrementing its value is a compound operation.
+  </p>
+
+  <p>
+    Keep the invariant in your own code. If several workers update a shared counter, guard the complete update with a lock. This pattern is valid in both GIL-enabled and free-threaded CPython and does not depend on implementation details of built-in containers.
+  </p>
+
+  <pre><code class="language-python">from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+
+counts: dict[str, int] = {}
+counts_lock = Lock()
+
+def record(category: str) -> None:
+    # The read and write form one logical operation.
+    with counts_lock:
+        counts[category] = counts.get(category, 0) + 1
+
+events = ["created", "updated", "created", "deleted"] * 1_000
+
+with ThreadPoolExecutor(max_workers=8) as pool:
+    list(pool.map(record, events))
+
+assert counts == {
+    "created": 2_000,
+    "updated": 1_000,
+    "deleted": 1_000,
+}
+print(counts)</code></pre>
+
+  <p>
+    The lock protects the invariant, not merely the dictionary object. It is still useful on a GIL-enabled interpreter because correctness should not rely on the GIL accidentally serializing bytecode. The same principle applies to caches, inventory totals, in-memory job state, and shared session metadata. Prefer a lock or a message-passing design over depending on undocumented container behaviour.
+  </p>
+
+  <p>
+    Free-threaded execution also changes some defaults: new threads inherit context by default, concurrent access to one iterator is generally unsafe, and memory use can be higher. Objects may also be reclaimed later because the runtime uses different reference-counting strategies. Test the whole application, not just a microbenchmark.
+  </p>
+
+  <p>
+    Treat compatibility as a dependency property. Check whether every native extension and binary wheel supports the free-threaded ABI, run the full test suite under the intended interpreter, and inspect whether an import re-enabled the GIL. If a dependency is not ready, keep the conventional build or isolate the incompatible component in another process. Do not force free-threading in production simply because the interpreter offers the option.
+  </p>
+
+  <h4 class="mt-5">1C. Choosing a Runtime and Measuring the Result</h4>
+
+  <p>
+    Start with a baseline on the standard interpreter, then repeat on the free-threaded build with identical inputs and dependencies. Record throughput, tail latency, CPU utilization, and memory use; include warm-up and multiple repetitions. For CPU-bound work, compare a process pool too. If free threading is slower, investigate lock contention, allocation pressure, extension compatibility, and task size. The result must improve the real workload without weakening correctness or operational support.
+  </p>
+
+  <p>
+    The practical rule is simple: choose threading because the work and runtime make it a good fit, not because the GIL is assumed to be absent. On the conventional build, threads remain excellent for blocking I/O and integration with synchronous libraries. On a compatible free-threaded build, they can also execute CPU-bound Python in parallel, provided the application is explicitly thread-safe and its dependencies remain in free-threaded mode.
+  </p>
 
   <!-- ===================== SECTION 2 ===================== -->
   <h4 class="mt-5">2. threading.Thread  The Low-Level API</h4>
@@ -385,6 +478,14 @@ def schedule_save_state(state):
   </table>
 
   <div class="alert alert-secondary py-2 px-3 small">If your problem is "this library blocks but I do not want to rewrite everything," threading is often the practical upgrade. If the problem is CPU-heavy work or hard isolation, a process-based solution is usually the better optimization.</div>
+
+  <h4 class="mt-5">References</h4>
+  <ul>
+    <li><a href="https://docs.python.org/3.14/howto/free-threading-python.html" target="_blank" rel="noopener noreferrer">Python 3.14: Python support for free threading</a> — build detection, runtime GIL state, thread-safety notes, and limitations.</li>
+    <li><a href="https://docs.python.org/3.14/whatsnew/3.14.html" target="_blank" rel="noopener noreferrer">What’s New in Python 3.14</a> — free-threaded mode improvements and support status.</li>
+    <li><a href="https://docs.python.org/3.14/builtins/threadsafety.html" target="_blank" rel="noopener noreferrer">Python 3.14: Thread Safety Guarantees</a> — guarantees for built-in types in free-threaded mode.</li>
+    <li><a href="https://peps.python.org/pep-0703/" target="_blank" rel="noopener noreferrer">PEP 703: Making the Global Interpreter Lock Optional in CPython</a> — design rationale.</li>
+  </ul>
 
   <!-- ===================== SECTION 8 ===================== -->
   <h4 class="mt-5">8. Conclusion</h4>
