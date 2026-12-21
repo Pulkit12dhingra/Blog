@@ -1,5 +1,23 @@
 [
   {
+    "file": "Google_ADK_Java_2x_Graph_Workflows.html",
+    "title": "Google ADK for Java 2.0: Typed Graph Workflows and Production Patterns",
+    "summary": "Build typed JVM agent workflows with Google ADK 2.0.1 by composing Java functions, agents and tools, then add explicit routing, parallel execution, retries and resumable human input.",
+    "date": "2026-12-21",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "ADK Java 2.0",
+      "Java",
+      "Graph Workflows",
+      "Agents",
+      "Spring Boot",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Secure_Streamlit_File_Uploads.html",
     "title": "Secure File Upload Handling in Streamlit: From Browser Input to Safe Document Processing",
     "summary": "Harden Streamlit document uploads with application-controlled storage, format-aware validation, bounded parsing, privacy-conscious handling, and reliable cleanup.",
