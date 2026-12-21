@@ -1,0 +1,183 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Secure_Streamlit_File_Uploads.html" />
+  <meta name="description" content="Harden Streamlit document uploads with application-controlled storage, content validation, bounded parsing, and reliable cleanup." />
+  <title>Secure File Upload Handling in Streamlit: From Browser Input to Safe Document Processing | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <meta property="og:title" content="Secure File Upload Handling in Streamlit: From Browser Input to Safe Document Processing" />
+  <meta property="og:description" content="A practical walkthrough of safe filenames, content validation, bounded document parsing, and temporary-file cleanup." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Secure_Streamlit_File_Uploads.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Secure File Upload Handling in Streamlit: From Browser Input to Safe Document Processing" />
+  <meta name="twitter:description" content="A practical walkthrough of safe filenames, content validation, bounded document parsing, and temporary-file cleanup." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+<a href="../index.html" class="btn btn-outline-secondary btn-sm mb-3">← Back to Blog</a>
+<h2 class="fw-bold mb-3">Secure File Upload Handling in Streamlit: From Browser Input to Safe Document Processing</h2>
+<p class="text-muted"><strong>Required prerequisites:</strong> Python fundamentals, basic file I/O, and familiarity with Streamlit widgets. See <a href="Python_Setup.html">Setting Up Your Python Environment</a> if you need a Python environment first. <strong>Optional further reading:</strong> <a href="Pyproject_TOML_Guide.html">Understanding pyproject.toml</a> for managing project dependencies.</p>
+
+<h4 class="mt-4">The upload control is only the beginning</h4>
+<p>A file uploader makes document-driven applications feel simple. A user selects a PDF or Word document, the application receives it, extracts text, and sends that text to a downstream workflow. The uploaded bytes, the filename, the browser-reported media type, and the document's internal structure are all controlled by an external party. Each must be treated as untrusted input.</p>
+<p>This matters especially for applications that process contracts, invoices, reports, résumés, or other documents that may contain confidential information. A file can be malformed, unexpectedly large, mislabeled, or deliberately crafted to exploit a parser. Even when the parser behaves correctly, an unsafe storage path can overwrite an existing file or place content somewhere the application did not intend. A safe upload pipeline therefore needs more than an extension filter: it needs an explicit policy for size, type, storage, parsing, retention, and error handling.</p>
+<p>A useful case study is a small Streamlit contract-analysis application. Its upload widget accepts PDF and DOCX files, and its save helper writes the upload to a persistent <code>Data/uploads/</code> directory. The helper joins that directory with <code>uploaded_file.name</code>. This is a concrete design weakness: Streamlit documents that the uploaded name is not sanitized and must not be used directly as a disk path. The correct lesson is not that the entire application is unsafe; it is that the upload-to-storage boundary needs an application-controlled destination.</p>
+
+<h4 class="mt-4">Understand what Streamlit gives you</h4>
+<p><code>st.file_uploader</code> returns an <code>UploadedFile</code> object, which is a file-like object derived from <code>BytesIO</code>. The object exposes the uploaded content, a name, a reported MIME type, and a size. It is already available in the Python process as bytes; it does not need to be written to disk merely to be read. Streamlit's current documentation also explains that uploaded content is held in memory and that the name is not sanitized. That distinction is important: the framework transports the file, but your application still owns the decisions about what to accept and how to process it.</p>
+<p>The widget's <code>type</code> parameter helps guide ordinary selections, but it is not a security guarantee. A browser-supplied filename or MIME type can be misleading. Treat both as user-interface hints, not proof of format. The configured upload limit is a useful first resource control, not a complete defence against expensive parsing.</p>
+<p>There are four separate questions to answer. First, is the request within the application's byte and resource limits? Second, does the file plausibly match an allowed format? Third, can a maintained parser open it within bounded resource limits? Fourth, where will the content live, and when will it be deleted? Separating these questions makes the pipeline easier to test and prevents a successful extension check from being mistaken for complete validation.</p>
+
+<h4 class="mt-4">Why the original filename must not become a path</h4>
+<p>A filename is display metadata supplied by the client. It may contain directory separators, traversal-like segments, reserved names, unusual Unicode, or simply collide with another user's upload. Joining it to a storage directory allows the name to influence the destination. Even if a particular operating system normalizes the path in a way that appears harmless during a manual test, relying on that behaviour creates a fragile security boundary. Directory uploads make the issue even clearer: Streamlit can expose a relative path in the name field, not just a single basename.</p>
+<p>The safer design is to generate a server-side identifier and choose the storage location yourself. A random UUID is suitable for a temporary name; the extension can be derived from a small allowlist after checking it against the intended format. If the original name is needed for display, keep it as escaped presentation metadata and never concatenate it into a filesystem path. If the application does not need persistent storage, avoid writing the upload to disk at all.</p>
+<p>For a contract-analysis workflow, temporary processing is often the better default. The app can validate the bytes, pass a file-like stream to the parser, extract the text, and discard the original bytes when processing finishes. This reduces the number of places where sensitive documents can remain. If a parser only accepts a path, create a uniquely named file in an application-owned temporary directory and let the operating system clean it up through a context manager. Do not keep uploads in a repository folder just because that is convenient during development.</p>
+
+<h4 class="mt-4">Validate size, declared type, and actual content</h4>
+<p>Begin with a strict allowlist. For this example, the only accepted suffixes are <code>.pdf</code> and <code>.docx</code>. Enforce a maximum byte size before parsing. The browser-provided MIME type can be checked for obvious mismatches, but it should not be trusted as the deciding signal. Next, perform format-specific checks: a PDF normally begins with the PDF signature, while a DOCX file is a ZIP-based Office Open XML package that should contain the expected document members. These checks reject many accidental mismatches, but they do not prove that a document is benign.</p>
+<p>Content signatures are only one layer. A crafted PDF may contain active features or exploit a parser vulnerability despite having a valid header. A DOCX file is a ZIP container and can contain many entries or highly compressed data that expands substantially when read. A robust service should cap the number of archive entries and total uncompressed size before parsing, use current parser versions, and consider a separate process with operating-system resource limits for high-risk or high-volume workloads. The OWASP File Upload Cheat Sheet recommends layered validation, including allowlisted types, content checks, safe filenames, and storage controls.</p>
+<p>The following example keeps the upload in memory. It checks the size and extension, validates a PDF signature or the essential DOCX package members, and then hands a fresh byte stream to the relevant parser. The code assumes Python 3.10 or later, Streamlit, PyMuPDF, and python-docx. The project case study does not pin dependency versions in a manifest, so this is a hardening pattern rather than a claim about the exact versions installed in that repository.</p>
+<pre><code class="language-python">from io import BytesIO
+from pathlib import Path
+from zipfile import BadZipFile, ZipFile
+
+import fitz
+import streamlit as st
+from docx import Document
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_DOCX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024
+
+def validate_upload(uploaded_file) -> tuple[str, bytes]:
+    suffix = Path(uploaded_file.name).suffix.lower()
+    if suffix not in {".pdf", ".docx"}:
+        raise ValueError("Only PDF and DOCX files are accepted.")
+
+    data = uploaded_file.getvalue()
+    if not data or len(data) > MAX_UPLOAD_BYTES:
+        raise ValueError("The file is empty or exceeds the size limit.")
+
+    if suffix == ".pdf":
+        if not data.startswith(b"%PDF-"):
+            raise ValueError("The file does not have a PDF signature.")
+    else:
+        try:
+            with ZipFile(BytesIO(data)) as archive:
+                names = set(archive.namelist())
+                total_size = sum(item.file_size for item in archive.infolist())
+        except BadZipFile as exc:
+            raise ValueError("The DOCX package is invalid.") from exc
+
+        required = {"[Content_Types].xml", "word/document.xml"}
+        if not required.issubset(names):
+            raise ValueError("The DOCX package is missing document parts.")
+        if total_size > MAX_DOCX_UNCOMPRESSED_BYTES:
+            raise ValueError("The DOCX expands beyond the processing limit.")
+
+    return suffix, data
+
+def extract_text(suffix: str, data: bytes) -> str:
+    try:
+        if suffix == ".pdf":
+            with fitz.open(stream=data, filetype="pdf") as document:
+                if document.needs_pass:
+                    raise ValueError("Password-protected PDFs are not supported.")
+                if document.page_count > 200:
+                    raise ValueError("The PDF exceeds the page limit.")
+                return "\n".join(page.get_text("text") for page in document)
+
+        document = Document(BytesIO(data))
+        return "\n".join(paragraph.text for paragraph in document.paragraphs)
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("The document could not be parsed.") from exc
+
+uploaded = st.file_uploader(
+    "Upload a contract",
+    type=["pdf", "docx"],
+    max_upload_size=10,
+)
+if uploaded is not None:
+    try:
+        suffix, payload = validate_upload(uploaded)
+        text = extract_text(suffix, payload)
+        st.success("Document parsed.")
+        st.text_area("Extracted text", text, height=240)
+    except ValueError as exc:
+        st.error(str(exc))</code></pre>
+<p>The example deliberately does not use <code>uploaded_file.name</code> as a destination. It uses the suffix only to select an expected parser, then checks the bytes and package structure. The DOCX size check is performed on the uncompressed entries, which helps detect a basic archive expansion problem. A production implementation should additionally cap archive entry count and compression ratios, reject unexpected embedded content according to its document policy, and run parsers with CPU, memory, and wall-clock limits. A signature check cannot replace parser hardening.</p>
+<p>There is also an important distinction between a user-facing validation error and an unexpected parser failure. The application should show a concise message to the user, while logging a safe error category and correlation identifier for operators. It should not log the full document text, raw bytes, or a traceback containing sensitive input. The example converts parser failures into a validation error at the narrow parsing boundary. A production implementation should replace that broad parser catch with the documented exception classes for its pinned library versions, while allowing unrelated programming defects to reach error monitoring without exposing document contents.</p>
+
+<h4 class="mt-4">Bound the parser, not just the upload</h4>
+<p>A ten-megabyte upload limit does not guarantee ten megabytes of work. A compressed document can expand, a PDF can contain many pages, and a malformed file can trigger expensive parsing behaviour. Set limits that reflect the product: maximum bytes, maximum pages, maximum DOCX package expansion, maximum extracted text length, and a processing deadline. Reject or quarantine documents that exceed those limits instead of allowing them to consume unbounded memory or CPU.</p>
+<p>Parser libraries are part of the attack surface. Keep PyMuPDF and python-docx updated, monitor their security advisories, and avoid parsing untrusted documents in a privileged process that has access to unrelated files or credentials. For a small internal prototype, in-process parsing may be an acceptable risk with a narrow user base and strict limits. For a public service, consider a worker process or container with no network access, a read-only filesystem apart from a scratch directory, restricted memory and CPU, and no access to application secrets. A process boundary reduces exposure; it is not automatically a complete sandbox.</p>
+<p>Do not confuse extraction with sanitization. Text extracted from a document is still untrusted content. In an LLM workflow, it can contain prompt-injection attempts that ask the model to reveal instructions, change roles, or perform unrelated actions. The contract-analysis project already treats the extracted contract as data and JSON-encodes it before placing it into a prompt. That is a useful prompt-structure measure, but it does not make model output authoritative or eliminate the need to validate tool permissions and downstream actions. Keep document text separate from system instructions and treat generated analysis as advisory.</p>
+
+<h4 class="mt-4">Temporary storage, cleanup, and privacy</h4>
+<p>When disk-backed parsing is unavoidable, use <code>tempfile.TemporaryDirectory</code> or another managed temporary-file API. Generate the filename yourself, write only after validation, and process the file while the temporary directory context is active. Cleanup should happen in a <code>finally</code> path or context manager so an exception does not leave a document behind. Do not rely on a later scheduled cleanup job as the only deletion mechanism. A periodic sweeper is still useful for crash leftovers, but it should be a secondary control with a short retention window.</p>
+<p>Temporary storage is not automatically private. Check the permissions of the directory, the operating system's temporary storage policy, disk encryption, backups, and whether the hosting platform snapshots the filesystem. If uploads contain contracts or other confidential material, avoid copying them into logs, analytics, crash reports, or developer workspaces. The extracted text may be more sensitive than the original file because it is easier to search and copy. Apply the same access, retention, and deletion policy to both.</p>
+<p>Streamlit's uploader keeps uploaded bytes in server memory during the app session, but that does not define the application's full retention policy. Once the app copies the bytes into a persistent directory, the copy remains until the application removes it. The case-study save helper does not show a cleanup step, so a persistent upload directory can accumulate files across reruns and users. The safer design is to keep data in memory when feasible, or use a unique temporary workspace whose lifetime matches one processing operation.</p>
+
+<h4 class="mt-4">Test the boundary with synthetic files</h4>
+<p>Tests should exercise the upload boundary without relying on real contracts. Build synthetic byte sequences for a minimal PDF signature, an invalid PDF, a ZIP package missing required DOCX members, an oversized payload, and an unsupported extension. Verify that validation rejects each case before invoking a parser. For DOCX, create a small in-memory ZIP with the two required member names to test the structural check; a parser-level integration test should separately verify that a real generated DOCX can be opened. Do not use customer documents or sample contracts from a repository as test fixtures unless their provenance and publication rights are explicitly established.</p>
+<p>Test cleanup as well as rejection. If a temporary directory is used, force the parser to raise an exception and verify that the directory is removed after the context exits. Test two uploads with the same original filename and confirm that they cannot overwrite each other. Include filenames containing path separators, leading dots, long names, and Unicode characters. The expected outcome is that the original name never affects the generated storage path.</p>
+<p>Operational metrics should record counts and durations rather than document contents: accepted and rejected uploads, rejection categories, parser duration, extracted character count, timeout count, and cleanup failures. Avoid recording filenames if they may reveal customer names or contract details. A correlation ID lets an operator connect a UI error to a parser event without logging the sensitive payload. Alert on unusual rejection spikes, repeated timeouts, or growth in temporary storage, and periodically verify that the cleanup mechanism works under failure conditions.</p>
+
+<h4 class="mt-4">A practical review checklist</h4>
+<ul>
+<li>Use the uploader's type filter for usability, but enforce a server-side extension allowlist.</li>
+<li>Apply byte, page, archive-expansion, extracted-text, and processing-time limits.</li>
+<li>Never use the client-supplied filename as a filesystem path; generate an application-controlled name.</li>
+<li>Validate signatures and container structure, then rely on maintained parsers for format-level validation.</li>
+<li>Prefer in-memory processing or short-lived temporary storage with deterministic cleanup.</li>
+<li>Keep extracted text untrusted when passing it to an LLM, and keep model output advisory.</li>
+<li>Do not log raw uploads, extracted text, credentials, or sensitive filenames.</li>
+<li>Test malformed inputs, collisions, traversal-like names, parser failures, and cleanup paths with synthetic data.</li>
+</ul>
+<p>The central design principle is to make the application—not the uploaded document—control the processing environment. A file name should not choose a path, a MIME label should not establish trust, and a successful parse should not imply that content is safe to expose or act upon. Treat each stage as a separate boundary, make its limits explicit, and ensure that the document disappears when the work is finished.</p>
+
+<h4 class="mt-4">Conclusion</h4>
+<p>Streamlit makes file upload straightforward by returning a file-like object, but the application remains responsible for secure handling after that point. The contract-analysis example demonstrates why the distinction matters: joining a user-controlled name to a persistent upload directory creates avoidable path and retention risks. A stronger pipeline checks size and format, uses parser-aware limits, keeps content in memory or a managed temporary workspace, and cleans up deterministically. These controls do not make arbitrary documents harmless, but they reduce the application's exposure and make the remaining risks easier to reason about.</p>
+
+<h4 class="mt-4">References</h4>
+<ul>
+<li><a href="https://docs.streamlit.io/develop/api-reference/widgets/st.file_uploader" target="_blank" rel="noopener noreferrer">Streamlit documentation: st.file_uploader and UploadedFile</a></li>
+<li><a href="https://docs.streamlit.io/knowledge-base/using-streamlit/where-file-uploader-store-when-deleted" target="_blank" rel="noopener noreferrer">Streamlit knowledge base: where uploaded files are stored and when they are deleted</a></li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html" target="_blank" rel="noopener noreferrer">OWASP File Upload Cheat Sheet</a></li>
+<li><a href="https://docs.python.org/3/library/tempfile.html" target="_blank" rel="noopener noreferrer">Python documentation: tempfile</a></li>
+<li><a href="https://pymupdf.readthedocs.io/en/latest/document.html" target="_blank" rel="noopener noreferrer">PyMuPDF documentation: Document and file handling</a></li>
+<li><a href="https://python-docx.readthedocs.io/en/latest/user/documents.html" target="_blank" rel="noopener noreferrer">python-docx documentation: working with documents</a></li>
+<li><a href="https://github.com/Pulkit12dhingra/LLM-Powered-Contract-Analysis/blob/d4f96fb68e4747b3bf38db5da9d262bb08d72313/app.py" target="_blank" rel="noopener noreferrer">Case-study source: Streamlit upload flow at the reviewed commit</a></li>
+<li><a href="https://github.com/Pulkit12dhingra/LLM-Powered-Contract-Analysis/blob/d4f96fb68e4747b3bf38db5da9d262bb08d72313/contract_prompt.py" target="_blank" rel="noopener noreferrer">Case-study source: contract prompt boundary at the reviewed commit</a></li>
+</ul>
+</div>
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

@@ -1,5 +1,20 @@
 [
   {
+    "file": "Secure_Streamlit_File_Uploads.html",
+    "title": "Secure File Upload Handling in Streamlit: From Browser Input to Safe Document Processing",
+    "summary": "Harden Streamlit document uploads with application-controlled storage, format-aware validation, bounded parsing, privacy-conscious handling, and reliable cleanup.",
+    "tags": [
+      "Python",
+      "Streamlit",
+      "File Uploads",
+      "Application Security",
+      "OWASP",
+      "Document Processing"
+    ],
+    "topic": "Python Development",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Singly_Linked_Lists_in_Python.html",
     "title": "Singly Linked Lists in Python: Nodes, Pointers, and Safe Operations",
     "summary": "Understand singly linked-list nodes, head and tail invariants, insertion, deletion, traversal and complexity with a practical Python implementation grounded in an algorithms notebook.",
