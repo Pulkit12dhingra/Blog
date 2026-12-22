@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_315_Frame_Pointers_Observability.html" />
+  <meta name="description" content="Understand PEP 831 in Python 3.15: how frame pointers improve native stack unwinding, how compiler flags reach extensions, and how to preserve observability across mixed-language applications." />
+  <title>Python 3.15 Frame Pointers: Native Profiling and System-Level Observability | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Python 3.15 Frame Pointers: Native Profiling and System-Level Observability" />
+  <meta property="og:description" content="A practical guide to PEP 831, native stack unwinding, compiler flags and mixed-language profiling." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_315_Frame_Pointers_Observability.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python 3.15 Frame Pointers and Native Observability" />
+  <meta name="twitter:description" content="Keep native stack traces useful across CPython, extensions and system profilers." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Python 3.15 Frame Pointers: Native Profiling and System-Level Observability</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <p class="small text-muted"><strong>Required prerequisites:</strong> Python command-line basics, compiled extensions and a high-level understanding of call stacks. <strong>Optional further reading:</strong> <a href="Python_315_Tachyon_Profiling.html">Python 3.15 profiling with Tachyon</a>, <a href="Python_Stable_ABI_Free_Threading.html">the free-threaded Stable ABI</a> and <a href="Python_Threading.html">Python threading</a>.</p>
+
+  <p>When a Python service becomes slow, the first profile often points to a Python function, but the expensive work may be happening below it. A database driver can spend time in C, a numerical library can enter native kernels, and a compression package can call several layers of compiled code. A system profiler can observe those native frames, but only if it can reconstruct the call stack reliably. If one part of the process omits the information needed to walk that stack, a profile may stop at an unhelpful boundary.</p>
+  <p>Python 3.15 addresses an important part of this problem through PEP 831: CPython enables frame pointers by default on platforms and compilers that support them. The change is not a new Python profiling API and it does not make every profile automatically complete. It improves the native stack-unwinding foundation used by profilers, debuggers, crash analysers and eBPF-based observability tools. The practical lesson for extension authors is just as important as the interpreter change: the native call chain must remain intact across every compiled component.</p>
+  <p>This guide covers the CPython change, build inspection and extension requirements. Examples use synthetic code.</p>
+
+  <h4 class="mt-4">1. The stack-walking problem</h4>
+  <p>A running thread has a call stack: a sequence of active function invocations that records where execution came from and where it should return. When a Python function calls a C extension, which calls a native library, the logical stack crosses language and compiler boundaries. A profiler that samples the thread needs to reconstruct enough of that chain to explain how the process reached its current instruction.</p>
+  <p>There are several ways to unwind a native stack. Debug information such as DWARF call-frame information can describe how to recover the caller's registers at different instruction locations. Frame pointers provide a simpler chain in the machine stack frame itself. A conventional frame-pointer prologue preserves a register that points to the current frame, while the saved previous frame pointer links to the caller. A stack walker can follow those links without having to interpret a separate unwind description for every instruction.</p>
+  <p>Modern compilers often omit frame pointers in optimised builds because the register can be used for general computation and the compiler can rely on other unwind metadata. That can be a sensible throughput choice, but it makes lightweight sampling and some tracing workflows harder. Unwinding may require more complex metadata processing, and some tools or environments cannot recover a complete stack from the available information. The result is a profile that shows a native leaf or a truncated chain rather than the Python request, task or worker that led to it.</p>
+  <p>Frame pointers improve one stack-walking path; they do not replace symbols, debug information, compatible tooling or correct process permissions.</p>
+
+  <h4 class="mt-4">2. What PEP 831 changes in CPython 3.15</h4>
+  <p>PEP 831 changes the default CPython build on supported platforms so that frame pointers are retained. The common compiler options are <code>-fno-omit-frame-pointer</code> and <code>-mno-omit-leaf-frame-pointer</code>. The first asks the compiler not to omit the conventional frame pointer. The second prevents leaf functions—functions that do not call another function—from using an optimisation that can remove their frame-pointer setup. Keeping leaf frames matters because a profiler should not lose the chain at a small helper just because it happens not to call another function.</p>
+  <p>The change is deliberately propagated through Python's build configuration. CPython exposes the relevant flags through <code>sysconfig</code>, the standard module that reports the compiler and build settings associated with the interpreter. Extension build tools that consume those settings can inherit the same flags. That is the critical connection: an interpreter with frame pointers cannot guarantee a continuous stack if an extension or native dependency is compiled with frame pointers omitted.</p>
+  <p>PEP 831 also provides an opt-out, <code>--without-frame-pointers</code>, for distributors building CPython when a measured workload cannot accept the trade-off. The proposal reports a modest aggregate cost for typical workloads, but that is not a promise about every CPU, compiler, extension or application. Treat the default as a useful observability baseline and measure your own workload before choosing an opt-out.</p>
+  <p>The platform details are not identical. On supported targets CPython uses the compiler flags above; some architectures use a backchain convention instead, and some compiler/platform combinations do not support the flags. On PowerPC 64-bit little-endian, for example, the ABI already requires a back chain. A build may therefore achieve the required unwind behaviour without literally using the same command-line options.</p>
+
+  <h4 class="mt-4">3. Why one missing native frame matters</h4>
+  <p>Imagine a request handler calling a Python wrapper, which enters a C extension, which then calls a compression library. A profiler samples inside the compression routine. To attribute that sample to the request, the unwinder must cross the compression library, the extension and the interpreter. If one component breaks the chain, the trace can end early. The profiler may still report that native code is busy, but the application-level path that explains why it is busy can disappear.</p>
+  <p>This is why PEP 831 describes the chain as only as strong as its weakest link. It is not enough to compile CPython with the right flags and assume the whole process is observable. Custom C and C++ builds, Rust extensions, embedded Python applications and third-party native libraries need an equivalent policy. The exact integration depends on the toolchain. Build systems that consume Python's <code>sysconfig</code> values should preserve the supplied flags rather than replacing them with a hard-coded list that silently drops them.</p>
+  <p>There are still limits. Frame pointers do not guarantee that a profiler can symbolise every address. Stripped binaries may not contain function names, container restrictions may prevent sampling another process, and asynchronous work may move across threads or processes. A stack trace is evidence about one sampled execution context, not a complete distributed trace. Pair native profiling with application spans, request identifiers and service metrics when you need end-to-end causality.</p>
+
+  <h4 class="mt-4">4. Inspect the interpreter's build configuration</h4>
+  <p>Before changing a build, inspect what the active interpreter reports. The following Python 3.15 example prints the compiler command and C flags supplied by <code>sysconfig</code>. It is intentionally read-only: it does not compile code, modify the environment or assume that every platform uses the same spelling of the frame-pointer option.</p>
+  <pre><code class="language-python"># inspect_frame_flags.py — Python 3.15+
+import sys
+import sysconfig
+
+print(f"Python: {sysconfig.get_python_version()}")
+print(f"Compiler: {sysconfig.get_config_var('CC')}")
+print(f"CFLAGS: {sysconfig.get_config_var('CFLAGS')}")
+print(f"BASECFLAGS: {sysconfig.get_config_var('BASECFLAGS')}")
+
+flags = " ".join(
+    str(sysconfig.get_config_var(name) or "")
+    for name in ("CFLAGS", "BASECFLAGS")
+)
+expected = (
+    "-fno-omit-frame-pointer" in flags
+    or "-mbackchain" in flags
+)
+print(f"Recognised frame/backchain setting: {expected}")</code></pre>
+  <p>Run it with the interpreter you use to build the extension:</p>
+  <pre><code class="language-bash">python3.15 inspect_frame_flags.py</code></pre>
+  <p>The output is diagnostic, not a universal pass/fail test. The script recognises two common indicators, but architecture-specific conventions and compiler wrappers can differ. A missing string does not prove that a build has no unwind chain, and a present flag does not prove that every object file in the process uses it. Check the platform's Python build documentation and inspect the actual compiler invocation when a native build system is involved.</p>
+
+  <h4 class="mt-4">5. Preserve flags when compiling native extensions</h4>
+  <p>The safest approach is to let the extension build backend consume the active Python installation's build configuration. With a conventional setuptools extension, avoid replacing the compiler defaults with a short custom flag list. If you must supply additional flags, append them rather than rebuilding the complete list from scratch. The following minimal example shows the principle; it is a build-configuration illustration, not a complete extension package.</p>
+  <pre><code class="language-python"># setup.py — illustrative setuptools extension configuration
+from setuptools import Extension, setup
+
+native = Extension(
+    name="sample_native",
+    sources=["sample_native.c"],
+    # Add only project-specific options. Do not replace the
+    # Python-provided compiler defaults with a new CFLAGS list.
+    extra_compile_args=["-O2"],
+)
+
+setup(
+    name="sample-native",
+    version="0.1.0",
+    ext_modules=[native],
+)</code></pre>
+  <p>Setuptools and other backends can differ in how they collect compiler settings, so verify the emitted compile command for your backend and version. The important invariant is that the Python-provided frame-pointer options remain present and are not later overridden by <code>-fomit-frame-pointer</code>. Compiler options are order-sensitive: when contradictory options appear, the later option may take precedence. Inspect verbose build output instead of assuming that the configuration file expresses the final command.</p>
+  <p>For a custom CMake, Meson, Bazel or Rust build, use the backend's supported mechanism to import or reproduce the interpreter's build settings. Do not copy a flag from one architecture and apply it everywhere. The CPython configuration documentation describes the supported flags and alternatives; use that as the source of truth for the target platform. If a native library is built independently of Python, coordinate its build flags with the rest of the process rather than assuming that linking it to a Python extension will repair its stack frames.</p>
+
+  <h4 class="mt-4">6. Validate the complete chain, not just one flag</h4>
+  <p>Validation should cover the interpreter, extension and the native libraries that matter to the workload. First, capture the compiler command used for the extension and confirm that the relevant frame-pointer or architecture-specific backchain setting survives. Next, build a small representative workload that crosses the Python/native boundary. Finally, profile it with the system tool used in your environment and confirm that the resulting stack includes frames on both sides of that boundary.</p>
+  <p>On Linux, a common investigation uses <code>perf</code> to sample a process and inspect call graphs. eBPF profilers can provide a similar view with different operational requirements. The precise command depends on kernel version, permissions, profiler configuration, symbol availability and whether the process is running in a container. Do not copy a privileged production command into a development environment without understanding its access requirements. For a first check, use a controlled local process and the least privilege needed by the selected tool.</p>
+  <p>Compare profiles before and after changing compiler settings under the same workload, runtime version, hardware and sampling configuration. Look for better stack completeness, not only a lower or higher total runtime. Frame pointers can add a small execution cost, and sampling itself has overhead. If you are evaluating performance, run a separate benchmark with repeated measurements and report the environment. A flame graph that looks more complete is an observability improvement; it is not evidence that the application became faster.</p>
+  <p>For Python-level hotspots, use a Python-aware profiler as well. The <a href="Python_315_Tachyon_Profiling.html">Tachyon guide</a> explains statistical sampling and deterministic tracing in Python 3.15. Native and Python profiles answer related but different questions. A native stack can show where the CPU is executing, while a Python profile can explain which Python functions are active. Correlating both with request-level telemetry is often more useful than expecting one tool to explain every layer.</p>
+
+  <h4 class="mt-4">7. Common failure modes and operational boundaries</h4>
+  <p><strong>The interpreter has the flag, but the profile still stops in native code.</strong> Inspect the extension's actual compile command and the libraries it links. A build backend may have overridden Python's defaults, or a dependency may have been compiled separately. Rebuild the affected component with a compatible setting where supported, then verify the generated stack again.</p>
+  <p><strong>The stack is present but function names are missing.</strong> Frame pointers help the unwinder find callers; they do not provide symbol names. Check whether symbols or suitable debug packages are available and whether the profiler can access them. Keep debug artefacts in a controlled symbol store rather than distributing sensitive build paths or internal symbols unnecessarily.</p>
+  <p><strong>Sampling works locally but not in a container.</strong> The issue may be process visibility, kernel configuration, permissions, seccomp or missing profiler support rather than Python's compiler flags. Follow the container platform's observability guidance and grant only the capabilities the profiler actually requires. Do not weaken host-wide security controls just to make a local profile easier to collect.</p>
+  <p><strong>A compiler rejects one of the options.</strong> The PEP's flags are conditional on compiler support. Check the compiler and target architecture; do not silence the error by deleting all frame-pointer options from the build. Use the supported equivalent for that platform or confirm that the architecture already provides a backchain convention.</p>
+  <p><strong>Performance changes after enabling frame pointers.</strong> Measure a representative workload and identify the affected component. The opt-out exists for builds where the cost is unacceptable, but disabling it trades away some stack-walking reliability. Make that decision at the distribution or build boundary, document the reason, and avoid assuming that one service's result applies to every deployment.</p>
+
+  <h4 class="mt-4">8. A practical rollout checklist</h4>
+  <p>For teams maintaining a Python service with native dependencies, treat frame pointers as a build-chain property. Record the Python version and distribution, target architecture, compiler family and extension backend. Confirm that the extension build consumes Python's <code>sysconfig</code> values. Review custom native build steps for flags that replace or override those values. Where dependencies are prebuilt, ask the supplier or inspect their published build configuration rather than assuming they match the interpreter.</p>
+  <p>Then validate with a small representative process and the actual profiler used in production. Check that a sampled native frame can be unwound through the extension to the Python caller, and check that symbolisation is configured separately. Repeat the check after compiler, Python, base-image or native-library upgrades. A successful profile on one laptop does not establish that every production image has the same build characteristics.</p>
+  <p>Keep evidence to build versions, compiler options, a test-workload description, profiler configuration and whether the stack crossed the expected boundaries. Treat production traces as potentially sensitive when they contain request data or internal paths.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>PEP 831 makes Python 3.15 a better starting point for native profiling by enabling frame pointers by default on supported builds and exposing the settings through <code>sysconfig</code>. That makes it easier for extension build tools to preserve a usable stack chain, but it does not automatically repair independently compiled libraries or configure a profiler's permissions and symbols.</p>
+  <p>The operational rule is straightforward: keep the unwind chain intact from the interpreter through every native component, inspect the real compiler command, and validate the stack with the profiler you intend to use. Treat frame pointers as an observability capability with a measurable trade-off—not as a benchmark result or a substitute for application-level tracing.</p>
+
+  <h4 class="mt-5">References</h4>
+  <ul>
+    <li><a href="https://peps.python.org/pep-0831/" target="_blank" rel="noopener noreferrer">PEP 831 — Frame Pointers Everywhere</a>: rationale, compiler behaviour, extension propagation and opt-out.</li>
+    <li><a href="https://docs.python.org/3.15/whatsnew/3.15.html" target="_blank" rel="noopener noreferrer">What’s New in Python 3.15</a>: the CPython 3.15 frame-pointer default.</li>
+    <li><a href="https://docs.python.org/3.15/using/configure.html" target="_blank" rel="noopener noreferrer">Python 3.15 configure options</a>: platform-specific frame/backchain settings and <code>--without-frame-pointers</code>.</li>
+    <li><a href="https://docs.python.org/3.15/library/sysconfig.html" target="_blank" rel="noopener noreferrer">Python 3.15 <code>sysconfig</code> documentation</a>: interpreter build configuration variables.</li>
+    <li><a href="https://docs.python.org/3.15/library/profiling.sampling.html" target="_blank" rel="noopener noreferrer">Python 3.15 sampling profiler documentation</a>: Python-aware sampling and native profiling context.</li>
+  </ul>
+</div>
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1"><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

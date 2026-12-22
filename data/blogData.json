@@ -1,5 +1,24 @@
 [
   {
+    "file": "Python_315_Frame_Pointers_Observability.html",
+    "title": "Python 3.15 Frame Pointers: Native Profiling and System-Level Observability",
+    "summary": "Understand PEP 831 and Python 3.15 frame-pointer defaults. Inspect sysconfig compiler flags, preserve stack unwinding across native extensions, and validate mixed-language profiles without confusing observability with benchmark results.",
+    "date": "2026-12-22",
+    "tags": [
+      "Python",
+      "Python 3.15",
+      "PEP 831",
+      "Frame Pointers",
+      "Native Profiling",
+      "Observability",
+      "C Extensions",
+      "Performance",
+      "Tutorial"
+    ],
+    "topic": "Python Performance",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Google_ADK_Multilanguage_SDK_Boundaries.html",
     "title": "Google ADK Across Languages: SDK Boundaries, Tool Contracts, and Interoperability",
     "summary": "Compare ADK Python, TypeScript, Go, Java and Kotlin SDK design, define language-neutral tool contracts, and connect independently deployed agents through MCP and A2A.",
