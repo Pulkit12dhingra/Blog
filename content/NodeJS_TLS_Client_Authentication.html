@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/NodeJS_TLS_Client_Authentication.html" />
+  <meta name="description" content="Build safer Node.js mutual TLS services with fail-closed certificate validation, application identity checks, and careful session boundaries." />
+  <title>Node.js Mutual TLS: Certificate Validation, Identity, and Request Boundaries | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Node.js Mutual TLS: Certificate Validation, Identity, and Request Boundaries" />
+  <meta property="og:description" content="A practical guide to fail-closed mTLS, certificate identity, TLS session boundaries, and safe request authorization in Node.js." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/NodeJS_TLS_Client_Authentication.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Node.js Mutual TLS: Certificate Validation, Identity, and Request Boundaries" />
+  <meta name="twitter:description" content="Build safer Node.js mutual TLS services with certificate validation and explicit request authorization." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Node.js Mutual TLS: Certificate Validation, Identity, and Request Boundaries</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+
+  <p>Transport Layer Security (TLS) provides encryption in transit and helps establish who is at the other end of a connection. In service-to-service systems, that identity can decide whether a request may read tenant data or call an internal endpoint. An encrypted connection authenticated against the wrong identity is not secure for that purpose.</p>
+  <p>Mutual TLS (mTLS) adds client-certificate authentication to the usual server-certificate check. It is useful for internal APIs, service meshes, device fleets, and controlled partner integrations. The difficult part is not turning on a certificate option. It is keeping certificate-chain validation, application identity, hostname selection, session resumption, and request handling aligned throughout the connection lifecycle.</p>
+  <p>This guide builds a small HTTPS service with fail-closed client-certificate verification, explains where application authorization belongs, and examines the TLS edge cases highlighted by the Node.js December 2026 security releases. The examples use synthetic local certificate files and do not contain real credentials.</p>
+
+  <h4 class="mt-4">Prerequisites and version scope</h4>
+  <p><strong>Required prerequisites:</strong> JavaScript modules, basic HTTPS concepts, public-key certificates, and Node.js command-line usage. The examples target the Node.js 26.x API documented for v26.15.1 or later. The TLS options shown are built-in Node.js APIs; no third-party package is required. The server example assumes that a private certificate authority has issued a server certificate and client certificates for a test environment.</p>
+  <p><strong>Optional further reading:</strong> the <a href="NodeJS_Permission_Model.html">Node.js Permission Model guide</a> explains a separate runtime capability boundary. It does not replace network authentication. For HTTP/2, consult the official <a href="https://nodejs.org/api/http2.html" target="_blank" rel="noopener noreferrer">Node.js HTTP/2 API documentation</a>; the same TLS configuration principles apply to <code>http2.createSecureServer()</code>.</p>
+
+  <h4 class="mt-4">1. Separate encryption, certificate validation, and authorization</h4>
+  <p>A TLS handshake establishes cryptographic session keys and validates certificates according to the configured trust rules. In ordinary HTTPS, the client validates the server certificate. With mTLS, the server also requests a certificate from the client and validates it against a configured set of certificate authorities (CAs). The result is a connection associated with a certificate chain that the TLS layer considers trusted.</p>
+  <p>That result is not yet an application permission. A trusted CA may issue certificates to several services, environments, or tenants. A certificate can prove that a peer belongs to a managed certificate population without proving that it may invoke every route. Application authorization must map a validated certificate identity to a narrow principal and then apply the same resource-level rules used for other authentication mechanisms.</p>
+  <p>Keep three questions distinct: did the peer present a certificate; did the chain validate under the intended trust store; and is this specific identity allowed to perform this operation? A positive answer to the first question is not proof of the second or third. Likewise, a certificate subject string should not become an authorization rule merely because it is easy to read.</p>
+
+  <h4 class="mt-4">2. Prefer handshake rejection over late socket destruction</h4>
+  <p>Node.js exposes <code>requestCert</code> and <code>rejectUnauthorized</code> for server-side client-certificate authentication. Set <code>requestCert: true</code> to request a certificate and <code>rejectUnauthorized: true</code> to reject a connection whose certificate does not validate against the configured CA list. The latter is the default when client certificates are requested, but spelling it out makes the security policy reviewable.</p>
+  <p>A fragile design sets <code>rejectUnauthorized: false</code>, waits for a <code>secureConnection</code> event, performs custom checks, and calls <code>socket.destroy()</code> when the peer is not accepted. That pattern creates a timing boundary between the TLS event and the HTTP parser or HTTP/2 session. The Node.js advisory for CVE-2026-144283 describes a case where a request arriving with the end of the handshake could still reach the request handler even though an application listener called <code>destroy()</code>. Do not use socket destruction as the only gate protecting request handlers.</p>
+  <p>When possible, let TLS reject untrusted client chains during the handshake. If the application needs an additional identity allowlist, check it again at the request boundary before any route performs work. The two checks have different jobs: TLS validates the certificate chain; the application maps an authenticated peer to a principal and permissions.</p>
+
+  <h4 class="mt-4">3. Build a fail-closed HTTPS service</h4>
+  <p>The following example uses a dedicated client CA and an explicit mapping from certificate fingerprints to service principals. Fingerprints are convenient for a compact demonstration because the mapping does not depend on parsing a display name. In a larger system, use a managed identity format such as a carefully validated URI subject alternative name, and define how certificate rotation updates the identity registry.</p>
+  <p>Place the files in a local <code>certs/</code> directory: <code>server-key.pem</code>, <code>server-cert.pem</code>, and <code>client-ca.pem</code>. The private key is a local test fixture, not something to commit or copy into an article repository. The sample starts an HTTPS server on loopback and grants one synthetic client identity access to a health endpoint.</p>
+  <pre><code class="language-javascript">import { createServer } from 'node:https';
+import { readFileSync } from 'node:fs';
+
+const principalsByFingerprint = new Map([
+  [
+    '00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
+    'inventory-worker',
+  ],
+]);
+
+const server = createServer({
+  key: readFileSync('./certs/server-key.pem'),
+  cert: readFileSync('./certs/server-cert.pem'),
+  ca: [readFileSync('./certs/client-ca.pem')],
+  requestCert: true,
+  rejectUnauthorized: true,
+  minVersion: 'TLSv1.2',
+}, (req, res) => {
+  const socket = req.socket;
+
+  // Defence in depth: never run a route for an unauthorised peer.
+  if (!socket.authorized) {
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'client certificate required' }));
+    return;
+  }
+
+  const peer = socket.getPeerCertificate();
+  const principal = principalsByFingerprint.get(peer.fingerprint256);
+
+  if (!principal) {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'client identity not permitted' }));
+    return;
+  }
+
+  if (req.method === 'GET' && req.url === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', principal }));
+    return;
+  }
+
+  res.writeHead(404);
+  res.end();
+});
+
+server.on('tlsClientError', () => {
+  // Record a bounded, non-sensitive counter in production.
+  // Do not log certificate contents, keys, or raw request material.
+});
+
+server.listen(8443, '127.0.0.1');</code></pre>
+  <p>The server's trust store is the <code>ca</code> option, not the certificate file used to identify the server. Keep those roles separate. A client CA should be dedicated to the services and identities that are allowed to connect; trusting a broad enterprise root may unintentionally admit many certificates that the application never intended to accept.</p>
+  <p>The route checks <code>socket.authorized</code> before looking up the fingerprint. With <code>rejectUnauthorized: true</code>, an untrusted chain should fail during the handshake and normally never reach this callback. The explicit check is still valuable because request handlers are the point where business actions begin. The fingerprint map then applies a second, application-specific allowlist. A valid certificate for an unrelated service receives no route access.</p>
+  <p>The map is intentionally static to keep the example readable. Production systems need a controlled source of identity policy, rotation overlap, revocation handling, and an audit trail for changes. Do not turn an unknown fingerprint into a default principal, and do not use a wildcard identity when a request fails to match.</p>
+
+  <h4 class="mt-4">4. Treat certificate identity as structured data</h4>
+  <p>Certificate fields such as the common name, organization, and subject alternative names are assertions made by the certificate issuer. They are not necessarily unique application usernames. Common names are especially easy to misuse: a certificate can contain a friendly label that is duplicated across environments or has no authorization meaning at all.</p>
+  <p>For service identity, prefer a stable, explicitly defined identifier in a subject alternative name, such as a URI under a namespace controlled by your organization. Validate the exact identifier format and issuer before mapping it to an application principal. Avoid substring checks such as “contains billing”; those checks can accept a different name that happens to contain the same text. Keep the mapping separate from route policy so that a certificate rotation does not silently grant a new permission set.</p>
+  <p>Certificate lifecycle matters as much as parsing. Define enrollment, rotation overlap, revocation, and trust-bundle distribution. After a compromise, remove the affected identity promptly. Log a principal and non-secret certificate identifier, not complete certificate objects or request payloads.</p>
+
+  <h4 class="mt-4">5. Be careful with renegotiation, SNI, and session resumption</h4>
+  <p>TLS authentication is not only a one-time event at connection creation. A server may host several names through Server Name Indication (SNI), reuse sessions to reduce handshake cost, or support legacy renegotiation behaviour. These features can create identity boundaries that are more complicated than a single CA check.</p>
+  <p>The December 9, 2026 Node.js security release documents several relevant fixes. CVE-2026-143942 concerned a client certificate renegotiation path that could leave <code>socket.authorized</code> true after a later certificate failed validation. CVE-2026-143938 and CVE-2026-143940 involved SNI contexts where an empty CA list or a certificate revocation list was not applied as intended. CVE-2026-143947 covered an external TLS session cache that could resume an mTLS identity across SNI trust policies. These are examples of why a connection's original authentication decision must not be assumed to remain valid across every context transition.</p>
+  <p>For per-host client CAs, configure each SNI context with an explicit trust policy. Do not assume an empty CA array means “trust nobody” without checking the exact API version. Avoid sharing external session caches across tenants. If resumption is necessary, bind sessions to the server name and authentication context, then test that a session from one hostname cannot be resumed under another hostname's policy.</p>
+  <p>Prefer modern TLS configurations that do not depend on renegotiation. Where an application-level certificate check is unavoidable, ensure it is performed at the request boundary as well as during connection setup. A boolean such as <code>authorized</code> is useful evidence from the TLS layer, not a replacement for your own principal and tenant checks.</p>
+
+  <h4 class="mt-4">6. Validate the server identity on outbound HTTPS requests</h4>
+  <p>Client-side TLS has a parallel responsibility: the application must verify that the server certificate belongs to the host it intended to contact. Normal certificate-chain validation and hostname validation should remain enabled. Do not set <code>rejectUnauthorized: false</code> to work around a certificate deployment problem, and do not treat a successful TCP connection as proof that the remote service is the expected service.</p>
+  <p>Custom certificate pinning or a per-request <code>checkServerIdentity</code> callback can be useful in narrowly controlled integrations, but they interact with connection pooling and session reuse. The Node.js December 2026 advisory describes fixes involving a custom identity callback being skipped on an <code>http.request()</code> path using an explicit HTTPS agent, and a resumed TLS session reusing a session obtained after a failed identity check. These cases are reminders that a callback attached to one request is not necessarily re-run for every reused socket or resumed session.</p>
+  <p>Use the standard <code>https.request()</code> API and default hostname verification unless a documented requirement demands a custom policy. If you add pinning, design its lifecycle first: define multiple active pins for rotation, an expiry and rollback process, and tests for keep-alive reuse and session resumption. Do not write a “temporary” callback that accepts every certificate after a failed pin; that converts a narrow outage into an authentication bypass.</p>
+
+  <h4 class="mt-4">7. Apply the same boundary to HTTP/2</h4>
+  <p><code>http2.createSecureServer()</code> creates a TLS server and accepts the TLS options used by Node.js. The same separation still applies: reject invalid certificate chains during the handshake, then make an explicit identity and authorization decision before handling a stream. In the HTTP/2 Core API, the business handler is the <code>stream</code> event, so the check belongs before application work or response data is produced.</p>
+  <p>HTTP/2 adds multiplexing: several request streams share one TLS connection. That makes connection-level identity and per-request authorization particularly important. Do not assume that because a session was accepted, every stream is authorized for every resource. Each stream still needs route-level access control, tenant isolation, and bounded request processing. Also observe stream cancellation, session closure, and backpressure; a peer can open or abandon streams independently of the application’s business logic.</p>
+  <p>Do not copy a TLS server's connection callback into an HTTP/2 design and assume the same event ordering. Use the documented HTTP/2 request or stream APIs for the version you deploy, and test both HTTP/1 fallback and HTTP/2 paths if <code>allowHTTP1</code> is enabled. The December 2026 security advisory also lists HTTP/2 lifetime and memory-accounting fixes, so runtime patching remains part of the deployment checklist.</p>
+
+  <h4 class="mt-4">8. Test the trust boundary, not only the happy path</h4>
+  <p>Test more than a successful client: include an allowed certificate, a trusted certificate with no application mapping, an untrusted or expired certificate, and a client with no certificate. Verify rejected handshakes never reach route code and that a CA-valid but unknown identity cannot invoke protected operations.</p>
+  <p>For SNI deployments, test each hostname with certificates from every relevant trust domain. Include a case where one hostname trusts a CA that another hostname does not. If you use external session caches, test session creation and resumption across those hostnames. If you use certificate pinning on outbound connections, test a reused agent socket and a resumed session, not just a fresh connection. These are lifecycle tests; a single request in a clean process cannot establish that the policy holds after reuse.</p>
+  <p>Keep the test fixtures synthetic and isolated. A local certificate authority and short-lived test certificates are sufficient. Never place production private keys, customer certificates, or real identity data in source control. Make certificate generation reproducible, keep private files out of the repository, and ensure test logs do not print PEM contents or full request headers.</p>
+
+  <h4 class="mt-4">9. Patch and operate the runtime deliberately</h4>
+  <p>The Node.js Project published a security release on December 9, 2026 for the 26.x, 24.x, and 22.x lines. It addressed multiple TLS, HTTP/2, crypto, and other runtime issues, including the mTLS and certificate-validation cases discussed above. The later Node.js 26.15.1 release fixed a separate critical <code>JSON.parse()</code> memory-corruption vulnerability in the 26.x line. Do not infer that an application is safe because its code uses the recommended options: the runtime implementation must also contain the relevant fixes.</p>
+  <p>Check the actual version inside each running process and container, not only the developer workstation. Rebuild images that embed Node.js, roll out the patched image, and restart long-lived processes. Managed runtimes may be patched by their provider, but verify the provider's published status rather than assuming that a deployment setting automatically upgrades an already-running instance.</p>
+  <p>Telemetry should distinguish handshake failures, chain failures, unknown identities, authorization denials, and ordinary application errors. Use bounded counters and structured reason codes. Never log private keys, raw certificates, authentication headers, or unredacted proxy URLs. Alert on unusual failure spikes and repeated attempts to use identities outside their service or tenant scope.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>Mutual TLS is strongest when each layer has one clear responsibility. TLS should validate the certificate chain and reject untrusted peers; application code should map a validated certificate to a principal and authorize every operation; session and SNI configuration should preserve the intended trust boundary when connections are reused. Avoid late socket destruction as the only access gate, and test the request path as well as the handshake. Finally, keep Node.js patched: certificate policy in application code cannot repair a vulnerability in the runtime that enforces the protocol.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://nodejs.org/en/blog/vulnerability/december-2026-security-releases" target="_blank" rel="noopener noreferrer">Node.js Project — Wednesday, December 9, 2026 Security Releases</a></li>
+    <li><a href="https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability" target="_blank" rel="noopener noreferrer">Node.js Project — Node.js 26.15.1 fixes a critical vulnerability in JSON.parse</a></li>
+    <li><a href="https://nodejs.org/download/docs/latest/api/tls.html" target="_blank" rel="noopener noreferrer">Node.js v26 TLS API documentation</a></li>
+    <li><a href="https://nodejs.org/api/https.html" target="_blank" rel="noopener noreferrer">Node.js HTTPS API documentation</a></li>
+    <li><a href="https://nodejs.org/api/http2.html" target="_blank" rel="noopener noreferrer">Node.js HTTP/2 API documentation</a></li>
+    <li><a href="https://nodejs.org/en/security/" target="_blank" rel="noopener noreferrer">Node.js Security Policy and advisories</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-javascript.min.js"></script>
+</body>
+</html>
