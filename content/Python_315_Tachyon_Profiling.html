@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_315_Tachyon_Profiling.html" />
+  <meta name="description" content="Use Python 3.15's Tachyon sampling profiler to find runtime hotspots, inspect live processes, compare CPU and wall time, and choose deterministic tracing when exact calls matter." />
+  <title>Python 3.15 Profiling with Tachyon: Sampling, Tracing, and Production Diagnostics | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Python 3.15 Profiling with Tachyon: Sampling, Tracing, and Production Diagnostics" />
+  <meta property="og:description" content="A practical guide to Python 3.15's statistical sampling profiler, deterministic tracing, and production diagnostics." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_315_Tachyon_Profiling.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python 3.15 Profiling with Tachyon" />
+  <meta name="twitter:description" content="Find Python runtime hotspots with sampling, tracing, and production-aware diagnostics." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Python 3.15 Profiling with Tachyon: Sampling, Tracing, and Production Diagnostics</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <p class="small text-muted">Required prerequisites: Python command-line basics, processes and call stacks. Optional further reading: <a href="Python_Threading.html">Python threading and concurrency</a> and <a href="Python_Asyncio.html">Python asyncio</a>.</p>
+
+  <p>Performance problems are rarely solved by guessing. A request that feels slow may be spending time in Python code, waiting for a database, blocked on a lock, or executing inside a native extension. Optimising the wrong layer can make code more complicated without improving the user-visible result. Profiling turns that uncertainty into evidence by showing where execution time is spent.</p>
+  <p>Python 3.15 introduces a new standard-library <code>profiling</code> package under PEP 799. It brings deterministic tracing into a clearer namespace and adds Tachyon, a statistical sampling profiler that can inspect a running process. This is more than a module rename: the two profiling approaches answer different questions, and Tachyon adds a practical option for diagnosing long-lived services without modifying application code.</p>
+  <p>This guide uses Python 3.15 command examples. The profiler is part of the standard library; no third-party package is required. The examples use synthetic workloads and do not claim benchmark results.</p>
+
+  <h4 class="mt-4">1. Profiling is observation, not benchmarking</h4>
+  <p>A profile is a collection of observations about a program's execution. It can identify functions that consume substantial time, functions that appear frequently in call stacks, and code paths that deserve a closer investigation. It does not automatically prove that one implementation is faster than another.</p>
+  <p>Benchmarking and profiling have different goals: a benchmark measures a defined operation under controlled conditions, while a profiler locates expensive parts of a larger execution. Use <code>timeit</code> for repeatable micro-benchmarks and profiling to investigate real application paths. Profiler percentages alone are not a reliable speed comparison because workload, runtime, concurrency and sampling noise all matter.</p>
+  <p>Two common profiling strategies are deterministic tracing and statistical sampling. Tracing records function-call, return and exception events. Sampling periodically captures a snapshot of the stack and estimates which functions occupy the most execution time. The difference matters because instrumentation changes the behaviour being measured, while sampling can miss short-lived functions.</p>
+
+  <h4 class="mt-4">2. The Python 3.15 profiling package</h4>
+  <p>PEP 799 organises the standard-library tools under <code>profiling</code>. The package contains <code>profiling.tracing</code>, the deterministic profiler previously exposed through <code>cProfile</code>, and <code>profiling.sampling</code>, the new statistical profiler known as Tachyon. The existing <code>cProfile</code> import remains available as a compatibility alias. The pure-Python <code>profile</code> module is deprecated in Python 3.15 and scheduled for removal in Python 3.17.</p>
+  <p>For most application-level hotspot discovery, start with sampling. It is designed to observe execution with very low impact and can attach to a process that is already running. Choose tracing when exact invocation counts or complete call-event coverage are essential. These are complementary tools, not competing implementations of an identical measurement.</p>
+  <p>Sampling results are estimates, not exact call counts. A function appearing in 8 percent of samples occupied roughly that share of sampled execution; it may have been called once or thousands of times.</p>
+
+  <h4 class="mt-4">3. How Tachyon sampling works</h4>
+  <p>Tachyon periodically reads stack information from the target process. Each sample records the active call stack, and the profiler aggregates those observations into function-level statistics and visualisations. A function that consumes a meaningful amount of CPU time is likely to appear in many samples. The time columns are estimated from sample counts and the sampling interval rather than measured by inserting a timer into every function.</p>
+  <p>The default sampling rate is 1 kHz, or one thousand samples per second. Increasing the rate can reveal finer detail, but it increases work for the profiler and does not guarantee a better answer. A short profiling session may collect too few samples for stable conclusions. Longer representative sessions generally provide a more useful picture than a brief burst taken during unusual traffic.</p>
+  <p>Sampling has an important blind spot: a function that starts and finishes between two samples may not appear. This is expected. If the question is whether a tiny helper is called exactly 100,000 times, use deterministic tracing or a focused test. If the question is why a server spends a large share of its time parsing requests, sampling is usually the better first instrument.</p>
+
+  <h4 class="mt-4">4. Profile a script and inspect a flame graph</h4>
+  <p>The simplest workflow is to run the program through Tachyon. The following example is a small synthetic service workload with both computation and waiting. Save it as <code>workload.py</code>. The loop is intentionally long enough to make a profile easier to inspect; it is not a performance benchmark.</p>
+  <pre><code class="language-python"># Python 3.15
+import hashlib
+import json
+import time
+
+def parse_records(payload: str) -> list[dict[str, object]]:
+    records = json.loads(payload)
+    return [record for record in records if record.get("active")]
+
+def compute_digest(records: list[dict[str, object]]) -> list[str]:
+    results = []
+    for record in records:
+        raw = json.dumps(record, sort_keys=True).encode("utf-8")
+        results.append(hashlib.sha256(raw).hexdigest())
+    return results
+
+def handle_batch() -> int:
+    payload = json.dumps([
+        {"id": number, "active": number % 3 != 0}
+        for number in range(500)
+    ])
+    records = parse_records(payload)
+    digests = compute_digest(records)
+    time.sleep(0.02)  # Simulated external wait
+    return len(digests)
+
+if __name__ == "__main__":
+    for _ in range(250):
+        handle_batch()</code></pre>
+  <p>Run the script and save an interactive flame graph:</p>
+  <pre><code class="language-bash">python -m profiling.sampling run --flamegraph -o workload-profile.html workload.py
+
+# Limit a long-running process to a 30-second observation window
+python -m profiling.sampling run -d 30 --flamegraph -o service-profile.html service.py
+
+# Include worker threads in the sample set
+python -m profiling.sampling run --all-threads --flamegraph workload.py</code></pre>
+  <p>A flame graph represents stack samples as nested rectangles. Wider frames account for more samples; a frame's vertical position represents its call depth, not elapsed time by itself. Start with wide areas, then move down the stack to find the function that owns the work. In this example, a wall-clock profile may show time associated with the simulated sleep, while a CPU profile should emphasise active computation.</p>
+  <p>Do not optimise the widest function blindly. It may be a high-level request handler whose cumulative time includes all its children. Inspect direct and cumulative samples together: a large cumulative count with a small direct count often means the function delegates work to another function. Optimise the expensive leaf or the costly dependency, not necessarily the orchestration layer.</p>
+
+  <h4 class="mt-4">5. Wall time, CPU time and GIL analysis</h4>
+  <p>Tachyon supports multiple observation modes. Wall-clock mode includes time spent executing and waiting. CPU mode samples only while a thread is actually running on a CPU, excluding time spent sleeping, waiting for I/O or blocked on a lock. GIL mode focuses on time while a thread holds the Global Interpreter Lock. Comparing these profiles helps distinguish computation from waiting and Python execution from work performed outside the interpreter.</p>
+  <pre><code class="language-bash"># Where does end-to-end time go?
+python -m profiling.sampling run --mode=wall workload.py
+
+# Which functions are actively consuming CPU?
+python -m profiling.sampling run --mode=cpu workload.py
+
+# Which Python code is holding the GIL?
+python -m profiling.sampling run --mode=gil --all-threads service.py</code></pre>
+  <p>If a function is prominent in wall mode but largely disappears in CPU mode, investigate I/O, lock contention, scheduling or sleep rather than trying to micro-optimise arithmetic. If it remains prominent in both, the work is likely CPU-bound. GIL mode can help explain why threads are not making progress through Python bytecode concurrently, but it should not be treated as a complete measure of thread performance—native code and I/O may release the GIL.</p>
+
+
+  <h4 class="mt-4">6. Native code, garbage collection and subprocesses</h4>
+  <p>Python applications often spend substantial time in C extensions, built-in functions, database drivers or numerical libraries. Without additional context, native work can appear attributed to the Python function that called it. The <code>--native</code> option adds synthetic native frames, making the transition visible. This is especially useful when investigating NumPy, compression, cryptography or database operations.</p>
+  <pre><code class="language-bash">python -m profiling.sampling run --native --flamegraph workload.py
+
+# Keep garbage-collection frames visible (the default)
+python -m profiling.sampling run --flamegraph workload.py
+
+# Profile child Python processes as well
+python -m profiling.sampling run --subprocesses --flamegraph worker_pool.py</code></pre>
+  <p>Garbage-collection activity is represented by synthetic <code>&lt;GC&gt;</code> frames by default. A substantial share of samples in those frames can justify investigating allocation patterns, object lifetimes and memory pressure. It does not prove that garbage collection is the root cause: correlate the profile with memory and latency metrics before changing allocation strategies.</p>
+  <p>Subprocess profiling can create separate profiles for Python child processes spawned by a target. This is useful for multiprocessing and process pools, where profiling only the parent would hide the actual worker computation. Each worker has its own execution and profile output; combine the results with an understanding of task distribution rather than adding percentages as if they represented one process.</p>
+
+  <h4 class="mt-4">7. Attach to a live process or capture one stack</h4>
+  <p>One of Tachyon's most useful features is attaching to an existing process. This can help investigate a long-running service without changing its code or restarting it. Identify the process using your normal service-management tooling, then provide its process ID:</p>
+  <pre><code class="language-bash"># Collect a profile from an existing process
+python -m profiling.sampling attach --flamegraph -d 30 -o attached-profile.html 12345
+
+# Capture one stack snapshot from a process that appears stuck
+python -m profiling.sampling dump --all-threads 12345
+
+# Reconstruct asynchronous task relationships in a snapshot
+python -m profiling.sampling dump --async-aware 12345</code></pre>
+  <p><code>attach</code> collects samples for a period and then detaches. <code>dump</code> captures a single snapshot, which is useful when a worker appears hung or unresponsive. Its asynchronous-aware mode can reconstruct stacks across <code>await</code> boundaries and show suspended tasks. A one-time snapshot is not a substitute for a profile: it tells you what the process was doing at one instant, not how frequently it does that work.</p>
+  <p>Attaching requires permission to read the target process's memory. On Linux this commonly involves ptrace permissions or a capability; on macOS it depends on task-for-pid access and debugger entitlement; Windows requires suitable debugging privileges. Do not solve permission errors by running everything as root or disabling platform protections. Use an approved diagnostic identity and the least privilege needed for the target service.</p>
+  <p>The profiler and target must use the same Python minor version. Attaching from Python 3.14 to a Python 3.15 process is not supported. Free-threaded and standard builds also have compatibility restrictions. Match the interpreter version and build mode before interpreting an attach failure as an application problem.</p>
+
+  <h4 class="mt-4">8. Read output and preserve profiles for later analysis</h4>
+  <p>Tachyon can emit a text table, flame graph, heatmap, Firefox Profiler data and collapsed stacks. The default pstats-style output is useful in a terminal. Flame graphs are convenient for exploring call hierarchies, while heatmaps connect hot samples to source lines. Firefox Profiler output is useful when a timeline view makes thread activity easier to understand.</p>
+  <pre><code class="language-bash"># Sort the table by estimated direct time and limit the display
+python -m profiling.sampling run --sort=tottime --limit=30 workload.py
+
+# Save a binary profile for later conversion
+python -m profiling.sampling run -o captured-profile.bin workload.py
+
+# Convert the saved profile without running the application again
+python -m profiling.sampling replay --flamegraph -o replayed-profile.html captured-profile.bin
+python -m profiling.sampling replay --gecko -o replayed-profile.json captured-profile.bin</code></pre>
+  <p>Direct time describes samples where a function is at the top of the stack and actively executing. Cumulative time includes samples where it appears anywhere in the call stack, including while its callees run. A high direct-to-cumulative ratio suggests the function performs much of its own work. A large cumulative count with relatively few direct samples suggests an orchestration function or a call path with expensive children.</p>
+  <p>Binary profiles can be replayed into different formats, which separates collection from later visualisation. Treat profile files as operational data: they can expose source paths, function names, internal module structure and workload characteristics. Store them in access-controlled locations, avoid uploading them to public issue trackers, and apply retention limits. A flame graph is not automatically safe to share just because it contains no request payloads.</p>
+
+  <h4 class="mt-4">9. Sampling versus tracing: choose by the question</h4>
+  <p>Use sampling to find where a real application spends time, especially when the process is long-lived or instrumentation overhead would distort the workload. Use tracing when exact call counts, caller-callee relationships or very short-lived functions matter. The <code>profiling.tracing</code> command can run a script deterministically, and its programmatic interface can profile a specific expression. The old <code>cProfile</code> name remains supported.</p>
+  <pre><code class="language-bash"># Deterministic tracing of a script
+python -m profiling.tracing workload.py</code></pre>
+  <p>Tracing records every relevant call event, so it can reveal a function that sampling misses. That completeness comes at a cost: tracing adds work to Python calls and can change the relative cost of Python and native operations. For a production service, start with sampling, then reproduce a narrow path in a controlled environment if tracing is required.</p>
+  <p>Neither profiler replaces a benchmark. If a change claims a 3 percent speedup, measure repeated runs under controlled conditions and report the distribution, environment and workload. Profiling helps explain the result; it should not be used to manufacture a precise speedup claim.</p>
+
+  <h4 class="mt-4">10. Production diagnostics without overclaiming</h4>
+  <p>Low-overhead sampling is attractive for production, but “virtually no overhead” is not permission to ignore operational safeguards. High sampling rates, blocking mode and large subprocess trees can increase diagnostic cost. Start with a short observation window and the default rate, then increase detail only when the first profile is inconclusive.</p>
+  <p>Non-blocking sampling is the default. It allows the target to continue running while the profiler reads memory, but rapidly changing coroutine or generator stacks can occasionally produce inconsistent snapshots. Blocking mode pauses the target briefly while each stack is read and can improve consistency, but it also slows the target. Avoid pairing blocking mode with very high sample rates; use it only when inconsistent stacks are observed and the operational impact is acceptable.</p>
+  <p>Profiles should be correlated with service-level indicators such as request latency, throughput, error rate, queue depth and resource saturation. A function that dominates a profile during an idle period may not be responsible for a production incident. Capture representative traffic, record the interpreter version and build mode, and compare profiles from equivalent workloads. Use the profile to form a hypothesis, then validate the hypothesis with a focused change and repeatable measurement.</p>
+
+  <h4 class="mt-4">11. Migration and compatibility notes</h4>
+  <p>Python 3.15 adds <code>profiling.tracing</code> as the preferred deterministic profiler. Existing <code>cProfile</code> imports remain a compatibility alias, so applications do not need to migrate immediately. The pure-Python <code>profile</code> module is deprecated in 3.15 and is planned for removal in 3.17. If a project imports it directly, replace it with <code>profiling.tracing</code> and test any code that depends on module-specific behaviour or subclassing.</p>
+  <p>Do not assume that Python 3.14 has the new package. The command examples in this guide require Python 3.15. Check the interpreter used by the shell, virtual environment, service and container separately; a machine can have several Python versions installed. When attaching to a process, the profiler's interpreter must match the target's minor version and build type.</p>
+  <p>For deployment, keep profiling commands out of normal startup scripts unless there is a clear operational reason. Prefer a documented, access-controlled diagnostic procedure. A profiler should be invoked intentionally, with a bounded duration and an output destination that does not expose profile data to unauthorised users.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>Python 3.15 makes profiling easier to approach by placing deterministic tracing and statistical sampling in one standard-library package. Tachyon is a strong first tool for locating runtime hotspots, understanding CPU versus waiting time, inspecting threads and attaching to a live process. Tracing remains valuable when exact call coverage matters, and benchmarking remains the right way to measure whether an optimisation actually improved performance.</p>
+  <p>Start with the question you need to answer, choose the least intrusive profiler that can answer it, and treat the resulting profile as evidence to investigate—not as a verdict. The best optimisation is the one that improves a measured user or system outcome without weakening correctness, security or maintainability.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://docs.python.org/3.15/library/profiling.html" target="_blank" rel="noopener noreferrer">Python 3.15 documentation: profiling package</a></li>
+    <li><a href="https://docs.python.org/3.15/library/profiling.sampling.html" target="_blank" rel="noopener noreferrer">Python 3.15 documentation: profiling.sampling (Tachyon)</a></li>
+    <li><a href="https://docs.python.org/3.15/library/profile.html" target="_blank" rel="noopener noreferrer">Python 3.15 documentation: legacy profile module and migration</a></li>
+    <li><a href="https://peps.python.org/pep-0799/" target="_blank" rel="noopener noreferrer">PEP 799: A dedicated profiling package</a></li>
+    <li><a href="https://docs.python.org/3.15/library/timeit.html" target="_blank" rel="noopener noreferrer">Python 3.15 documentation: timeit</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js"></script>
+</body>
+</html>
