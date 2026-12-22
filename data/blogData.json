@@ -103,7 +103,7 @@
   {
     "file": "Beyond_Git.html",
     "title": "Beyond Git: Source Control for the Age of AI Coding Agents",
-    "summary": "Explore parallel coding agents, Git worktrees, Anthropic’s Scion, Google’s Piper, Meta’s Sapling and the Jujutsu version-control workflow.",
+    "summary": "Explore parallel coding agents, Git worktrees, Git 2.98 connectivity checks and Git 3.0 compatibility planning, alongside Scion, Piper, Sapling and Jujutsu.",
     "date": "2026-12-20",
     "tags": [
       "Git",
