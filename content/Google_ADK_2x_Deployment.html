@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Deployment.html" />
-  <meta name="description" content="Deploy agents with Cloud Run or custom containers, managed secrets, durable services, health checks, and release controls." />
+  <meta name="description" content="Deploy Google ADK agents with Agents CLI, Cloud Run, Agent Runtime or GKE. Understand identity, private ingress, secret delivery, durable state, observability and staged releases." />
   <title>Google ADK 2.x: Deploying Agents with Production Controls | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -16,7 +16,7 @@
 
   <!-- Open Graph -->
   <meta property="og:title" content="Google ADK 2.x: Deploying Agents with Production Controls" />
-  <meta property="og:description" content="Deploy agents with Cloud Run or custom containers, managed secrets, durable services, health checks, and release controls." />
+  <meta property="og:description" content="Deploy Google ADK agents with Agents CLI, Cloud Run, Agent Runtime or GKE. Understand identity, private ingress, secret delivery, durable state, observability and staged releases." />
   <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_2x_Deployment.html" />
@@ -24,7 +24,7 @@
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Google ADK 2.x: Deploying Agents with Production Controls" />
-  <meta name="twitter:description" content="Deploy agents with Cloud Run or custom containers, managed secrets, durable services, health checks, and release controls." />
+  <meta name="twitter:description" content="Deploy Google ADK agents with Agents CLI, Cloud Run, Agent Runtime or GKE. Understand identity, private ingress, secret delivery, durable state, observability and staged releases." />
   <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
 
   <!-- Critical CSS loaded first -->
@@ -85,36 +85,121 @@
 <div class="container mt-4">
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><h2 class="fw-bold mb-3">Google ADK 2.x: Deploying Agents with Production Controls</h2><a href="../index.html" class="btn btn-primary">← Back to Home</a></div><hr />
 <details class="alert alert-info mb-4"><summary><strong>Google ADK 2.x series — Part 9 of 9</strong> (show all articles)</summary><ol class="mb-0 mt-2"><li><a href="Google_ADK_2x_Overview.html">Part 1 — ADK 2.x overview</a></li><li><a href="Google_ADK_2x_Graph_Workflows.html">Part 2 — Graph workflows</a></li><li><a href="Google_ADK_2x_Dynamic_Workflows.html">Part 3 — Dynamic workflows</a></li><li><a href="Google_ADK_2x_Collaborative_Agents.html">Part 4 — Collaborative agents</a></li><li><a href="Google_ADK_2x_State_Sessions_Memory.html">Part 5 — State and memory</a></li><li><a href="Google_ADK_2x_Human_Approval_Resilience.html">Part 6 — Approval and resilience</a></li><li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Part 7 — MCP and A2A</a></li><li><a href="Google_ADK_2x_Evaluation_Observability.html">Part 8 — Evaluation and observability</a></li><li><strong>Part 9 — Deployment</strong></li></ol></details>
-<p class="small text-muted">Part 9 — Deployment · Python examples use the companion adk-guide repository baseline (google-adk 2.15.1).</p>
-<p>Deployment is more than starting an HTTP server. An agent service needs an identity boundary, secret delivery, durable session and artifact storage, health checks, resource limits, observability, and a tested rollout strategy.</p>
+<p class="small text-muted">Part 9 — Deployment · The examples distinguish the ADK runtime from the Agents CLI deployment workflow. Agents CLI command examples reflect the official documentation available in December 2026; verify your installed CLI with <code>agents-cli --help</code> because the 2.0 visual workspace is an alpha release.</p>
+<p>Deploying an agent is not the same as exposing a Python process on a public URL. A useful production boundary has to answer several questions: which identity runs the service, who can invoke it, where session and artifact state live, how credentials reach the process, what is observable, and how a tested revision moves from development to production. The model and tool code are only one part of that system.</p>
+<p>This final installment connects those concerns to the current Google ADK deployment options. It also introduces Agents CLI as a lifecycle tool around ADK: it can scaffold projects, provision infrastructure, deploy a chosen target, and help operate the result. It does not remove the need to understand the underlying cloud resources or to review what a deployment command will change.</p>
 <figure class="my-4 text-center"><img src="../img/adk-2x-production-lifecycle.svg" class="img-fluid rounded shadow-sm" alt="Agent build, evaluation, deployment, observability and improvement lifecycle" /><figcaption class="small text-muted mt-2">A production deployment should close the loop between release evidence and operational feedback.</figcaption></figure>
-<h4 class="mt-4">1. Choose a hosting model</h4><table class="table table-bordered"><thead><tr><th>Option</th><th>Use when</th><th>Plan for</th></tr></thead><tbody><tr><td>Cloud Run</td><td>Managed HTTP service and autoscaling</td><td>IAM, concurrency, limits, external persistence, secrets</td></tr><tr><td>Custom container</td><td>Custom FastAPI routes or middleware</td><td>Image hardening, probes, resource and network controls</td></tr><tr><td>Agent Runtime</td><td>Managed agent hosting fits the architecture</td><td>Platform-specific session, artifact, IAM, and feature constraints</td></tr></tbody></table>
-<h4 class="mt-4">2. Deploy with the ADK CLI</h4><pre><code class="language-bash">gcloud auth login
-gcloud config set project "$GOOGLE_CLOUD_PROJECT"
 
-adk deploy cloud_run \
-  --project="$GOOGLE_CLOUD_PROJECT" \
-  --region="$GOOGLE_CLOUD_LOCATION" \
-  ./support_agent</code></pre><p>Check <code>adk deploy cloud_run --help</code> for the options supported by the installed CLI. Avoid unauthenticated access unless the agent is intentionally public.</p>
-<h4 class="mt-4">3. Manage secrets outside source control</h4><p>Store provider credentials in Secret Manager and grant the runtime service identity access to only the secrets it needs. The following creates a secret and grants access; attach it to the Cloud Run service through the service's runtime secret configuration rather than passing secret values in deployment command arguments.</p><pre><code class="language-bash">gcloud secrets create GOOGLE_API_KEY \
-  --project="$GOOGLE_CLOUD_PROJECT" \
-  --data-file=-
+<h4 class="mt-4">1. Separate the agent runtime from the deployment workflow</h4>
+<p>ADK provides the application runtime: agent definitions, tools, sessions, events, callbacks, and integrations. A hosting platform runs that application and supplies compute, network, identity, and persistence. Agents CLI sits around these layers. It can generate a project structure, select a deployment target, run development commands, and coordinate infrastructure and deployment steps. It is not a replacement for the ADK SDK, nor does installing it automatically make an agent production-ready.</p>
 
-gcloud secrets add-iam-policy-binding GOOGLE_API_KEY \
-  --member="serviceAccount:$RUNTIME_SERVICE_ACCOUNT" \
-  --role="roles/secretmanager.secretAccessor" \
-  --project="$GOOGLE_CLOUD_PROJECT"</code></pre>
-<h4 class="mt-4">4. Custom container controls</h4><p>The companion <code>deployment/</code> package includes a non-root container, ADK FastAPI application, bearer-token middleware, liveness/readiness endpoints, request-size checks, and persistent service configuration.</p><pre><code class="language-bash">docker build -f deployment/Dockerfile -t adk-guide-deployment:local .
-docker volume create adk-guide-data
-docker run --rm --read-only \
-  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-  --mount source=adk-guide-data,target=/data \
-  --publish 127.0.0.1:8080:8080 \
-  --memory 1g --cpus 1.0 --pids-limit 128 \
-  --cap-drop ALL --security-opt no-new-privileges \
-  --env-file .env.deploy adk-guide-deployment:local</code></pre><p>Create <code>.env.deploy</code> locally with restrictive permissions and never commit it. The sample shared bearer token is demonstration middleware, not a complete user identity system. For production, use Cloud Run IAM, IAP, an OIDC-aware gateway, or an equivalent perimeter and implement per-user authorization where required.</p>
-<h4 class="mt-4">5. Production readiness checklist</h4><ul><li>Pin dependencies and build from a reviewed lockfile.</li><li>Use non-root containers and remove unnecessary capabilities.</li><li>Use workload identity or a managed secret store.</li><li>Configure durable session and artifact services.</li><li>Separate liveness from readiness.</li><li>Set request, concurrency, memory, CPU, and timeout limits.</li><li>Protect ingress and API routes with authentication and authorization.</li><li>Run evaluation and security tests before rollout.</li><li>Monitor errors, latency, token use, and telemetry exporter health.</li><li>Test rollback and data compatibility across revisions.</li></ul>
-<h4 class="mt-4">References</h4><ul><li><a href="https://adk.dev/deploy/cloud-run/" target="_blank" rel="noopener noreferrer">ADK Cloud Run deployment guide</a></li><li><a href="https://adk.dev/deploy/" target="_blank" rel="noopener noreferrer">Deployment overview</a></li><li><a href="https://github.com/Pulkit12dhingra/adk-guide/tree/master/adk-guide/deployment" target="_blank" rel="noopener noreferrer">Companion deployment example</a></li></ul>
+<p>Start by choosing the operating model that matches the application rather than the most feature-rich platform:</p>
+<table class="table table-bordered"><thead><tr><th>Target</th><th>Useful when</th><th>Operational responsibility</th></tr></thead><tbody>
+<tr><td>Cloud Run</td><td>You need a managed HTTP service with request-based scaling and a container boundary.</td><td>IAM, ingress, secrets, concurrency, limits, durable external services and revisions.</td></tr>
+<tr><td>Agent Runtime</td><td>The managed agent platform fits the model, runtime and deployment requirements.</td><td>Platform-specific identity, supported features, session/artifact choices and rollout behaviour.</td></tr>
+<tr><td>GKE</td><td>You already operate Kubernetes or need its deployment and networking controls.</td><td>Cluster lifecycle, workload identity, Terraform, manifests, scaling, upgrades and network policy.</td></tr>
+<tr><td>Custom container</td><td>You need custom FastAPI routes, middleware or a deployment platform outside the CLI's managed path.</td><td>Image hardening, probes, runtime configuration, persistence, ingress and patching.</td></tr>
+</tbody></table>
+
+
+<h4 class="mt-4">2. Scaffold first, then choose what infrastructure to own</h4>
+<p>Agents CLI separates a minimal prototype from a deployable project. A prototype is useful for validating agent behaviour without immediately creating Terraform resources, CI/CD pipelines, or cloud services. When the design is stable, add a deployment target deliberately. The target is recorded in <code>agents-cli-manifest.yaml</code>, so later deploy commands can dispatch to the matching flow.</p>
+<p>The following sequence uses a synthetic project name and a development project identifier. It assumes the CLI is installed, Python and <code>uv</code> are available for the Python template, and Google Cloud authentication is already configured. It creates a local project; it does not deploy or provision cloud resources.</p>
+<pre><code class="language-bash">agents-cli create support-agent --agent adk_python --prototype --yes
+cd support-agent
+agents-cli install
+
+# Add deployment support after the prototype is ready.
+agents-cli scaffold enhance --deployment-target cloud_run
+
+# Inspect the generated manifest and deployment files before applying them.
+git status --short
+</code></pre>
+
+<p>Keep local development separate from deployment authentication. A local Gemini API key may be sufficient for development commands such as the playground, run, and evaluation for supported templates. Cloud deployment requires Google Cloud credentials and the IAM permissions for the selected target. Do not assume that access to a model endpoint implies permission to create services, act as a service account, or grant IAM roles.</p>
+
+<h4 class="mt-4">3. Understand infrastructure versus deployment</h4>
+<p>Two Agents CLI commands have different jobs. <code>agents-cli infra</code> provisions cloud resources such as service accounts, IAM bindings, APIs, telemetry buckets, datasets and Terraform state. <code>agents-cli deploy</code> builds and deploys the agent code to the configured target. A development deployment can work without Terraform-managed observability infrastructure. That is useful for a small smoke test, but it also creates an important ordering rule: if you want Terraform to manage resources that deployment itself might create, provision them before the first deploy.</p>
+<p>For example, a project that needs prompt-response logging and BigQuery Agent Analytics should provision the corresponding infrastructure before its initial deployment. Running a bare deploy first can create a service that Terraform later cannot simply take over. The safe sequence is to decide on telemetry, inspect the plan and resource ownership, provision once, then deploy. If you only need Cloud Trace and do not want full prompt-response logging, do not provision a storage pipeline merely because the template offers one.</p>
+<p>For Cloud Run, a representative command sequence is:</p>
+<pre><code class="language-bash">export GCP_PROJECT="example-development-project"
+
+# Optional: provision Terraform-managed logging/analytics resources
+# before the first deployment, after reviewing the plan and IAM scope.
+agents-cli infra single-project --apply --project "$GCP_PROJECT"
+
+# Preview the deployment actions and permission checks first.
+agents-cli deploy --project "$GCP_PROJECT" --dry-run
+
+# Deploy only after reviewing the preview and confirming the target.
+agents-cli deploy --project "$GCP_PROJECT" --region us-east1
+
+# Inspect the deployment after an asynchronous operation.
+agents-cli deploy --list
+agents-cli deploy --status
+</code></pre>
+
+
+<h4 class="mt-4">4. Identity and ingress are part of the application boundary</h4>
+<p>Cloud Run deployments created by the current Agents CLI are private by default. The CLI passes <code>--no-allow-unauthenticated</code>; there is no ordinary deploy flag that turns the service public. Callers therefore need an identity token, and the CLI's run command can attach one for supported invocation modes. This default is valuable because an agent endpoint can trigger expensive model calls, access connected tools, or return data from internal systems. Public reachability should never be treated as harmless simply because the agent has a friendly prompt.</p>
+<p>Newly scaffolded projects can run under an Agent Identity principal. Older projects or projects explicitly configured for a service account may have a different identity path. Do not assume that a service-account flag changes the identity of every new project; inspect the generated manifest and deployment output. Secret access must be granted to the identity that actually reads the secret at runtime, and the deployer also needs the platform permissions to create or update the service.</p>
+
+<p>For sensitive workloads, consider an ingress restriction or Identity-Aware Proxy in addition to service authentication. A private service can still be misconfigured internally, and an authenticated caller can still be overprivileged. Test both the expected successful request and a denied request from an identity that should not have access.</p>
+
+<h4 class="mt-4">5. Deliver secrets without copying them into the deployment</h4>
+<p>Credentials should not live in source code, committed configuration, container layers, or shell history. Use Secret Manager or the equivalent secret store for the hosting platform, grant access only to the runtime identity, and pass a secret reference through the deployment configuration. Do not put the secret value in a command argument or print it while debugging.</p>
+<p>There is a particularly important Agents CLI behaviour to understand: deployment copies every entry in the project-root <code>.env</code> file into the deployed service environment. That is convenient for non-sensitive configuration but dangerous if a local development key remains there. Before deployment, remove API keys and other secrets from that file. On Agent Runtime and Cloud Run, use the CLI's documented secret-reference option instead. Review the generated deployment command and service environment after deployment; do not assume that a local <code>.env</code> is private once a deploy command consumes it.</p>
+<p>A practical pre-deployment checklist is to confirm that the project root contains no credential values, that ignored files are actually ignored, that the runtime identity can access only the required secret versions, and that logs do not echo environment variables. Use separate credentials and projects for development and production. Rotate a credential through its approved provider workflow if it is accidentally exposed; deleting a line from the current working tree does not remove it from Git history or deployment logs.</p>
+
+<h4 class="mt-4">6. Make sessions, artifacts and telemetry durable by design</h4>
+<p>Many agent demos use in-memory session services because they are simple and fast. That is acceptable for a local prototype, but a process restart can discard state and a scaled service can route the next request to a different instance. If a user expects a conversation to survive restarts, select a durable session service and define retention, deletion, access control and migration behaviour. Apply the same reasoning to artifacts: generated files need an explicit storage location, lifecycle policy, authorization boundary and cleanup strategy.</p>
+<p>Observability has a similar distinction. Cloud Trace can show request and model-call timing without storing full prompt text. Prompt-response logging is a separate data flow that can write complete prompts and responses to cloud storage and analytics tables. That may help with debugging and evaluation, but it also increases privacy exposure, retention obligations and storage cost. Treat prompt logs as potentially sensitive user content, not as ordinary application metrics.</p>
+<p>Choose the minimum telemetry that answers operational questions. Start with latency, error rates, tool names, safe correlation identifiers, token usage and service health. Add content capture only after documenting the purpose, access policy, redaction strategy, retention period and deletion process. Avoid placing secrets or personal data in trace attributes. Verify that the telemetry exporter is healthy without using full prompts as a debugging shortcut.</p>
+
+
+<h4 class="mt-4">7. Treat CI/CD as a promotion process, not a deploy button</h4>
+<p>A production pipeline should test a pull request, deploy a known commit to staging after merge, exercise that deployment, and promote the same artifact to production only after the required gate. Rebuilding from a moving branch for each environment can mean that production receives a different image from the one that passed staging. Record the commit SHA, image digest, configuration revision, evaluation results and deployment identifier so an incident can be traced to the exact release.</p>
+<p>Agents CLI documents a staged flow in which pull-request CI runs unit and integration tests, merge triggers staging deployment and load tests, and production promotion waits for an approval gate. The approval mechanism differs by runner: Cloud Build requires approval, while GitHub Actions waits only when a production environment has a required-reviewer protection rule. Teams should understand that distinction before relying on the pipeline to enforce a release policy.</p>
+<p>Tests should cover deterministic business functions, request validation, authorization, session persistence, tool failures, timeout behaviour and deployment health. Agent evaluations address a different question: whether model-driven trajectories meet behavioural criteria. Because model output is nondeterministic, a green unit-test suite alone does not prove that the agent behaves correctly. Conversely, an evaluation score does not prove that authentication, IAM, network policy or persistence are configured safely.</p>
+<p>Use a small representative evaluation set during development and a fuller regression set before promotion. Include adversarial and failure cases: missing records, malformed tool input, untrusted retrieved instructions, unavailable dependencies, denied identities and partial tool failures. Keep the same test data and evaluation criteria across staging and production where possible. Define rollback conditions before release, and verify that rollback does not break session or artifact compatibility.</p>
+
+<h4 class="mt-4">8. The Agent Command Center is useful, but still an alpha</h4>
+<p>Agents CLI 2.0 introduces an Agent Command Center: a local visual workspace for browsing projects, testing agents, comparing evaluation runs, inspecting traces, and viewing deployed revisions and health. The official documentation labels this capability 2.0 Alpha. It can be tried without replacing an existing 1.x installation by invoking the prerelease with <code>uvx</code>. Treat it as an optional developer interface, not as a required production dependency.</p>
+<pre><code class="language-bash"># Run the 2.0 alpha UI without replacing an installed 1.x CLI.
+uvx 'google-agents-cli>=2.0.0a0' ui
+
+# For an existing stable installation, keep using the documented 1.x commands.
+agents-cli deploy --list
+agents-cli login --status
+</code></pre>
+<p>The Command Center runs a local hub on loopback and uses the developer's Application Default Credentials for cloud views. That means the UI inherits the cloud visibility of the local identity; it is not a separate authorization layer. Cloud views are described as read-only, while IAM, quotas and billing remain controlled in Google Cloud. Keep the machine and browser session protected, use a least-privilege account, and do not expose the local hub to an untrusted network.</p>
+<p>Alpha tooling can change its interface and supported features. Pin or isolate the prerelease when evaluating it, record the exact version used, and avoid making a production runbook depend on alpha-only behaviour until the feature reaches the stability level your team requires. The deployment fundamentals—identity, secrets, durable state, observability and promotion evidence—remain relevant regardless of which UI launches the commands.</p>
+
+<h4 class="mt-4">9. A deployment review that can be repeated</h4>
+<p>Before a release, verify the selected target and project; inspect the manifest and infrastructure plan; confirm the runtime identity and ingress policy; check secret references and the deployed environment; confirm session and artifact persistence; run unit, integration and agent evaluation suites; inspect telemetry settings and retention; and record the image or revision identifier. After release, make a real authenticated request, test a denied request, inspect health and traces, and confirm that the expected session behaviour survives a restart or instance change.</p>
+<p>For a failure, classify the layer before changing permissions. A failed image build is not fixed by granting a broader runtime role. A missing secret is not fixed by making the service public. A model timeout is not fixed by increasing every service limit. Change one relevant control, capture the result, and retain a rollback path. If the deployment is asynchronous, poll its documented status command and verify the actual revision rather than treating command acceptance as success.</p>
+<p>The most reliable agent deployment is not the one with the largest set of managed services. It is the smallest system that meets the application's durability, security, observability and release requirements, with each boundary understood and tested. Start with a prototype, add infrastructure only when there is a clear operational need, and promote only the revision whose behaviour and access controls have been verified.</p>
+
+<h4 class="mt-4">Required prerequisites</h4>
+<ul>
+<li>Basic Python and command-line familiarity; the <a href="Google_ADK_2x_Overview.html">ADK 2.x runtime overview</a> introduces the agent model.</li>
+<li>Basic Google Cloud project, IAM and container concepts. Deployment requires a project with billing enabled and target-specific permissions.</li>
+<li>For the Python template, Python 3.11 or later and <code>uv</code> as described by the current Agents CLI tutorial; check the template's generated lockfile for exact package pins.</li>
+</ul>
+<h4 class="mt-4">Optional further reading</h4>
+<ul>
+<li><a href="Google_ADK_2x_Evaluation_Observability.html">Evaluating, tracing and observing ADK agents</a></li>
+<li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Connecting ADK agents with MCP and A2A</a></li>
+<li><a href="Google_ADK_2x_Human_Approval_Resilience.html">Human approval, retries and resilient workflows</a></li>
+</ul>
+<h4 class="mt-4">References</h4>
+<ul>
+<li><a href="https://google.github.io/agents-cli/guide/deployment/" target="_blank" rel="noopener noreferrer">Google Agents CLI — Deployment</a></li>
+<li><a href="https://google.github.io/agents-cli/guide/security/" target="_blank" rel="noopener noreferrer">Google Agents CLI — Security and trust</a></li>
+<li><a href="https://google.github.io/agents-cli/guide/cicd/" target="_blank" rel="noopener noreferrer">Google Agents CLI — CI/CD and production</a></li>
+<li><a href="https://google.github.io/agents-cli/guide/command-center/" target="_blank" rel="noopener noreferrer">Google Agents CLI — Agent Command Center (2.0 Alpha)</a></li>
+<li><a href="https://google.github.io/agents-cli/guide/development/" target="_blank" rel="noopener noreferrer">Google Agents CLI — Development guide</a></li>
+</ul>
 </div>
 
 <!-- Footer -->
