@@ -38,13 +38,13 @@
 
 <h4 class="mt-4">The upload control is only the beginning</h4>
 <p>A file uploader makes document-driven applications feel simple. A user selects a PDF or Word document, the application receives it, extracts text, and sends that text to a downstream workflow. The uploaded bytes, the filename, the browser-reported media type, and the document's internal structure are all controlled by an external party. Each must be treated as untrusted input.</p>
-<p>This matters especially for applications that process contracts, invoices, reports, résumés, or other documents that may contain confidential information. A file can be malformed, unexpectedly large, mislabeled, or deliberately crafted to exploit a parser. Even when the parser behaves correctly, an unsafe storage path can overwrite an existing file or place content somewhere the application did not intend. A safe upload pipeline therefore needs more than an extension filter: it needs an explicit policy for size, type, storage, parsing, retention, and error handling.</p>
+<p>This matters for applications that process confidential documents. A file can be malformed, unexpectedly large, mislabeled, or crafted to exploit a parser. Even when a parser behaves correctly, an unsafe storage path can overwrite a file or place content outside the intended location. A safe upload pipeline therefore needs explicit limits for size, type, storage, parsing, retention, and error handling.</p>
 <p>A useful case study is a small Streamlit contract-analysis application. Its upload widget accepts PDF and DOCX files, and its save helper writes the upload to a persistent <code>Data/uploads/</code> directory. The helper joins that directory with <code>uploaded_file.name</code>. This is a concrete design weakness: Streamlit documents that the uploaded name is not sanitized and must not be used directly as a disk path. The correct lesson is not that the entire application is unsafe; it is that the upload-to-storage boundary needs an application-controlled destination.</p>
 
 <h4 class="mt-4">Understand what Streamlit gives you</h4>
 <p><code>st.file_uploader</code> returns an <code>UploadedFile</code> object, which is a file-like object derived from <code>BytesIO</code>. The object exposes the uploaded content, a name, a reported MIME type, and a size. It is already available in the Python process as bytes; it does not need to be written to disk merely to be read. Streamlit's current documentation also explains that uploaded content is held in memory and that the name is not sanitized. That distinction is important: the framework transports the file, but your application still owns the decisions about what to accept and how to process it.</p>
 <p>The widget's <code>type</code> parameter helps guide ordinary selections, but it is not a security guarantee. A browser-supplied filename or MIME type can be misleading. Treat both as user-interface hints, not proof of format. The configured upload limit is a useful first resource control, not a complete defence against expensive parsing.</p>
-<p>There are four separate questions to answer. First, is the request within the application's byte and resource limits? Second, does the file plausibly match an allowed format? Third, can a maintained parser open it within bounded resource limits? Fourth, where will the content live, and when will it be deleted? Separating these questions makes the pipeline easier to test and prevents a successful extension check from being mistaken for complete validation.</p>
+<p>Separate size limits, format validation, parser safety, and retention into independently testable controls. This prevents a successful extension check from being mistaken for complete validation.</p>
 
 <h4 class="mt-4">Why the original filename must not become a path</h4>
 <p>A filename is display metadata supplied by the client. It may contain directory separators, traversal-like segments, reserved names, unusual Unicode, or simply collide with another user's upload. Joining it to a storage directory allows the name to influence the destination. Even if a particular operating system normalizes the path in a way that appears harmless during a manual test, relying on that behaviour creates a fragile security boundary. Directory uploads make the issue even clearer: Streamlit can expose a relative path in the name field, not just a single basename.</p>
@@ -53,10 +53,11 @@
 
 <h4 class="mt-4">Validate size, declared type, and actual content</h4>
 <p>Begin with a strict allowlist. For this example, the only accepted suffixes are <code>.pdf</code> and <code>.docx</code>. Enforce a maximum byte size before parsing. The browser-provided MIME type can be checked for obvious mismatches, but it should not be trusted as the deciding signal. Next, perform format-specific checks: a PDF normally begins with the PDF signature, while a DOCX file is a ZIP-based Office Open XML package that should contain the expected document members. These checks reject many accidental mismatches, but they do not prove that a document is benign.</p>
-<p>Content signatures are only one layer. A crafted PDF may contain active features or exploit a parser vulnerability despite having a valid header. A DOCX file is a ZIP container and can contain many entries or highly compressed data that expands substantially when read. A robust service should cap the number of archive entries and total uncompressed size before parsing, use current parser versions, and consider a separate process with operating-system resource limits for high-risk or high-volume workloads. The OWASP File Upload Cheat Sheet recommends layered validation, including allowlisted types, content checks, safe filenames, and storage controls.</p>
-<p>The following example keeps the upload in memory. It checks the size and extension, validates a PDF signature or the essential DOCX package members, and then hands a fresh byte stream to the relevant parser. The code assumes Python 3.10 or later, Streamlit, PyMuPDF, and python-docx. The project case study does not pin dependency versions in a manifest, so this is a hardening pattern rather than a claim about the exact versions installed in that repository.</p>
+<p>Content signatures are only one layer. A crafted PDF may contain active features or exploit a parser vulnerability despite having a valid header. A DOCX file is a ZIP container: its central directory can describe thousands of members, oversized individual entries, duplicate paths, or highly compressed data that expands substantially when consumed. Python's <code>zipfile</code> security notes specifically warn that malicious ZIP files can exhaust disk resources. Before a document parser reads the package, inspect its metadata and enforce a budget for entry count, per-member size, aggregate uncompressed size, and compression ratio. Also reject path-like names and link entries that have no place in a normal DOCX package. These checks are still preflight controls, not proof that the XML or document is benign.</p>
+<p>The following example keeps the upload in memory. It checks the size and extension, validates a PDF signature, and applies a bounded DOCX ZIP-container preflight before handing a fresh byte stream to the parser. The code assumes Python 3.10 or later, Streamlit, PyMuPDF, and python-docx. The project case study does not pin dependency versions in a manifest, so this is a hardening pattern rather than a claim about the exact versions installed in that repository.</p>
 <pre><code class="language-python">from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import stat
 from zipfile import BadZipFile, ZipFile
 
 import fitz
@@ -64,7 +65,66 @@ import streamlit as st
 from docx import Document
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_DOCX_ENTRIES = 1_000
+MAX_DOCX_MEMBER_BYTES = 20 * 1024 * 1024
 MAX_DOCX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024
+MAX_DOCX_COMPRESSION_RATIO = 200
+
+def validate_docx_container(data: bytes) -> None:
+    try:
+        with ZipFile(BytesIO(data)) as archive:
+            entries = archive.infolist()
+    except BadZipFile as exc:
+        raise ValueError("The DOCX package is invalid.") from exc
+
+    if len(entries) > MAX_DOCX_ENTRIES:
+        raise ValueError("The DOCX contains too many archive entries.")
+
+    names: set[str] = set()
+    total_size = 0
+    for entry in entries:
+        raw_name = entry.filename
+        member_path = PurePosixPath(raw_name)
+        if (
+            not raw_name
+            or "\\" in raw_name
+            or not member_path.parts
+            or member_path.is_absolute()
+            or ".." in member_path.parts
+            or (
+                member_path.parts
+                and len(member_path.parts[0]) >= 2
+                and member_path.parts[0][0].isalpha()
+                and member_path.parts[0][1] == ":"
+            )
+            or len(raw_name) > 240
+        ):
+            raise ValueError("The DOCX contains an unsafe member path.")
+
+        normalized_name = member_path.as_posix().casefold()
+        if normalized_name in names:
+            raise ValueError("The DOCX contains duplicate member names.")
+        names.add(normalized_name)
+
+        if stat.S_ISLNK(entry.external_attr >> 16):
+            raise ValueError("The DOCX contains a symbolic-link entry.")
+        if entry.flag_bits & 0x1:
+            raise ValueError("Encrypted DOCX entries are not supported.")
+        if entry.file_size > MAX_DOCX_MEMBER_BYTES:
+            raise ValueError("A DOCX member exceeds the size limit.")
+
+        total_size += entry.file_size
+        if total_size > MAX_DOCX_UNCOMPRESSED_BYTES:
+            raise ValueError("The DOCX expands beyond the processing limit.")
+        if entry.file_size and (
+            entry.compress_size == 0
+            or entry.file_size / entry.compress_size > MAX_DOCX_COMPRESSION_RATIO
+        ):
+            raise ValueError("A DOCX member has an excessive compression ratio.")
+
+    required = {"[content_types].xml", "word/document.xml"}
+    if not required.issubset(names):
+        raise ValueError("The DOCX package is missing document parts.")
 
 def validate_upload(uploaded_file) -> tuple[str, bytes]:
     suffix = Path(uploaded_file.name).suffix.lower()
@@ -79,18 +139,7 @@ def validate_upload(uploaded_file) -> tuple[str, bytes]:
         if not data.startswith(b"%PDF-"):
             raise ValueError("The file does not have a PDF signature.")
     else:
-        try:
-            with ZipFile(BytesIO(data)) as archive:
-                names = set(archive.namelist())
-                total_size = sum(item.file_size for item in archive.infolist())
-        except BadZipFile as exc:
-            raise ValueError("The DOCX package is invalid.") from exc
-
-        required = {"[Content_Types].xml", "word/document.xml"}
-        if not required.issubset(names):
-            raise ValueError("The DOCX package is missing document parts.")
-        if total_size > MAX_DOCX_UNCOMPRESSED_BYTES:
-            raise ValueError("The DOCX expands beyond the processing limit.")
+        validate_docx_container(data)
 
     return suffix, data
 
@@ -124,7 +173,8 @@ if uploaded is not None:
         st.text_area("Extracted text", text, height=240)
     except ValueError as exc:
         st.error(str(exc))</code></pre>
-<p>The example deliberately does not use <code>uploaded_file.name</code> as a destination. It uses the suffix only to select an expected parser, then checks the bytes and package structure. The DOCX size check is performed on the uncompressed entries, which helps detect a basic archive expansion problem. A production implementation should additionally cap archive entry count and compression ratios, reject unexpected embedded content according to its document policy, and run parsers with CPU, memory, and wall-clock limits. A signature check cannot replace parser hardening.</p>
+<p>The example deliberately does not use <code>uploaded_file.name</code> as a destination. It uses the suffix only to select an expected parser, then checks the bytes and package structure. For DOCX, the preflight bounds the central-directory entry count, each member's declared size, aggregate expansion, and compression ratio. It rejects duplicate names after case-folding, traversal or drive-like paths, encrypted entries, and symbolic links. The limits are illustrative policy values: tune them to legitimate document sizes and reject rather than silently skip members. The preflight does not decompress every member or verify every CRC, and it cannot detect parser vulnerabilities or malicious XML. The parser still needs current dependencies, bounded execution, and a narrow process environment.</p>
+<p>Interpreter security releases are another layer, not a substitute for these application checks. Python 3.15.3, released on 8 December 2026, removes the current-directory import path from the <code>gzip</code>, <code>tarfile</code>, and <code>zipfile</code> command-line tools, and hardens <code>tarfile</code> filters against Windows drive-relative extraction paths. Those fixes address runtime and extraction boundaries; they do not establish that a particular uploaded DOCX is small, well-formed, or appropriate for your application.</p>
 <p>There is also an important distinction between a user-facing validation error and an unexpected parser failure. The application should show a concise message to the user, while logging a safe error category and correlation identifier for operators. It should not log the full document text, raw bytes, or a traceback containing sensitive input. The example converts parser failures into a validation error at the narrow parsing boundary. A production implementation should replace that broad parser catch with the documented exception classes for its pinned library versions, while allowing unrelated programming defects to reach error monitoring without exposing document contents.</p>
 
 <h4 class="mt-4">Bound the parser, not just the upload</h4>
@@ -164,6 +214,8 @@ if uploaded is not None:
 <li><a href="https://docs.streamlit.io/knowledge-base/using-streamlit/where-file-uploader-store-when-deleted" target="_blank" rel="noopener noreferrer">Streamlit knowledge base: where uploaded files are stored and when they are deleted</a></li>
 <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html" target="_blank" rel="noopener noreferrer">OWASP File Upload Cheat Sheet</a></li>
 <li><a href="https://docs.python.org/3/library/tempfile.html" target="_blank" rel="noopener noreferrer">Python documentation: tempfile</a></li>
+<li><a href="https://docs.python.org/3.15/library/zipfile.html" target="_blank" rel="noopener noreferrer">Python 3.15.3 documentation: zipfile and archive security considerations</a></li>
+<li><a href="https://docs.python.org/3.15/whatsnew/changelog.html" target="_blank" rel="noopener noreferrer">Python 3.15.3 changelog (released 8 December 2026)</a></li>
 <li><a href="https://pymupdf.readthedocs.io/en/latest/document.html" target="_blank" rel="noopener noreferrer">PyMuPDF documentation: Document and file handling</a></li>
 <li><a href="https://python-docx.readthedocs.io/en/latest/user/documents.html" target="_blank" rel="noopener noreferrer">python-docx documentation: working with documents</a></li>
 <li><a href="https://github.com/Pulkit12dhingra/LLM-Powered-Contract-Analysis/blob/d4f96fb68e4747b3bf38db5da9d262bb08d72313/app.py" target="_blank" rel="noopener noreferrer">Case-study source: Streamlit upload flow at the reviewed commit</a></li>
