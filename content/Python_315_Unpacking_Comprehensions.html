@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_315_Unpacking_Comprehensions.html" />
+  <meta name="description" content="Learn how Python 3.15 PEP 798 adds iterable and mapping unpacking to comprehensions, with practical flattening, set-union, dictionary-merge and generator patterns." />
+  <title>Python 3.15 Unpacking in Comprehensions: Flatten Iterables and Merge Mappings with PEP 798 | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+  <meta property="og:title" content="Python 3.15 Unpacking in Comprehensions: Flatten Iterables and Merge Mappings with PEP 798" />
+  <meta property="og:description" content="A practical guide to PEP 798: flatten iterables, union sets, merge dictionaries and stream values with Python 3.15 comprehensions." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_315_Unpacking_Comprehensions.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python 3.15 Unpacking in Comprehensions: Flatten Iterables and Merge Mappings with PEP 798" />
+  <meta name="twitter:description" content="A practical guide to PEP 798: flatten iterables, union sets, merge dictionaries and stream values with Python 3.15 comprehensions." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <a href="../index.html" class="btn btn-outline-secondary btn-sm mb-3">← Back to Blog</a>
+  <h2 class="fw-bold mb-3">Python 3.15 Unpacking in Comprehensions: Flatten Iterables and Merge Mappings with PEP 798</h2>
+
+  <p class="text-muted"><strong>Required prerequisites:</strong> Python 3.15 or newer, basic list/set/dictionary operations, and familiarity with ordinary comprehensions and iterable unpacking. No third-party packages are required. <strong>Optional further reading:</strong> <a href="Python_315_Frozendict.html">Python 3.15 frozendict and immutable mapping boundaries</a>.</p>
+
+  <p>Python has long supported unpacking a known number of iterables into a collection: <code>[*first, *second]</code> and <code>{**defaults, **overrides}</code> are familiar examples. The awkward case is when the number of source collections is determined at runtime. Before Python 3.15, developers usually wrote an explicit loop, a nested comprehension, or an <code>itertools.chain</code> expression. PEP 798 closes that gap by allowing unpacking at the start of a comprehension expression.</p>
+  <p>The change is small in syntax but useful in everyday data transformation. A list comprehension can extend its result with every item from each produced iterable; a set comprehension can union the produced iterables; a dictionary comprehension can merge mappings; and a generator expression can yield values from each inner iterable. The key is to understand that the starred expression contributes zero or more values, rather than one value per outer iteration.</p>
+
+  <h4 class="mt-4">1. The problem: one output item or many?</h4>
+  <p>An ordinary comprehension maps each input item to one output item. For example, <code>[record.id for record in records]</code> appends one identifier for each record. But a transformation often returns a collection: a page fetch returns several rows, a role contributes several permissions, or a configuration layer contributes multiple keys. The desired operation is not append; it is extend.</p>
+  <p>Consider a list of pages returned by an API. The older nested-comprehension form is <code>[row for page in pages for row in page]</code>. It is correct, but the order of the two <code>for</code> clauses is easy to reverse, and the expression does not visually emphasize that each page is unpacked. The explicit loop is clearer for some readers, but needs a mutable accumulator. PEP 798 gives the operation a direct spelling: <code>[*page for page in pages]</code>.</p>
+  <p>This syntax does not recursively flatten arbitrary nested structures. It unpacks exactly one level: each outer iteration produces an iterable, and that iterable's elements are added to the result. If an element is itself a list, it remains a list. Recursive flattening still needs an explicit recursive algorithm or a suitable traversal.</p>
+
+  <h4 class="mt-4">2. The four forms introduced by PEP 798</h4>
+  <p>The feature applies to list comprehensions, set comprehensions, dictionary comprehensions and generator expressions. The leading marker determines how the result of the expression is consumed:</p>
+  <ul>
+    <li><code>[*items for source in sources]</code> concatenates the iterables into a new list.</li>
+    <li><code>{*items for source in sources}</code> unions their elements into a new set.</li>
+    <li><code>{**mapping for source in sources}</code> merges mappings into a new dictionary.</li>
+    <li><code>(*items for source in sources)</code> creates a generator that yields from each produced iterable.</li>
+  </ul>
+  <p>The syntax is available in Python 3.15. Earlier versions reject these forms with <code>SyntaxError</code>; they do not silently fall back to the older interpretation. If a library supports Python 3.14 and 3.15, keep the new syntax out of modules imported by 3.14 unless the code is isolated behind a version-specific distribution or source-generation strategy. A runtime <code>if</code> statement cannot protect syntax that an older interpreter cannot parse.</p>
+
+  <h4 class="mt-4">3. Flattening batches into a list</h4>
+  <p>List unpacking is useful when an outer sequence contains batches and the caller needs one concrete result. Imagine a small ingestion task that receives rows grouped by file. Empty files should contribute no rows, while the order within each file and the order of the files must be preserved. The following example is a complete, dependency-free Python 3.15 program using synthetic records.</p>
+  <pre><code class="language-python">from collections.abc import Iterable
+
+def flatten_batches(batches: Iterable[Iterable[str]]) -> list[str]:
+    return [*batch for batch in batches]
+
+files = [
+    ["row-a", "row-b"],
+    [],
+    ["row-c"],
+]
+
+rows = flatten_batches(files)
+assert rows == ["row-a", "row-b", "row-c"]
+print(rows)</code></pre>
+  <p>For each value bound to <code>batch</code>, the starred expression iterates over that batch and contributes its elements to the new list. An empty batch contributes nothing. The result is still eager: the comprehension consumes the outer iterable and every inner iterable before returning. It is therefore appropriate when the combined list is the desired data structure and its size is manageable.</p>
+  <p>The equivalent loop is <code>result = []</code> followed by <code>result.extend(batch)</code> for each batch. That form remains useful when the loop also needs logging, validation, exception recovery, or a conditional decision for each batch. PEP 798 is an expressive alternative, not a reason to compress a multi-step workflow into one line.</p>
+
+  <h4 class="mt-4">4. Building a set union from many sources</h4>
+  <p>Set unpacking follows the same pattern, but the destination is a set. Each inner iterable contributes its elements, and normal set semantics remove duplicates. This fits tasks such as combining feature flags enabled by several roles or collecting unique labels from multiple records.</p>
+  <pre><code class="language-python">from collections.abc import Iterable
+
+def effective_permissions(
+    role_permissions: Iterable[Iterable[str]],
+) -> set[str]:
+    return {*permissions for permissions in role_permissions}
+
+roles = [
+    ["reports:read", "projects:read"],
+    ["projects:read", "projects:write"],
+    [],
+]
+
+permissions = effective_permissions(roles)
+assert permissions == {
+    "reports:read",
+    "projects:read",
+    "projects:write",
+}</code></pre>
+  <p>Unlike the list form, this result does not preserve a meaningful insertion order as part of the set's contract. Do not use it when duplicates or source order carry meaning. Also remember that set elements must be hashable. If an inner iterable yields dictionaries or lists, the set operation raises <code>TypeError</code>; transform those values into stable hashable keys first, or use a list when duplicates are meaningful.</p>
+
+  <h4 class="mt-4">5. Merging a sequence of dictionaries</h4>
+  <p>Dictionary unpacking is especially useful for layered configuration. A system may combine defaults, environment settings and user overrides. The result should be a new dictionary, with later layers taking precedence over earlier ones. PEP 798 allows the mapping sequence itself to be dynamic, rather than spelling out a fixed number of <code>**</code> operands.</p>
+  <pre><code class="language-python">from collections.abc import Iterable, Mapping
+
+def merge_layers(
+    layers: Iterable[Mapping[str, object]],
+) -> dict[str, object]:
+    return {**layer for layer in layers}
+
+configuration = merge_layers([
+    {"theme": "light", "page_size": 20, "debug": False},
+    {"page_size": 50},
+    {"debug": True},
+])
+
+assert configuration == {
+    "theme": "light",
+    "page_size": 50,
+    "debug": True,
+}</code></pre>
+  <p>The merge order is the iteration order of <code>layers</code>. When a key appears more than once, the last value wins, matching ordinary dictionary display unpacking and repeated <code>dict.update()</code> calls. This makes the precedence rule easy to read, but it also means that source order is policy. If configuration precedence must be deterministic, use an ordered sequence and document which layer is authoritative.</p>
+  <p>Do not confuse a mapping merge with a recursive or deep merge. If two layers both contain a key such as <code>database</code>, the later value replaces the earlier value as a whole. Nested dictionaries are not merged automatically. A deep merge requires an explicit policy for lists, scalar conflicts, null values and nested types. Likewise, this expression does not validate whether a configuration value is allowed; validation should happen after merging and before the configuration is used.</p>
+
+  <h4 class="mt-4">6. Keep large pipelines lazy with a generator expression</h4>
+  <p>List comprehensions allocate the complete output list. That is convenient for small and medium collections, but can be wasteful when a caller only needs to process values once. The generator form produces values on demand and can be passed to an iterator consumer without constructing an intermediate flattened list.</p>
+  <pre><code class="language-python">from collections.abc import Iterable, Iterator
+
+def flattened_stream(
+    batches: Iterable[Iterable[int]],
+) -> Iterator[int]:
+    return (*batch for batch in batches)
+
+def total_positive_values(batches: Iterable[Iterable[int]]) -> int:
+    return sum(value for value in flattened_stream(batches) if value > 0)
+
+sample = [[3, -1], [], [4, 0, 2]]
+assert list(flattened_stream(sample)) == [3, -1, 4, 0, 2]
+assert total_positive_values(sample) == 9</code></pre>
+  <p>The outer iterable expression is evaluated when the generator expression is created; the starred inner expression is evaluated as the generator advances. Each inner iterable is consumed when its outer item is reached. This is a one-pass pipeline: if the caller needs to traverse the result twice, materialize it once or create a fresh generator from a repeatable source. A generator backed by a network response or file handle may also need explicit resource management outside the comprehension.</p>
+  <p>Use the generator form when the next stage is an iterator consumer such as <code>sum</code>, <code>any</code>, <code>all</code>, a streaming writer or a loop. Use a list when random access, repeated traversal, sorting or a stable snapshot is required. Laziness changes when work happens; it does not make the work disappear, and exceptions from an inner iterable may surface later during iteration.</p>
+
+  <h4 class="mt-4">7. How this relates to existing alternatives</h4>
+  <p>PEP 798 does not make nested comprehensions, explicit loops or <code>itertools</code> obsolete. It gives developers another way to express a common operation. Choose the form that makes the data flow and control flow easiest to understand:</p>
+  <ul>
+    <li><strong>PEP 798:</strong> concise when every outer item produces an iterable or mapping and the operation is simply concatenation, union or merge.</li>
+    <li><strong>Nested comprehension:</strong> useful when the inner value needs a transformation or filter, such as <code>[clean(row) for page in pages for row in page if valid(row)]</code>.</li>
+    <li><strong><code>itertools.chain.from_iterable</code>:</strong> explicit and widely understood for iterator-based flattening, especially in code that must support Python versions before 3.15.</li>
+    <li><strong>Explicit loops:</strong> best when each batch needs validation, metrics, error handling, early exit or multiple side effects.</li>
+  </ul>
+  <p>A comprehension should describe a transformation, not conceal a workflow. If the expression becomes difficult to scan, name an intermediate function or use a loop. The most compact spelling is not automatically the clearest design.</p>
+
+  <h4 class="mt-4">8. Edge cases and failure modes</h4>
+  <p>The starred expression must produce an iterable for list, set and generator forms. A scalar integer, <code>None</code> or another non-iterable value raises <code>TypeError</code>. Strings are iterable too, which can be surprising: unpacking <code>"cat"</code> contributes three characters, not one string. A dictionary is iterable over its keys, so <code>[*mapping for mapping in mappings]</code> collects keys; it does not collect key/value pairs. For mappings, use the dictionary form or explicitly iterate over <code>.items()</code>.</p>
+  <p>Dictionary unpacking expects a mapping-compatible object. Duplicate keys are resolved by the last mapping in iteration order, so untrusted or user-controlled layers should not be allowed to override security-sensitive settings without an explicit allowlist. Set unpacking can fail when yielded values are unhashable. All forms can propagate exceptions raised by an inner iterable, and a generator delays those exceptions until consumption.</p>
+  <p>The grammar also keeps unpacking at the top level of the comprehension expression. It does not turn <code>*</code> into a general unary operator that can be placed arbitrarily inside a conditional expression. When an expression needs branching or type checks, calculate a suitable iterable in a helper function or use a regular loop rather than relying on a conditional-starred expression.</p>
+
+  <h4 class="mt-4">Asynchronous sources follow the same idea</h4>
+  <p>PEP 798 also applies to asynchronous comprehensions. If an asynchronous iterator yields batches, the <code>async for</code> clause obtains each batch and the starred expression contributes its contents to the result. This can remove a second nested loop from a small asynchronous aggregation step:</p>
+  <pre><code class="language-python">from collections.abc import AsyncIterable
+
+async def collect_pages(pages: AsyncIterable[list[str]]) -> list[str]:
+    return [*page async for page in pages]</code></pre>
+  <p>The function still builds a complete list, so it is not a streaming substitute for an async generator. Each batch is awaited from the outer asynchronous source, then iterated synchronously as an ordinary iterable. If each batch itself needs asynchronous iteration, use an explicit nested asynchronous loop; the starred expression does not await or recursively consume an async iterable. As with the synchronous form, keep the loop visible when per-page retries, cancellation handling, progress reporting or resource cleanup are part of the operation. This distinction matters in API clients and data pipelines: concise collection syntax should not hide the points where cancellation and backpressure need to be handled.</p>
+
+  <h4 class="mt-4">9. Testing and toolchain compatibility</h4>
+  <p>Tests should verify more than the happy path. For list and generator forms, include empty batches, one-shot iterators and ordering. For sets, include duplicates and a deliberately unhashable value to verify the expected failure. For mappings, test duplicate keys, empty mappings, and the precedence of later layers. For generator expressions, assert that the outer source is not fully consumed at construction time and that inner iterables are consumed only as iteration advances.</p>
+  <p>Because the syntax is new, run the actual examples with Python 3.15 or newer. Older interpreters cannot parse the source, even if the new expression is inside a function that is never called. Update the project's minimum Python version or isolate the feature in a module that is only distributed to compatible runtimes. Check that the formatter, linter, type checker, syntax highlighter and documentation parser understand Python 3.15 grammar before enabling the syntax in a shared codebase. A tool that uses an older parser may fail before it can report an ordinary lint issue.</p>
+  <p>For compatibility tests, keep an equivalent loop-based implementation when the project supports older Python releases. Test both implementations against the same fixtures and compare outputs. This does not validate the new grammar, but it can establish that the business transformation is unchanged. The PEP's reference implementation and the official Python 3.15 language reference are the sources of truth for syntax and semantics.</p>
+
+  <h4 class="mt-4">10. Practical selection guide</h4>
+  <p>Use list unpacking when you need an eager ordered collection. Use set unpacking when uniqueness is the requirement and element hashability is guaranteed. Use dictionary unpacking when merging mapping layers with an explicit last-wins precedence rule. Use generator unpacking when downstream consumers can process values once and you want to avoid allocating the combined container. If the inner expression requires complex branching, resource management or per-batch recovery, keep the loop visible.</p>
+  <p>PEP 798 is valuable because it makes the cardinality of a comprehension result explicit: one outer item can contribute many output items. It also aligns comprehension syntax with the unpacking already used in collection displays. That consistency can make flattening and merging code easier to scan, provided the reader knows which collection semantics apply.</p>
+
+  <h4 class="mt-4">Key takeaways</h4>
+  <ul>
+    <li>Python 3.15 adds <code>*</code> and <code>**</code> unpacking to list, set, dictionary and generator comprehensions through PEP 798.</li>
+    <li>List and generator forms concatenate inner iterables; set form unions values; dictionary form merges mappings with later keys winning.</li>
+    <li>Unpacking is one level deep, and each inner result must satisfy the destination's iterable, hashability or mapping requirements.</li>
+    <li>Generator unpacking is lazy; list, set and dictionary comprehensions materialize their result.</li>
+    <li>Keep loops and established alternatives when they communicate validation, compatibility or control flow more clearly.</li>
+  </ul>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://peps.python.org/pep-0798/" target="_blank" rel="noopener noreferrer">PEP 798 — Unpacking in Comprehensions</a></li>
+    <li><a href="https://docs.python.org/3.15/reference/expressions.html#unpacking-in-comprehensions" target="_blank" rel="noopener noreferrer">Python 3.15 Language Reference — Unpacking in Comprehensions</a></li>
+    <li><a href="https://docs.python.org/3.15/tutorial/datastructures.html" target="_blank" rel="noopener noreferrer">Python 3.15 Tutorial — Data Structures</a></li>
+    <li><a href="https://docs.python.org/3.15/whatsnew/3.15.html" target="_blank" rel="noopener noreferrer">What’s New in Python 3.15</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
