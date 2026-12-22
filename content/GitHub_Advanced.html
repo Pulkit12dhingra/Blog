@@ -132,26 +132,18 @@
 
   <h4 class="mt-4">Setting Up .gitignore</h4>
   
-  <p>
-    A <code>.gitignore</code> file is one of the most important files in your repository. It tells Git which files and directories to completely ignore  as if they don't exist. This is crucial for keeping your repository clean, secure, and focused on what matters: your source code.
-  </p>
-
-  <p>
-    <strong>How .gitignore works:</strong> Git reads the <code>.gitignore</code> file line by line, treating each line as a pattern. Files matching these patterns won't show up in <code>git status</code>, can't be accidentally staged with <code>git add .</code>, and will never be committed. It's like an invisibility cloak for files you don't want tracked.
-  </p>
+  <p>A <code>.gitignore</code> file tells Git which untracked files and directories to leave out of version control. It keeps generated artifacts, local settings, and sensitive files from being staged accidentally.</p>
+  <p>Git evaluates ignore patterns when reporting untracked files. A matching rule does not remove a file that is already tracked, and it is not a substitute for secret management or repository access controls.</p>
 
   <div class="alert alert-danger mt-3" role="alert">
-    <strong>Critical security note:</strong> Once a file is committed to Git, it remains in history forever (even if you delete it later). Always set up <code>.gitignore</code> BEFORE committing sensitive files like <code>.env</code>, API keys, or credentials. If you accidentally commit secrets, you must consider them compromised and rotate them immediately.
+    <strong>Critical security note:</strong> Deleting a committed file does not remove it from earlier Git commits, clones, or forks. Set up <code>.gitignore</code> before staging local files, but do not treat it as a secret scanner. If a credential is committed or otherwise exposed, revoke or rotate it promptly and investigate where it may have propagated.
   </div>
 
   <h5 class="mt-3">Why You Need .gitignore</h5>
   <ul>
-    <li><strong>Security:</strong> Keep API keys, credentials, database passwords, and secrets out of version control  this is your first line of defense against credential leaks</li>
-    <li><strong>Cleanliness:</strong> Exclude build outputs (<code>dist/</code>, <code>build/</code>), dependencies (<code>node_modules/</code>, <code>venv/</code>), and temporary files that clutter your repository</li>
-    <li><strong>Performance:</strong> Smaller repos clone faster, sync quicker, and use less storage  nobody wants to download 500MB of <code>node_modules</code></li>
-    <li><strong>Relevance:</strong> Only track source code and configuration, not generated files that can be rebuilt from source</li>
-    <li><strong>Collaboration:</strong> Prevent merge conflicts from IDE settings or OS-specific files that differ between team members</li>
-    <li><strong>Professional hygiene:</strong> A well-configured <code>.gitignore</code> signals that you understand best practices</li>
+    <li><strong>Keep the repository focused:</strong> Exclude build outputs, virtual environments, dependency folders, logs, and machine-specific files.</li>
+    <li><strong>Reduce accidental exposure:</strong> Ignore local environment files, while keeping real credentials in an approved secret store.</li>
+    <li><strong>Improve collaboration:</strong> Share project ignore rules so contributors avoid committing generated or personal editor files.</li>
   </ul>
 
   <h5 class="mt-3">Creating a .gitignore File</h5>
@@ -271,51 +263,11 @@ echo ".vscode/" >> ~/.gitignore_global
 echo ".idea/" >> ~/.gitignore_global</code></pre>
 
   <h5 class="mt-3">Pro Tips</h5>
-  <ul>
-    <li>Use <a href="https://www.toptal.com/developers/gitignore" target="_blank" rel="noopener noreferrer">gitignore.io</a> to generate comprehensive templates for any language/framework combination</li>
-    <li>Always add <code>.env</code> and <code>.env.local</code> files to <code>.gitignore</code>  these commonly contain secrets</li>
-    <li>Commit <code>.gitignore</code> to your repository so the entire team benefits from the same rules</li>
-    <li>Review <code>git status</code> before committing to catch files that should be ignored but aren't</li>
-    <li>Use <code>git check-ignore -v filename</code> to debug why a file is being ignored</li>
-    <li>Remember: <code>.gitignore</code> only affects untracked files  it won't hide files already committed</li>
-  </ul>
+  <p>Commit the ignore rules so the whole team shares them, check <code>git status</code> before staging, and use <code>git check-ignore -v filename</code> to explain a matching rule. Remember that <code>.gitignore</code> does not untrack files already committed; remove those from the index separately. A generator such as <a href="https://www.toptal.com/developers/gitignore" target="_blank" rel="noopener noreferrer">gitignore.io</a> can provide a starting template, but review it for your project.</p>
 
   <h4 class="mt-5">Pre-Commit Hooks with .pre-commit-config.yaml</h4>
 
-  <p>
-    <strong>Pre-commit hooks</strong> are automated scripts that run before each commit is finalized. Think of them as gatekeepers that inspect your code and say "not so fast!" if something is wrong. They catch issues early  formatting errors, linting violations, security problems, trailing whitespace, large files  before code enters your repository.
-  </p>
-
-  <p>
-    <strong>How pre-commit hooks work:</strong> When you run <code>git commit</code>, Git pauses and executes the hooks you've configured. If any hook fails (returns a non-zero exit code), the commit is blocked. You fix the issues, stage the changes, and try committing again. Many hooks can even auto-fix problems for you (like formatting), so you just need to review and re-commit.
-  </p>
-
-  <div class="alert alert-success mt-3" role="alert">
-    <strong>The pre-commit framework:</strong> While you can write custom Git hooks manually in <code>.git/hooks/</code>, the <strong>pre-commit</strong> Python framework makes it incredibly easy to use and share hooks. It's language-agnostic despite being written in Python  you can use it for JavaScript, Go, Rust, or any language.
-  </div>
-
-  <h5 class="mt-3">Why Use Pre-Commit Hooks?</h5>
-  <ul>
-    <li><strong>Consistency:</strong> Enforce code style across the team automatically  no more style debates in code reviews</li>
-    <li><strong>Quality:</strong> Catch bugs, security issues, and bad practices early before they reach production or even code review</li>
-    <li><strong>Efficiency:</strong> Prevent broken code from entering CI/CD pipelines, saving build minutes and reducing feedback time</li>
-    <li><strong>Automation:</strong> No more "oops, forgot to run the linter" excuses  it happens automatically every time</li>
-    <li><strong>Local feedback:</strong> Get instant feedback on your machine rather than waiting for CI to fail</li>
-    <li><strong>Education:</strong> New team members learn coding standards automatically through immediate feedback</li>
-    <li><strong>Cost savings:</strong> Catching issues locally is free; running CI pipelines costs money/time</li>
-  </ul>
-
-  <h5 class="mt-3">Common Use Cases</h5>
-  <p>Pre-commit hooks are perfect for:</p>
-  <ul>
-    <li><strong>Code formatting:</strong> Auto-format with Black, Prettier, Ruff, or go fmt</li>
-    <li><strong>Linting:</strong> Catch syntax errors, unused imports, and code smells</li>
-    <li><strong>Security scanning:</strong> Detect hardcoded secrets, private keys, or vulnerable dependencies</li>
-    <li><strong>File validation:</strong> Ensure YAML/JSON files are valid, check file sizes, verify encoding</li>
-    <li><strong>Import sorting:</strong> Keep imports organized with isort or similar tools</li>
-    <li><strong>Type checking:</strong> Run mypy, TypeScript compiler, or other type checkers</li>
-    <li><strong>Test execution:</strong> Run fast unit tests before committing</li>
-  </ul>
+  <p>Pre-commit hooks run local checks before a commit is created. The Python <code>pre-commit</code> framework makes hooks shareable across a team and supports tools for many languages. Use it for quick formatting, linting, file validation, and secret-pattern checks; keep comprehensive tests and security analysis in CI because local hooks can be skipped.</p>
 
   <h5 class="mt-3">Installing Pre-Commit</h5>
   <pre><code class="language-python"># Install pre-commit (Python required)
@@ -577,36 +529,75 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pytest</code></pre>
 
-  <p><strong>Deploy to GitHub Pages:</strong></p>
-  <pre><code class="language-python">name: Deploy
+  <p><strong>Deploy to GitHub Pages with the maintained Pages deployment actions:</strong></p>
+  <p>
+    For a custom build, select <em>GitHub Actions</em> as the Pages publishing source and use the official Pages artifact/deployment flow. The build job uploads the generated site; the deploy job receives only the Pages and deployment permissions it needs. This example assumes <code>npm run build</code> creates a static site in <code>dist/</code> and runs on the default branch.
+  </p>
+  <pre><code class="language-yaml">name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: npm run build
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist</code></pre>
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./dist
 
-  <h5 class="mt-3">Using Secrets</h5>
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4</code></pre>
   <p>
-    Never hardcode sensitive information in workflows! GitHub provides encrypted secret storage accessible only during workflow execution. Secrets are masked in logs and never exposed.
+    The versions above illustrate the official action interfaces; check the action release pages before adopting them and pin third-party actions to verified full commit SHAs in security-sensitive workflows. For a plain static site that needs no custom build, branch publishing is also supported. GitHub Pages still creates a deployment workflow run, and a rerun of a branch-publishing workflow deploys the latest source-branch commit rather than the historical commit from the original run.
   </p>
-  <pre><code class="language-python"># In your workflow
-env:
-  API_KEY: ${{ secrets.API_KEY }}
 
-# Add secrets in GitHub:
-# Repo Settings → Secrets and variables → Actions → New repository secret</code></pre>
+  <h5 class="mt-3">Using Secrets Safely</h5>
+  <p>
+    Store credentials in repository, environment, or organization Actions secrets and pass them only to the step that needs them. Do not put secrets in source files, command-line arguments, generated artifacts, or debug output. GitHub attempts to redact exact secret values in runner logs, but automatic redaction is not guaranteed: transformed, encoded, structured, or derived values may not match the registered value. Treat log masking as a safeguard, not a security boundary.
+  </p>
+  <p>
+    Set the <code>GITHUB_TOKEN</code> permissions explicitly and grant the smallest scope required. For example, a test-only workflow can use <code>permissions: contents: read</code>; a Pages deployment needs the narrowly scoped <code>pages: write</code> and <code>id-token: write</code> permissions shown above. Do not give every job write access just because one deployment step needs it. Fork pull requests and Dependabot events have additional secret restrictions, so design CI to run safely without privileged credentials.
+  </p>
+  <pre><code class="language-yaml"># Pass a stored secret only to the step that needs it.
+- name: Call the example service
+  env:
+    SERVICE_TOKEN: ${{ secrets.SERVICE_TOKEN }}
+  run: python scripts/call_service.py
+
+# For a sensitive value generated at runtime, register it for masking
+# before any command can print it:
+# echo "::add-mask::$GENERATED_VALUE"</code></pre>
+  <p>
+    If a credential appears in a log or other output, assume it may be exposed: revoke or rotate it, investigate the access path, and remove the affected log where possible. Do not rely on deleting the visible line or committing a later fix. Prefer short-lived OpenID Connect credentials for supported cloud providers instead of long-lived cloud keys.
+  </p>
 
   <h5 class="mt-3">Marketplace Actions</h5>
   <p>
@@ -728,15 +719,7 @@ git merge upstream/main
 git push origin main</code></pre>
 
   <h5 class="mt-3">Contribution Best Practices</h5>
-  <ul>
-    <li><strong>Read CONTRIBUTING.md:</strong> Every project has unique guidelines</li>
-    <li><strong>Start small:</strong> Documentation fixes and typos are great first PRs</li>
-    <li><strong>One PR = One feature/fix:</strong> Keep changes focused</li>
-    <li><strong>Write tests:</strong> Demonstrate your fix works</li>
-    <li><strong>Be patient and respectful:</strong> Maintainers are often volunteers</li>
-    <li><strong>Follow code style:</strong> Match existing patterns</li>
-    <li><strong>Sign commits if required:</strong> Some projects require <code>git commit -s</code></li>
-  </ul>
+  <p>Read the project's contribution guide, keep changes focused, add or update tests, and explain the problem and validation in the pull request. Be respectful in review discussions and follow the maintainers' requested workflow.</p>
 
   <h4 class="mt-5">Tags, Releases, and Packages</h4>
 
@@ -912,48 +895,20 @@ jobs:
 
   <h4 class="mt-5">Advanced Pro Tips</h4>
 
-  <p>These tips will take your GitHub workflow to the next level and help you work like a professional developer:</p>
-
+  <p>Adopt repository controls that match the team's size and risk. A small project may need only a protected default branch and a reliable test workflow; a larger project can add ownership and planning conventions.</p>
   <ul>
-    <li><strong>Use GitHub CLI (<code>gh</code>):</strong> The official GitHub command-line tool lets you create PRs, manage issues, view notifications, and trigger workflows without leaving your terminal. Install with <code>brew install gh</code> or <code>winget install GitHub.cli</code></li>
-    
-    <li><strong>Enable branch protection:</strong> In repo settings, protect your main branch by requiring PR reviews, passing CI checks, and preventing force pushes. This prevents accidental direct commits to production</li>
-    
-    <li><strong>Use CODEOWNERS:</strong> Create a <code>.github/CODEOWNERS</code> file to automatically request reviews from specific people based on which files changed. For example, assign frontend team for <code>*.js</code> files and backend team for <code>*.py</code> files</li>
-    
-    <li><strong>Leverage GitHub Projects:</strong> Organize issues and PRs with Kanban-style project boards. Track work visually and integrate with automation to move cards automatically as PRs are opened/merged</li>
-    
-    <li><strong>Set up Dependabot:</strong> Enable automatic dependency updates and security alerts in repo settings. Dependabot creates PRs when dependencies are outdated or have vulnerabilities, keeping your project secure with zero manual effort</li>
-    
-    <li><strong>Use GitHub Discussions:</strong> Enable Discussions for community Q&A, announcements, and general conversation separate from bug reports (Issues). Great for open source projects building a community</li>
-    
-    <li><strong>Add status badges:</strong> Embed badges in your README to show CI status, test coverage, version number, license, and download counts. These communicate project health at a glance: <code>![CI](https://github.com/user/repo/workflows/CI/badge.svg)</code></li>
-    
-    <li><strong>Use draft PRs:</strong> Mark PRs as drafts while still working on them. This signals "work in progress, don't review yet" and prevents accidental merges</li>
-    
-    <li><strong>Enable PR auto-merge:</strong> Set PRs to automatically merge once all checks pass and approvals are received. Saves time and reduces context switching</li>
-    
-    <li><strong>Squash commits on merge:</strong> Configure your repo to squash commits when merging PRs. This keeps main branch history clean with one commit per feature instead of dozens of "fix typo" commits</li>
-    
-    <li><strong>Use issue templates:</strong> Create templates in <code>.github/ISSUE_TEMPLATE/</code> to guide users in providing necessary information (bug reports need reproduction steps, feature requests need use cases)</li>
-    
-    <li><strong>Set up PR templates:</strong> Create <code>.github/pull_request_template.md</code> with a checklist: "Did you add tests? Update docs? Link related issue?" This ensures consistent, high-quality PRs</li>
+    <li><strong>Protect the default branch:</strong> Require pull requests and passing CI checks, prevent force pushes, and choose review requirements that the team can actually satisfy.</li>
+    <li><strong>Make ownership visible:</strong> Use <code>.github/CODEOWNERS</code>, issue templates, and pull-request templates to route reviews and collect reproducible reports.</li>
+    <li><strong>Manage dependencies deliberately:</strong> Enable Dependabot alerts and update pull requests, then review compatibility and test results before merging. Automated updates are not a substitute for validation.</li>
+    <li><strong>Improve collaboration:</strong> Use GitHub CLI for repeatable terminal workflows, Projects for work tracking, and Discussions for questions that are not actionable bug reports.</li>
+    <li><strong>Keep merges understandable:</strong> Use draft pull requests while work is incomplete and squash commits when that matches the project's history policy. Enable auto-merge only when required checks and review rules are trustworthy.</li>
   </ul>
-
   <div class="alert alert-info mt-4" role="alert">
-    <strong>Continuous improvement:</strong> These tools and practices evolved from years of software engineering experience. Don't try to implement everything at once  gradually adopt what makes sense for your workflow and team size.
+    <strong>Continuous improvement:</strong> Introduce one useful control at a time, document why it exists, and revisit it as the project and team change.
   </div>
 
   <h4 class="mt-5">Recap</h4>
-  <p>You've now learned advanced Git and GitHub techniques:</p>
-  <ul>
-    <li> Configuring <code>.gitignore</code> to exclude unwanted files</li>
-    <li> Setting up pre-commit hooks for automated quality checks</li>
-    <li> Creating GitHub Actions workflows for CI/CD</li>
-    <li> Contributing to open source projects</li>
-    <li> Managing releases with tags and GitHub Releases</li>
-    <li> Publishing packages to GitHub Packages</li>
-  </ul>
+  <p>The key practices are to keep generated and sensitive files out of Git, automate fast local checks, enforce reliable CI, contribute through reviewed pull requests, and publish versioned releases deliberately.</p>
 
   <div class="alert alert-success mt-4" role="alert">
     <strong>Review the basics:</strong> 
@@ -963,6 +918,9 @@ jobs:
   <h4 class="mt-5">Additional Resources</h4>
   <ul>
     <li><a href="https://docs.github.com/en/actions" target="_blank" rel="noopener noreferrer">GitHub Actions Documentation</a></li>
+    <li><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site" target="_blank" rel="noopener noreferrer">GitHub Pages publishing sources and deployment</a></li>
+    <li><a href="https://docs.github.com/en/actions/reference/security/secure-use" target="_blank" rel="noopener noreferrer">GitHub Actions secure-use reference</a></li>
+    <li><a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets" target="_blank" rel="noopener noreferrer">Using secrets in GitHub Actions</a></li>
     <li><a href="https://pre-commit.com/" target="_blank" rel="noopener noreferrer">Pre-Commit Framework</a></li>
     <li><a href="https://www.toptal.com/developers/gitignore" target="_blank" rel="noopener noreferrer">gitignore.io Generator</a></li>
     <li><a href="https://semver.org/" target="_blank" rel="noopener noreferrer">Semantic Versioning Spec</a></li>
