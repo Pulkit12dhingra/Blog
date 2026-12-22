@@ -53,8 +53,8 @@
   <p>A <code>.start</code> file contains one entry point per non-blank, non-comment line. The required syntax is <code>package.module:callable</code>. The colon and callable portion are mandatory. Python resolves the reference using the colon form understood by <code>pkgutil.resolve_name()</code>, calls the resolved object with no arguments and discards its return value. The callable must therefore be designed as a zero-argument startup hook. Configuration should be obtained from a documented source such as environment variables or a package-owned configuration file, not from positional arguments.</p>
   <p>For example, a file named <code>telemetry_bootstrap.start</code> could contain:</p>
   <pre><code class="language-text"># Explicit startup hooks for the fictional package
-telemetry_bootstrap.startup:register_observers
-telemetry_bootstrap.startup:install_formatters</code></pre>
+telemetry_bootstrap.startup:install_null_handler
+telemetry_bootstrap.startup:set_logging_level</code></pre>
   <p>Each reference is a separate invocation. Duplicate entry points are not de-duplicated, so listing the same callable twice can run it twice. Treat the file as an ordered list of startup actions and keep it minimal. If an action is not required before application code begins, prefer an explicit application-level initialisation call instead.</p>
 
 
@@ -73,7 +73,7 @@ import logging
 import os
 
 
-def register_observers() -> None:
+def install_null_handler() -> None:
     """Register a lightweight observer only when explicitly enabled."""
     if os.environ.get("TELEMETRY_BOOTSTRAP_ENABLED") != "1":
         return
@@ -83,7 +83,7 @@ def register_observers() -> None:
     )
 
 
-def install_formatters() -> None:
+def set_logging_level() -> None:
     """Apply package-local formatting defaults without opening resources."""
     logging.getLogger("telemetry_bootstrap").setLevel(logging.INFO)</code></pre>
   <p>This example intentionally avoids network calls, file creation and credential access. A real package may need to register an integration, but it should make the side effect visible, bounded and configurable. The startup function should not create a client connection simply because Python imported the environment. If initialisation is expensive or depends on application-specific configuration, expose a normal explicit API and let the application call it at the right time.</p>
@@ -92,15 +92,15 @@ def install_formatters() -> None:
   <h4 class="mt-4">4. Migrating an existing .pth hook</h4>
   <p>Migration begins by classifying every line in the existing file. Keep comments and path entries. For each executable import line, identify what it imports, what it calls, and which side effects occur. Move the statements after the initial import into a named callable in an importable module. Then add that callable to a matching <code>.start</code> file. Matching means the two files share the same base name, such as <code>telemetry_bootstrap.pth</code> and <code>telemetry_bootstrap.start</code>.</p>
   <p>Suppose the old file contained this line:</p>
-  <pre><code class="language-python">import telemetry_bootstrap.startup; telemetry_bootstrap.startup.register_observers()</code></pre>
-  <p>Move the function call into <code>startup.py</code> as shown above, then add <code>telemetry_bootstrap.startup:register_observers</code> to the new <code>.start</code> file. The path-extension lines can remain unchanged in the <code>.pth</code> file. This makes the startup action searchable by a filename and a stable callable reference, and it gives reviewers a normal Python function to inspect and test.</p>
+  <pre><code class="language-python">import telemetry_bootstrap.startup; telemetry_bootstrap.startup.install_null_handler()</code></pre>
+  <p>Move the function call into <code>startup.py</code> as shown above, then add <code>telemetry_bootstrap.startup:install_null_handler</code> to the new <code>.start</code> file. The path-extension lines can remain unchanged in the <code>.pth</code> file. This makes the startup action searchable by a filename and a stable callable reference, and it gives reviewers a normal Python function to inspect and test.</p>
   <p>Do not blindly translate a complex one-liner into a function without checking its timing assumptions. Code in a <code>.pth</code> file may have relied on another file being processed first, on a particular current working directory, or on a side effect occurring before a later import. Python's startup ordering is now explicit, but the order among independent entry points still follows the sorted file and line processing rules. If two actions require a strict sequence, put the sequence inside one orchestrating callable rather than depending on duplicate or incidental entries.</p>
 
 
   <h4 class="mt-4">5. Supporting Python versions before 3.15</h4>
   <p>Many packages cannot require Python 3.15 immediately. PEP 829 defines a transition pattern that lets one distribution support older and newer interpreters. Keep a matching <code>.pth</code> file and <code>.start</code> file. During the compatibility period, use a legacy import line that imports the module and calls the same function:</p>
   <pre><code class="language-text"># telemetry_bootstrap.pth
-import telemetry_bootstrap.startup; telemetry_bootstrap.startup.register_observers()</code></pre>
+import telemetry_bootstrap.startup; telemetry_bootstrap.startup.install_null_handler()</code></pre>
   <p>On Python 3.14 and earlier, the old interpreter executes that line. On Python 3.15 and later, the presence of the matching <code>.start</code> file causes Python to ignore the import lines in the <code>.pth</code> file and use the explicit entry point instead. Both paths reach the same function. Keep the compatibility line simple and avoid adding additional independent work to it, otherwise the old and new runtimes can behave differently.</p>
   <p>This is a temporary bridge, not a permanent dual configuration. The PEP describes a staged deprecation: Python 3.15 through 3.17 retain legacy import-line execution unless a matching <code>.start</code> file takes precedence; Python 3.18 and 3.19 silently ignore import lines; Python 3.20 and later warn about their presence. Plan to remove the legacy lines once the oldest supported interpreter understands <code>.start</code>. The exact schedule is part of the PEP's compatibility policy, so check the current release documentation before publishing a package support matrix.</p>
   <p>Test both sides of the transition. A Python 3.14 test verifies that the compatibility line still calls the function. A Python 3.15 test verifies that the matching <code>.start</code> file calls it and that the legacy line is not executed a second time. A test that only imports the module on one interpreter cannot establish that both startup paths behave correctly.</p>
