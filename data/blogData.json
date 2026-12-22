@@ -1,5 +1,22 @@
 [
   {
+    "file": "JavaScript_Temporal_Node26.html",
+    "title": "JavaScript Temporal in Node.js 26: Dates, Instants, and Time Zones Without Guesswork",
+    "summary": "Use Temporal types to model exact instants, date-only values and local schedules; handle daylight-saving transitions, calendar arithmetic and reliable time-zone persistence in Node.js 26.",
+    "date": "2026-12-22",
+    "tags": [
+      "JavaScript",
+      "Node.js 26",
+      "Temporal",
+      "Date and Time",
+      "Time Zones",
+      "Daylight Saving Time",
+      "Tutorial"
+    ],
+    "topic": "JavaScript Development",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Python_315_Unpacking_Comprehensions.html",
     "title": "Python 3.15 Unpacking in Comprehensions: Flatten Iterables and Merge Mappings with PEP 798",
     "summary": "Learn PEP 798 in Python 3.15: flatten batches, union sets, merge ordered mapping layers and stream values with generator comprehensions, including compatibility and edge cases.",
