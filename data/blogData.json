@@ -1108,7 +1108,7 @@
   {
     "file": "GitHub_Advanced.html",
     "title": "GitHub Advanced: Actions, Workflows, and Open Source Contribution",
-    "summary": "Master advanced Git and GitHub: GitHub Actions, CI/CD workflows, .gitignore, pre-commit hooks, contributing to open source, releases, tags, and GitHub Packages.",
+    "summary": "Learn advanced Git and GitHub workflows, including CI, secure Actions permissions and secrets, modern GitHub Pages deployment, open-source contributions, releases, and packages.",
     "tags": [
       "Git",
       "GitHub",
