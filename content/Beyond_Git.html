@@ -5,7 +5,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="author" content="Pulkit Dhingra" />
   <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Beyond_Git.html" />
-  <meta name="description" content="Explore parallel coding agents, Git worktrees, Anthropic’s Scion, Google’s Piper, Meta’s Sapling and the Jujutsu version-control workflow." />
+  <meta name="description" content="Explore parallel coding agents, Git worktrees, Git 2.98 connectivity checks and Git 3.0 compatibility, alongside Scion, Piper, Sapling and Jujutsu." />
   <title>Beyond Git: Source Control for the Age of AI Coding Agents | Byte-Sized-Brilliance-AI</title>
   <link rel="icon" type="image/png" href="../img/icon.png" />
 
@@ -14,14 +14,14 @@
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
 
   <meta property="og:title" content="Beyond Git: Source Control for the Age of AI Coding Agents" />
-  <meta property="og:description" content="Explore parallel coding agents, Git worktrees, Anthropic’s Scion, Google’s Piper, Meta’s Sapling and the Jujutsu version-control workflow." />
+  <meta property="og:description" content="Explore parallel coding agents, Git worktrees, Git 2.98 connectivity checks and Git 3.0 compatibility, alongside Scion, Piper, Sapling and Jujutsu." />
   <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Beyond_Git.html" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Beyond Git: Source Control for the Age of AI Coding Agents" />
-  <meta name="twitter:description" content="Explore parallel coding agents, Git worktrees, Anthropic’s Scion, Google’s Piper, Meta’s Sapling and the Jujutsu version-control workflow." />
+  <meta name="twitter:description" content="Explore parallel coding agents, Git worktrees, Git 2.98 connectivity checks and Git 3.0 compatibility, alongside Scion, Piper, Sapling and Jujutsu." />
   <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
 
   <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
@@ -81,9 +81,9 @@
 
     <p class="small text-muted">From Git worktrees to Anthropic's Scion, and a practical introduction to Jujutsu.</p>
 
-  <p>For years, the typical software development workflow has been straightforward: a developer clones a repository, creates a branch, changes some files, commits the changes, and opens a pull request. Another developer reviews the work while automated tests verify that existing functionality still works. Whether the team has five developers or fifty, Git provides the history and the coordination needed to bring their contributions together.</p>
-  <p>Now consider a team that delegates three assignments to coding agents. One agent repairs a bug, another adds regression tests, and a third updates documentation. They may begin simultaneously, generate multiple revisions, run tests, and request feedback before a human has reviewed the first result. Each agent needs a reliable view of the codebase, and the integration process must still preserve the work that was already correct.</p>
-  <p>We do not need to abandon Git simply because the contributors have changed. But the pattern raises a useful question: what happens when source control becomes infrastructure for thousands of short-lived automated workers? In this article we start with capabilities already available in Git, examine how Anthropic approached that question with Scion, and explore a different everyday workflow using Jujutsu.</p>
+  <p>A familiar workflow starts with a clone, a branch, a set of commits and a pull request. Review and automated tests help the team integrate each change without losing working behavior. Git provides the shared history and collaboration model behind that process.</p>
+  <p>Now imagine three coding agents working in parallel: one repairs a bug, another adds regression tests, and a third updates documentation. Each needs an isolated workspace and a reliable way to integrate its result without overwriting another worker's changes.</p>
+  <p>Git does not become obsolete because some contributors are agents. But large fleets of short-lived workers change the scale of source-control operations. We begin with Git's existing tools, then compare Scion, Piper, Sapling and Jujutsu.</p>
 
   <style>
       .bsba-video-section { margin: 1.75rem 0 2rem; }
@@ -177,10 +177,10 @@ git status --short</code></pre>
 git worktree remove "$root/docs"</code></pre>
 
   <h4 class="mt-4">3. Why the workload changes at agent scale</h4>
-  <p>Worktrees are particularly useful when multiple tasks share a machine. On a distributed fleet, however, agents and continuous integration (CI) jobs may start in independent environments. Workers need to obtain source files, determine which code changed, identify dependencies and sometimes access older revisions. The more frequently these environments are created and destroyed, the less likely their local caches are to remain useful.</p>
-  <p>A <strong>monorepo</strong> is a repository that contains multiple related projects, packages or services. Teams may choose this structure because they can coordinate cross-project changes in a single history and share tooling and dependencies. The trade-off is that a worker interested in just one component may encounter a large quantity of unrelated repository data.</p>
-  <p>Git already has several mechanisms to reduce these costs. A shallow clone limits the available commit history. A partial clone can defer downloading selected repository objects, such as file contents, until requested. A sparse checkout limits which paths appear in the working directory. These options solve different problems and can be used together with an appropriate server. None of them needs a new source-control system.</p>
-  <p>Another issue is the location of computation. A CI job that only needs to know which files changed might not need a working directory at all. A tool that repeatedly investigates the repository history may benefit from shared indexes rather than independently processing the same data. At sufficient scale, these questions become infrastructure decisions rather than merely choices about which Git command a developer should run.</p>
+  <p>Worktrees help when tasks share a machine. Distributed agents and CI jobs often start in separate environments, repeatedly retrieving source, identifying changed files and reading history. As workers become short-lived and numerous, duplicated downloads and cache misses become infrastructure costs.</p>
+  <p>A <strong>monorepo</strong> holds multiple related projects or services in one history. It simplifies cross-project changes and shared tooling, but a worker interested in one component may still encounter a large amount of unrelated data.</p>
+  <p>Git offers complementary ways to reduce checkout cost: shallow clones limit history, partial clones defer selected objects, and sparse checkout limits working-tree paths. They address different bottlenecks and can be combined; none requires replacing Git.</p>
+  <p>Some jobs need only metadata, not a checkout. Repeated history queries may benefit from shared indexes instead of recomputing the same information. At scale, these are infrastructure choices, not just command-line preferences.</p>
 
   <h4 class="mt-4">4. Anthropic's Scion: source control as infrastructure</h4>
   <p>Anthropic describes its response in <a href="https://www.anthropic.com/research/redesigning-source-control" target="_blank" rel="noopener noreferrer">Redesigning source control at Anthropic</a>. Its internal system, Scion, was designed around clients that usually have network access and a large shared codebase. Instead of replicating the conventional distributed model, it places more of the responsibility for repository operations on servers.</p>
@@ -189,8 +189,8 @@ git worktree remove "$root/docs"</code></pre>
     <figcaption class="small text-muted mt-2">Conceptual comparison of operation placement, not a reproduction of the internal infrastructure.</figcaption>
   </figure>
   <h5 class="mt-3">Reconsidering where work happens</h5>
-  <p>With normal distributed Git, a client can create a commit, inspect history and rebase without contacting the remote. Developers then share their changes by pushing them. This offline capability is valuable for human contributors and for repositories where the network cannot be assumed to be continuously available.</p>
-  <p>Scion instead allows clients to request history, comparisons and other repository operations through server APIs. The server also creates changesets and carries out merge and rebase operations. The client primarily manages files and a cache of the data it needs. A service that only performs a repository query can therefore avoid creating a local checkout altogether. This matters when the same operation is performed by many automated consumers.</p>
+  <p>A normal Git client can commit, inspect history and rebase offline, then push when connected. That independence remains valuable when network access is intermittent or local work must continue without a central service.</p>
+  <p>Scion exposes history, comparisons, merge and rebase through server APIs. Clients primarily manage files and a cache, so metadata-only queries can avoid a checkout. This can reduce repeated work when many automated consumers ask the same questions.</p>
   <h5 class="mt-3">Changesets, blobs and derived information</h5>
   <p>A conventional Git commit refers to a tree representing the state of the tracked files, although Git can reuse identical objects between trees. Scion's changeset representation instead records changed paths relative to the first parent together with references to stored content. Those references are based on the content's identity, allowing immutable data to be cached and shared. This is a difference in data layout, not an assertion that Git stores a complete duplicate of every file for every commit.</p>
   <p>Recording changes alone is not enough to answer every useful question efficiently. Scion derives additional structures for queries such as file history and blame (which change last modified a line). The server-side architecture allows these computations to be reused instead of repeated in individual workers. Files can also be materialized selectively for tasks that really need them.</p>
@@ -199,15 +199,15 @@ git worktree remove "$root/docs"</code></pre>
   <p>Scion is useful as an engineering case study, not a drop-in installation recommendation. The public technical description does not establish that the internal service is available for anyone to deploy, nor that every AI company has adopted it. Source control itself also cannot decide whether a generated change meets the requirements of the application.</p>
 
   <h4 class="mt-4">5. The idea is older than coding agents: Piper and Sapling</h4>
-  <p>Large organizations were already investigating alternative source-control designs before the recent adoption of coding agents. Google's paper <a href="https://research.google/pubs/why-google-stores-billions-of-lines-of-code-in-a-single-repository/" target="_blank" rel="noopener noreferrer">Why Google Stores Billions of Lines of Code in a Single Repository</a> describes its monorepo approach. Piper is the internal source-control system associated with that design. A unified repository makes it easier to discover dependencies and coordinate changes across components, while demanding systems that scale with the repository and organization.</p>
+  <p>Large organizations explored alternative source-control designs before coding agents became common. Google's paper on its single-repository model describes how a unified codebase improves dependency discovery and cross-component changes, while requiring infrastructure that scales with the repository and organization. Piper is the internal system associated with that model.</p>
   <p>Meta's <a href="https://engineering.fb.com/2022/11/15/open-source/sapling-source-control-scalable/" target="_blank" rel="noopener noreferrer">Sapling</a> is another relevant example. Meta designed it to address the usability and scalability of its monorepo. Its public client can also interact with Git repositories, so developers can explore a different interface without needing the same infrastructure Meta uses internally.</p>
-  <p>Sapling's Smartlog emphasizes the work relevant to the developer, including unpublished commits, their relationship to the main branch and locally stacked changes. Instead of reconstructing that picture manually from several commands, a developer can inspect it in one view. Stacked changes are useful when a feature has multiple dependent steps that should be reviewed separately. The public client and the organization's complete internal system should not be treated as interchangeable.</p>
+  <p>Sapling's Smartlog presents unpublished commits, their relationship to the main branch and stacked changes in one view. Stacks help split dependent work into reviewable steps. The public client should not be confused with Meta's full internal infrastructure.</p>
   <p>These examples demonstrate two related but distinct ambitions: supporting enormous shared codebases and improving the experience of managing changes. Agent workflows can make both ambitions more important.</p>
 
   <h4 class="mt-4">6. Jujutsu: an alternative you can try</h4>
-  <p>Jujutsu, invoked as <code>jj</code>, is an open-source version-control system that can use Git as its storage backend and exchange commits with Git remotes. Unlike Scion, we can examine it as a practical developer tool. It is not necessary to move a repository away from GitHub just to explore Jujutsu locally.</p>
+  <p>Jujutsu (<code>jj</code>) is an open-source version-control system that can use Git storage and exchange commits with Git remotes. You can try it locally without moving a project away from GitHub.</p>
   <h5 class="mt-3">A different model of the working copy</h5>
-  <p>In Git, the working tree and the staging area are separate from a committed snapshot. Jujutsu represents the working copy with a commit that it updates when it snapshots changes, typically as commands run. This makes the current work part of the version-control model without requiring a separate <code>git add</code> step. Ignored files are still important: keeping generated artifacts and credentials outside tracked paths is essential.</p>
+  <p>Git separates the working tree and staging area from committed snapshots. Jujutsu models the working copy as a commit and snapshots changes as commands run, without a separate <code>git add</code> step. Ignored files still matter: generated artifacts and credentials must stay out of tracked paths.</p>
   <p>Another distinction is between a change ID and a commit ID. Editing a description or rebasing normally changes the commit hash because the commit's contents or metadata changed. Jujutsu can retain the logical change ID across that rewrite. A developer can refer to the evolving change rather than needing to locate its new commit hash each time.</p>
   <figure class="my-4 text-center">
     <img src="../img/beyond-git-jj-change.png" class="img-fluid rounded shadow-sm" alt="A change retains its illustrative change ID after editing while the commit hash changes." />
@@ -244,7 +244,20 @@ jj status</code></pre>
   <p>The operation log tracks changes to repository state. In this bounded experiment, <code>jj undo</code> should undo the latest description mutation, and <code>jj new</code> starts a new working-copy change. This does not mean that undo can reverse a publication or an external side effect. Bookmarks identify revisions for sharing through a Git remote; this demonstration stays offline. This example was executed on macOS using Jujutsu 0.48.0. The observed change ID remained <code>lzqtqnxm</code> while its commit ID changed from <code>dc4bbd02</code> to <code>53f350ad</code>. Undo restored the earlier commit, and <code>jj new</code> created an empty child change. Your identifiers will differ.</p>
   <p>These mechanisms could help developers and agents iterate on dependent changes, inspect history and recover from local mistakes. They do not guarantee conflict-free concurrency or provide a security sandbox. In colocated workspaces, understand how Git and Jujutsu synchronize state rather than indiscriminately mixing mutating commands.</p>
 
-  <h4 class="mt-4">7. Choosing the right approach</h4>
+  <h4 class="mt-4">7. Git 2.98 and preparing for Git 3.0</h4>
+  <p>Git 2.98.0 was released on December 21, 2026. The jump from 2.56.1 is deliberate: the project is signalling that Git 3.0 is approaching. Version 2.98 is a regular feature release, not the breaking release itself. The published plan describes 2.99 next, followed by 3.0.0 with new defaults and 2.99.1 with the same fixes but without those defaults; the timing remains subject to change.</p>
+  <p>One practical 2.98 improvement is the <code>transfer.connectivityCheck</code> setting. Connectivity checks ensure that commits and their reachable trees and blobs are present before a push or fetch updates references. The traditional full check can walk large unchanged trees. Incremental mode compares incoming commits with their parents and descends into changed entries. <code>auto</code> selects the incremental path for batches up to 1,000 incoming commits by default, while retaining the full check for larger batches and cases such as shallow-boundary changes. The default remains <code>full</code>; incremental mode can be slower for large batches.</p>
+  <pre><code class="language-bash"># Run inside a disposable test repository with Git 2.98 or later.
+git --version
+git config --local transfer.connectivityCheck auto
+git config --show-origin --get transfer.connectivityCheck
+# Remove the experiment when finished:
+git config --local --unset transfer.connectivityCheck</code></pre>
+  <p>This stores a repository-local opt-in; it does not benchmark the algorithm or guarantee a faster push. Test it with your own history shape and CI workload before changing shared configuration. Initial clones, pushes to empty repositories and fetches that establish a new shallow boundary still use the full check.</p>
+  <p>Git 3.0 is expected to change defaults for newly initialized repositories: SHA-256 object IDs, reftable reference storage, <code>main</code> as the initial branch, and Rust as a required build dependency. These are not automatic conversions of existing repositories. Before upgrading developer images or build agents, test Git libraries and tools that assume 40-character SHA-1 IDs, parse <code>.git/refs</code> directly, or do not understand reftable. Confirm supported formats in the actual versions of JGit, libgit2, Gitoxide and other integrations you use.</p>
+  <p>The useful preparation is compatibility testing, not a speculative migration. Pin tool versions in CI, create disposable repositories using the new formats when supported, and verify clone, fetch, push, hooks, IDE integrations and backup tooling. Keep existing repositories intact until every consumer has a tested compatibility path.</p>
+
+  <h4 class="mt-4">8. Choosing the right approach</h4>
   <div class="table-responsive">
     <table class="table table-bordered table-striped">
       <thead><tr><th>System</th><th>Availability</th><th>Useful when</th></tr></thead>
@@ -261,12 +274,13 @@ jj status</code></pre>
   <p>Workspace isolation is not permission isolation. Agents should have only the access they need, and a separate execution boundary may be required for untrusted code. An alternate version-control tool can improve the workflow, but it should not eliminate those controls. Adopt a new tool because it addresses an observed problem, not just because a large organization uses a specialized system.</p>
 
   <h4 class="mt-4">Conclusion</h4>
-  <p>The evolution of coding agents changes both the volume of source-control operations and the way changes are produced. Git already provides a strong foundation. Jujutsu and Sapling offer different ways of working with changes, while Scion and Piper illustrate infrastructure decisions at organizational scale. The right approach depends on whether the bottleneck is local collaboration, change management, or the infrastructure required to serve a large fleet of workers.</p>
+  <p>Coding agents increase the volume and change the shape of source-control work. Git remains a strong foundation; Jujutsu and Sapling offer alternative change-management workflows, while Scion and Piper illustrate infrastructure choices at organizational scale. Choose based on the bottleneck you actually face.</p>
   <p>The fundamental engineering responsibility remains unchanged: understand what changed, verify that the system still works, and integrate the change deliberately.</p>
 
   <h4 class="mt-4">Further reading</h4>
   <ul>
     <li><a href="https://git-scm.com/docs/git-worktree" target="_blank" rel="noopener noreferrer">Git documentation: worktrees</a> and <a href="https://git-scm.com/docs/git-clone" target="_blank" rel="noopener noreferrer">clone options</a>.</li>
+    <li><a href="https://blog.github.com/open-source/git/highlights-from-git-2-98/" target="_blank" rel="noopener noreferrer">GitHub: Highlights from Git 2.98 (December 21, 2026)</a> and <a href="https://git-scm.com/docs/BreakingChanges/2.98.0" target="_blank" rel="noopener noreferrer">Git project: Breaking changes planned for Git 3.0</a>.</li>
     <li><a href="https://www.anthropic.com/research/redesigning-source-control" target="_blank" rel="noopener noreferrer">Anthropic: Redesigning source control</a>.</li>
     <li><a href="https://research.google/pubs/why-google-stores-billions-of-lines-of-code-in-a-single-repository/" target="_blank" rel="noopener noreferrer">Google: Why Google stores billions of lines of code in a single repository</a>.</li>
     <li><a href="https://engineering.fb.com/2022/11/15/open-source/sapling-source-control-scalable/" target="_blank" rel="noopener noreferrer">Meta: Sapling source control</a> and <a href="https://sapling-scm.com/docs/overview/smartlog/" target="_blank" rel="noopener noreferrer">Smartlog</a>.</li>
