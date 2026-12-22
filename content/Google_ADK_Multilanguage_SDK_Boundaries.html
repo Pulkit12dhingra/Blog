@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_Multilanguage_SDK_Boundaries.html" />
+  <meta name="description" content="Compare Google ADK's Python, TypeScript, Go, Java and Kotlin SDKs, design stable tool contracts, and connect agents across language and runtime boundaries." />
+  <meta property="og:title" content="Google ADK Across Languages: SDK Boundaries, Tool Contracts, and Interoperability" />
+  <meta property="og:description" content="Compare ADK's five language SDKs, design stable tool contracts, and connect agents through MCP and A2A." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Google_ADK_Multilanguage_SDK_Boundaries.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Google ADK Across Languages: SDK Boundaries, Tool Contracts, and Interoperability" />
+  <meta name="twitter:description" content="Compare ADK's five language SDKs, design stable tool contracts, and connect agents through MCP and A2A." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <title>Google ADK Across Languages: SDK Boundaries, Tool Contracts, and Interoperability | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" /></noscript>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-3">Google ADK Across Languages: SDK Boundaries, Tool Contracts, and Interoperability</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+  <div class="alert alert-secondary small"><strong>Version and scope:</strong> This guide covers the public ADK SDK family documented for Python, TypeScript, Go, Java, and Kotlin as of 22 December 2026. SDK releases and API surfaces evolve independently; pin each language package and verify its matching reference before implementation.</div>
+
+  <p>Agent applications rarely remain inside one programming language forever. A Python team may prototype an agent and later place a latency-sensitive tool behind a Go service. A browser product may need a TypeScript agent, while an existing enterprise system expects Java or Kotlin. The tempting assumption is that a multi-language framework gives every SDK the same classes, method names, runtime behaviour, and feature maturity. That assumption creates fragile designs.</p>
+  <p>Google's Agent Development Kit (ADK) now documents five language SDKs: Python, TypeScript, Go, Java, and Kotlin. They share an agent-building model and support open integration protocols, but each SDK is designed around its host language and runtime. The useful engineering question is therefore not how to translate one code sample line by line. It is how to preserve the application contract while allowing each service to use an idiomatic SDK.</p>
+  <p>This article focuses on that boundary. It explains what should be shared, what should remain language-specific, how to define a tool contract that survives a rewrite, and how MCP and A2A let independently deployed agents collaborate without pretending their internal APIs are identical.</p>
+
+  <h4 class="mt-4">1. Five SDKs do not mean one source-compatible API</h4>
+  <p>ADK's language list is a family, not a promise that a Python object can be mechanically translated into Java or Go. The same conceptual building blocks appear across the ecosystem: an agent has a model, instructions, and tools; workflows compose deterministic and model-driven work; events describe execution; and integrations connect an agent to external capabilities. The implementation idioms differ because the host languages differ.</p>
+  <p>Python commonly uses function signatures, annotations, and docstrings to describe custom tools. The framework can inspect those declarations and derive a tool schema. TypeScript cannot rely on JavaScript runtime reflection to recover erased TypeScript types, so its documented custom-tool approach uses an explicit schema, commonly Zod. Go uses typed structs and interfaces, with event streams that fit Go's iterator and concurrency conventions. Java exposes builder-style and typed APIs; Kotlin has its own DSL-like and generated-tool patterns.</p>
+  <p>These differences are not cosmetic. They affect validation timing, error propagation, dependency management, asynchronous execution, cancellation, serialization, and test strategy. A Python function that returns a dictionary is not automatically equivalent to a Go tool that returns a typed value and an error. A TypeScript schema that validates input at runtime is not the same thing as a Java record that only constrains values after deserialization.</p>
+  <p>The differences extend beyond Python and TypeScript. ADK's Go function tools use typed input and output structs, with <code>json</code> and <code>jsonschema</code> tags describing the model-facing contract. Java uses method parameters annotated with <code>@Schema</code> and commonly builds agents through <code>LlmAgent.builder()</code>; its runner exposes events through a reactive API. Kotlin uses <code>@Tool</code> and <code>@Param</code> annotations processed by Kotlin Symbol Processing (KSP), generating tool metadata at build time rather than depending on runtime reflection. That changes where errors appear: a Kotlin signature problem can fail the Gradle build, while a dynamically constructed schema may only be discovered during application startup.</p>
+  <p>Start with the official language quickstarts and API references rather than copying examples between repositories. The <a href="https://adk.dev/" target="_blank" rel="noopener noreferrer">ADK documentation</a> lists the supported SDKs and package coordinates. The <a href="https://adk.dev/runtime/" target="_blank" rel="noopener noreferrer">runtime documentation</a> describes runtime concepts, while the <a href="https://adk.dev/tools-custom/function-tools/" target="_blank" rel="noopener noreferrer">custom function tool guide</a> shows the language-specific tool patterns.</p>
+
+  <h4 class="mt-4">2. Choose the language at the service boundary</h4>
+  <p>Choose a language based on the service that owns the work, not the first prototype. Python fits data and evaluation ecosystems; TypeScript fits Node.js and browser applications; Go fits services built around its concurrency and deployment model; Java and Kotlin fit established JVM systems and Android applications.</p>
+  <p>Do not choose Go solely because an agent might receive many concurrent requests, or choose Python solely because an example uses Python. Measure the whole request path: model latency, tool latency, serialization, connection pools, queueing, and downstream limits. The language runtime is only one part of the system. Model calls and remote tools can dominate total latency, and a faster local runtime does not repair a poorly bounded external dependency.</p>
+  <p>A useful boundary is to keep the agent orchestration service close to its domain and expose stable capabilities through a protocol. The service should own authentication, input validation, authorization, idempotency, and its data model. The agent should receive only the narrow capability it needs. This avoids turning a framework-specific tool object into a cross-service contract.</p>
+
+  <h4 class="mt-4">3. Define a language-neutral tool contract first</h4>
+  <p>Imagine a support platform with a capability that retrieves the status of a synthetic work item. Before implementing it in any SDK, define the request and response as data. Keep names stable, distinguish missing values from empty values, and document which errors are retryable. The contract should not contain a Python class name, a TypeScript type alias, or a Java package path.</p>
+  <pre><code class="language-json">{
+  "name": "get_work_item",
+  "input": {
+    "type": "object",
+    "required": ["item_id"],
+    "properties": {
+      "item_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "required": ["item_id", "state"],
+    "properties": {
+      "item_id": { "type": "string" },
+      "state": {
+        "type": "string",
+        "enum": ["queued", "running", "done", "failed"]
+      }
+    }
+  }
+}</code></pre>
+  <p>This schema is an illustrative contract, not a built-in ADK manifest. It gives each implementation a shared vocabulary. The server must still validate the payload at runtime: JSON Schema declarations do not enforce themselves unless a validator or framework integration is actually used. The response should also have a documented error envelope, such as a stable code, a safe message, and a retryable boolean. Avoid returning stack traces or internal database details to an agent.</p>
+  <p>Keep the contract small. Do not expose a generic database query tool when the use case needs one status lookup. Do not expose an unrestricted shell tool when the use case needs a read-only operation. Narrow contracts reduce the number of actions the model can request and make authorization rules easier to test.</p>
+
+  <h4 class="mt-4">4. Implement the same idea idiomatically in Python and TypeScript</h4>
+  <p>The next examples show the same read-only capability in two SDKs. They intentionally use synthetic data and return the same logical fields. They are not drop-in replacements for one another: Python uses a typed function that ADK can inspect, while TypeScript declares a Zod schema for the tool parameters. In both cases, the business function remains ordinary application code and should enforce the real access policy before querying a data store.</p>
+  <p>In Python, the function signature and docstring communicate the tool's input. The example keeps the lookup in a small function so it can be tested without starting a model session.</p>
+  <pre><code class="language-python">from google.adk.agents.llm_agent import Agent
+
+ITEMS = {
+    "demo-104": {"item_id": "demo-104", "state": "running"},
+    "demo-105": {"item_id": "demo-105", "state": "done"},
+}
+
+def get_work_item(item_id: str) -> dict:
+    """Return the state of one synthetic work item.
+
+    Args:
+        item_id: Stable identifier such as demo-104.
+    """
+    item = ITEMS.get(item_id)
+    if item is None:
+        return {
+            "error": {
+                "code": "NOT_FOUND",
+                "retryable": False
+            }
+        }
+    return item
+
+root_agent = Agent(
+    name="work_status_agent",
+    model="gemini-3.8-flash",
+    instruction="Use the work-item tool to answer status questions.",
+    tools=[get_work_item],
+)</code></pre>
+  <p>ADK can derive a tool declaration from the function, but the application still owns domain authorization. In a multi-tenant service, a real implementation must derive the caller's tenant from trusted server-side context and verify that the requested item belongs to it. Never accept a model-generated tenant identifier as proof of access. The in-memory dictionary is only a deterministic teaching fixture; it is not persistence or authentication.</p>
+  <p>TypeScript makes the input schema explicit. That is valuable because the schema is both a runtime validation boundary and the source of the callback's inferred parameter type.</p>
+  <pre><code class="language-typescript">import { FunctionTool, LlmAgent } from "@google/adk";
+import { z } from "zod";
+
+const items = new Map([
+  ["demo-104", { item_id: "demo-104", state: "running" }],
+  ["demo-105", { item_id: "demo-105", state: "done" }],
+]);
+
+const getWorkItem = new FunctionTool({
+  name: "get_work_item",
+  description: "Read the state of one synthetic work item.",
+  parameters: z.object({
+    item_id: z.string().min(1).max(64),
+  }).strict(),
+  execute: async ({ item_id }) => {
+    const item = items.get(item_id);
+    return item ?? {
+      error: { code: "NOT_FOUND", retryable: false },
+    };
+  },
+});
+
+export const rootAgent = new LlmAgent({
+  name: "work_status_agent",
+  model: "gemini-flash-latest",
+  instruction: "Use the work-item tool to answer status questions.",
+  tools: [getWorkItem],
+});</code></pre>
+  <p>The two examples express the same business capability, but their validation mechanics are different. Python's annotations help ADK construct a schema; TypeScript's Zod object is explicit and rejects additional properties through <code>strict()</code>. The exact supported imports and constructor signatures should be checked against the pinned SDK version in the application's lockfile. Do not assume that a sample copied from a current documentation page compiles against an older package.</p>
+
+  <h4 class="mt-4">5. Use MCP for tools and A2A for agent collaboration</h4>
+  <p>When a capability must be consumed by more than one language, a protocol is usually a better boundary than a shared framework object. The Model Context Protocol (MCP) is designed for clients to discover and call tools, resources, and prompts exposed by a server. ADK's MCP integrations let an agent consume a remote capability without importing the server's implementation language. The same service can therefore be used by a Python agent and a TypeScript agent if both clients support the required MCP transport and authentication configuration.</p>
+  <p>Agent2Agent (A2A) addresses a different problem. It allows one agent to advertise a capability and accept work from another agent through an agent-oriented protocol and task lifecycle. Use MCP when the caller needs a tool-like operation. Use A2A when the caller delegates a task to another agent that may perform multiple steps, stream updates, or manage task state. A2A is not simply a different spelling of a function call.</p>
+  <p>Protocol support does not remove the need for compatibility testing. Confirm the transport, authentication mechanism, version, streaming behaviour, cancellation semantics, and error mapping on both sides. A client that can discover a tool does not automatically understand every vendor-specific extension. Keep protocol features within the intersection supported by the deployed client and server versions.</p>
+  <p>For a practical protocol walkthrough, see the existing <a href="Google_ADK_2x_MCP_A2A_Integrations.html">ADK MCP and A2A integration guide</a>. This article's focus is the architectural decision: keep language-specific SDK code behind an explicit protocol boundary when a capability must cross service or language boundaries.</p>
+
+  <h4 class="mt-4">6. Do not confuse shared concepts with shared runtime behaviour</h4>
+  <p>Similarly named features can have different lifecycle semantics. TypeScript uses promises and may expose AbortSignal cancellation; Go propagates context cancellation and explicit errors; Java and Kotlin use JVM concurrency facilities; Python uses asyncio cancellation. A workflow that is correct in one runtime can leak work or mishandle cancellation in another.</p>
+  <p>Build a compatibility matrix for the exact capabilities your application needs. Include tool invocation, streaming, session persistence, artifact handling, human confirmation, retries, tracing, and deployment integration. Mark each item as supported, experimental, unsupported, or not yet verified for the exact SDK version. Do not infer support from a landing page that lists the language as supported.</p>
+  <p>Also distinguish framework-level support from provider-level support. A feature may be available in an SDK but depend on a model, transport, or hosting service that does not support the required behaviour. Record those dependencies next to the version pin. When upgrading one language service, run contract tests against the protocol boundary rather than assuming the other services should upgrade in lockstep.</p>
+
+  <h4 class="mt-4">7. Test the contract, not just the agent's final sentence</h4>
+  <p>Agent tests should verify more than whether a model produced a plausible answer. First, test the underlying business function with deterministic inputs: valid identifier, missing identifier, malformed input, unauthorized tenant, and backend failure. Second, validate that the exposed tool schema accepts valid payloads and rejects unexpected fields. Third, run protocol contract tests against the actual MCP or A2A server. Finally, use ADK evaluation to test representative trajectories and the behaviour of the agent when tools return errors or ambiguous data.</p>
+  <p>For multi-language systems, publish a small set of language-neutral contract fixtures. Each SDK implementation should consume the same request and response examples and assert the same semantic result. A fixture can verify that <code>NOT_FOUND</code> is not converted into a successful empty object, that retryable failures remain retryable, and that an unknown enum value is handled deliberately. This catches drift that unit tests written separately in each language may miss.</p>
+  <p>Observability should preserve the boundary too. Correlate a request across the caller, protocol server, tool execution, and model invocation using a trace or correlation identifier. Log operation names, durations, status codes, and safe identifiers; avoid recording prompts, document contents, credentials, or complete tool payloads by default. Define a redaction policy before enabling detailed traces in production.</p>
+
+  <h4 class="mt-4">8. Security and operational boundaries</h4>
+  <p>A language-neutral contract is not an authorization policy. The service that owns the data must authenticate the caller and authorize each operation. Treat model-produced arguments, tool output, remote agent messages, and retrieved content as untrusted. Validate sizes and types, apply timeouts, bound concurrency, and use allow-lists for tool names and destinations. A remote agent's description is metadata, not proof that the agent is trustworthy.</p>
+  <p>For MCP, limit the exposed tools to the smallest useful set and protect the server transport. For A2A, validate the remote agent identity, task ownership, and access to any returned artifacts. Define whether task state is private to the initiating principal, how long it is retained, and how cancellation and deletion work. These controls must be implemented by the service and storage layer, not left to the model's instructions.</p>
+  <p>Deploy each service with its native runtime and dependency conventions. Pin packages, commit lockfiles, scan dependencies, and keep credentials in a secret manager. Give services separate least-privilege identities: a shared protocol should not require every agent to share one powerful credential.</p>
+
+  <h4 class="mt-4">9. A practical migration sequence</h4>
+  <p>To add a Go, TypeScript, Java, or Kotlin counterpart to a Python agent, do not translate the whole orchestration graph first. Extract one stable capability, define its contract, add deterministic tests, and expose it through a protocol. Implement a second client and compare both with shared fixtures before deciding whether orchestration should move.</p>
+  <p>Keep a rollback path. Version the tool contract, support a deliberate compatibility window, and monitor calls by client version. If a field must change, add a new optional field or a versioned operation rather than silently changing the meaning of an existing one. Remove old behaviour only after consumers have migrated and telemetry shows that the old contract is no longer used.</p>
+  <p>The result is a system in which each language can use its strongest ecosystem without making the rest of the platform depend on its internal types. That is the real value of a multi-language agent framework: shared concepts and interoperable boundaries, not identical source code.</p>
+
+  <h4 class="mt-4">Required prerequisites</h4>
+  <ul>
+    <li>Basic familiarity with one of Python, TypeScript, Go, Java, or Kotlin.</li>
+    <li>Understanding of JSON request/response contracts and service authentication.</li>
+    <li>Basic agent and tool concepts; the <a href="Google_ADK_2x_Overview.html">ADK 2.x runtime overview</a> is optional context.</li>
+  </ul>
+  <h4 class="mt-4">Optional further reading</h4>
+  <ul>
+    <li><a href="Google_ADK_2x_MCP_A2A_Integrations.html">Connecting ADK agents with MCP and A2A</a></li>
+    <li><a href="Google_ADK_Java_2x_Graph_Workflows.html">ADK for Java: typed graph workflows</a></li>
+    <li><a href="Google_ADK_Kotlin_2x_Runtime_Controls.html">ADK for Kotlin: runtime controls</a></li>
+    <li><a href="Google_ADK_2x_Evaluation_Observability.html">ADK evaluation and observability</a></li>
+  </ul>
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://adk.dev/" target="_blank" rel="noopener noreferrer">Google ADK official documentation and language quickstarts</a></li>
+    <li><a href="https://adk.dev/tools-custom/function-tools/" target="_blank" rel="noopener noreferrer">ADK custom function tools across languages</a></li>
+    <li><a href="https://adk.dev/runtime/" target="_blank" rel="noopener noreferrer">ADK runtime documentation</a></li>
+    <li><a href="https://adk.dev/runtime/command-line/" target="_blank" rel="noopener noreferrer">ADK command-line runtime documentation</a></li>
+    <li><a href="https://cloud.google.com/blog/topics/developers-practitioners/one-agent-development-kit-five-languages" target="_blank" rel="noopener noreferrer">Google Cloud: One Agent Development Kit, five languages (13 October 2026)</a></li>
+    <li><a href="https://developers.googleblog.com/announcing-adk-go-20/" target="_blank" rel="noopener noreferrer">Google Developers Blog: ADK for Go 2.0 (30 June 2026)</a></li>
+  </ul>
+</div>
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1"><i class="bi bi-person-circle me-2"></i><strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a></p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

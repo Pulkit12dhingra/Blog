@@ -1,5 +1,27 @@
 [
   {
+    "file": "Google_ADK_Multilanguage_SDK_Boundaries.html",
+    "title": "Google ADK Across Languages: SDK Boundaries, Tool Contracts, and Interoperability",
+    "summary": "Compare ADK Python, TypeScript, Go, Java and Kotlin SDK design, define language-neutral tool contracts, and connect independently deployed agents through MCP and A2A.",
+    "date": "2026-12-22",
+    "tags": [
+      "AI",
+      "Google ADK",
+      "Python",
+      "TypeScript",
+      "Go",
+      "Java",
+      "Kotlin",
+      "MCP",
+      "A2A",
+      "Interoperability",
+      "Tool Contracts",
+      "Tutorial"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Python_315_Lazy_Imports.html",
     "title": "Python 3.15 Lazy Imports: Practical Startup Optimisation with PEP 810",
     "summary": "Use CPython 3.15 explicit lazy imports to defer optional dependencies safely. Learn PEP 810 syntax, __lazy_modules__ compatibility, runtime controls, failure timing, side effects and testing.",
