@@ -319,7 +319,7 @@
   {
     "file": "Google_ADK_2x_Deployment.html",
     "title": "Google ADK 2.x: Deploying Agents with Production Controls",
-    "summary": "Deploy Google ADK agents with Cloud Run or a custom container while accounting for authentication, secrets, durable session and artifact services, health checks, and operational limits.",
+    "summary": "Deploy Google ADK agents with the current Agents CLI workflow across Cloud Run, Agent Runtime and GKE. Review infrastructure ordering, workload identity, private ingress, secret handling, durable sessions, privacy-aware telemetry and staged CI/CD promotion.",
     "date": "2026-11-30",
     "tags": [
       "AI",
@@ -329,7 +329,11 @@
       "Cloud Run",
       "Containers",
       "Security",
-      "Tutorial"
+      "Tutorial",
+      "Agents CLI",
+      "Agent Runtime",
+      "CI/CD",
+      "Observability"
     ],
     "topic": "AI & LLM",
     "contributor": "Pulkit Dhingra"
