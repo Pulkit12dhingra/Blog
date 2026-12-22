@@ -1,5 +1,23 @@
 [
   {
+    "file": "NodeJS_TLS_Client_Authentication.html",
+    "title": "Node.js Mutual TLS: Certificate Validation, Identity, and Request Boundaries",
+    "summary": "Build safer Node.js mTLS services with fail-closed certificate validation, explicit application identity checks, and careful SNI and TLS session boundaries.",
+    "date": "2026-12-23",
+    "tags": [
+      "Node.js",
+      "TLS",
+      "mTLS",
+      "HTTPS",
+      "Security",
+      "Certificates",
+      "Authentication",
+      "Tutorial"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "JavaScript_Temporal_Node26.html",
     "title": "JavaScript Temporal in Node.js 26: Dates, Instants, and Time Zones Without Guesswork",
     "summary": "Use Temporal types to model exact instants, date-only values and local schedules; handle daylight-saving transitions, calendar arithmetic and reliable time-zone persistence in Node.js 26.",
