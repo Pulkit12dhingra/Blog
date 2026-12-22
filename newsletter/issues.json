@@ -1,7 +1,29 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T01:15:55.566+05:30",
+  "updatedAt": "2026-12-22T06:30:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-22",
+      "title": "The Permission Gap: Agent Security, Open Research, and Reliable Concurrency",
+      "summary": "New safeguards around LLM pretraining, PyTorch and open agentic model releases, least-privilege evaluation, and a practical progression through PostgreSQL locks and concurrency-aware compensation.",
+      "readingMinutes": 12,
+      "wordCount": 2717,
+      "href": "issues/2026-12-22.html",
+      "topics": [
+        "AI research safeguards",
+        "Distributed training",
+        "Agentic coding models",
+        "Least-privilege evaluation",
+        "PostgreSQL concurrency"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-21",
       "title": "From Live Perception to Reliable Action: Local Models, Agentic Fine-Tuning, and Concurrency",
