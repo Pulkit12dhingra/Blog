@@ -39,6 +39,25 @@
     "contributor": "Pulkit Dhingra"
   },
   {
+    "file": "Python_315_Startup_Files.html",
+    "title": "Python 3.15 Startup Files: Replacing Executable .pth Hooks with .start Entry Points",
+    "summary": "Understand PEP 829 and Python 3.15 .start files. Migrate executable .pth hooks, preserve path configuration, support older interpreters, and audit package startup behaviour.",
+    "date": "2026-12-22",
+    "tags": [
+      "Python",
+      "Python 3.15",
+      "PEP 829",
+      "Startup Files",
+      ".pth",
+      ".start",
+      "Packaging",
+      "Security",
+      "Tutorial"
+    ],
+    "topic": "Python",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Python_315_Frozendict.html",
     "title": "Python 3.15 frozendict: Immutable Mappings, Hashing, and API Boundaries",
     "summary": "Use CPython 3.15's built-in frozendict for immutable mapping snapshots and hashable cache keys. Understand shallow immutability, mapping protocols, union updates, serialization and compatibility trade-offs.",

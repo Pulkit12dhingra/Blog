@@ -1,0 +1,142 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_315_Startup_Files.html" />
+  <meta name="description" content="Understand Python 3.15 .start files and PEP 829: migrate executable .pth hooks to explicit startup entry points, preserve paths, and audit package startup behaviour." />
+  <title>Python 3.15 Startup Files: Replacing Executable .pth Hooks with .start Entry Points | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <meta property="og:title" content="Python 3.15 Startup Files: Replacing Executable .pth Hooks with .start Entry Points" />
+  <meta property="og:description" content="A practical guide to PEP 829, .start entry points, .pth migration, startup ordering and package security." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_315_Startup_Files.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python 3.15 Startup Files: Replacing Executable .pth Hooks with .start Entry Points" />
+  <meta name="twitter:description" content="Migrate package startup code from executable .pth lines to explicit .start entry points with Python 3.15 and PEP 829." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-0">Python 3.15 Startup Files: Replacing Executable .pth Hooks with .start Entry Points</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+
+  <p>Python package installation can change more than the modules available to an application. Packages sometimes need to add a directory to the import path, register a plugin, configure an integration or initialise a runtime hook before the first line of application code runs. Historically, one packaging mechanism has combined two very different jobs: the <code>.pth</code> file can extend <code>sys.path</code>, but it can also execute arbitrary Python statements during interpreter startup. That second capability is powerful, difficult to audit and easy to overlook when investigating why a process behaves differently after an installation.</p>
+  <p>Python 3.15 introduces a more explicit mechanism through <strong>PEP 829, Package Startup Configuration Files</strong>. A package can keep path additions in a <code>.pth</code> file and move startup execution into a matching <code>.start</code> file containing named entry points. This is not a general plugin manager and it does not remove all startup code. It creates a clearer boundary between import-path configuration and code that runs before user code. This guide explains the processing model, a practical migration, compatibility across Python versions, and the security and operational checks package maintainers should apply.</p>
+
+  <h4 class="mt-4">Prerequisites and version scope</h4>
+  <ul>
+    <li><strong>Required:</strong> familiarity with Python packages, imports, virtual environments and basic packaging concepts.</li>
+    <li><strong>Required:</strong> Python 3.15 for native <code>.start</code> file processing. The migration strategy also discusses Python 3.14 and earlier.</li>
+    <li><strong>Optional further reading:</strong> <a href="./Python_Setup.html">setting up a Python environment</a>, <a href="./Pyproject_TOML_Guide.html">understanding pyproject.toml</a>, and <a href="./Python_315_Lazy_Imports.html">Python 3.15 explicit lazy imports</a>.</li>
+  </ul>
+  <p>The behaviour described here follows the Python 3.15.3 documentation and PEP 829 as published on 22 December 2026. The examples use a fictional package named <code>telemetry_bootstrap</code>; they do not require a real service, credentials or network access.</p>
+
+  <h4 class="mt-4">1. Why executable .pth lines deserve attention</h4>
+  <p>A <code>.pth</code> file is discovered in a site-packages directory during normal interpreter initialisation. Its ordinary non-comment lines name paths that Python may append to <code>sys.path</code>. This is useful when a distribution needs to expose code stored in a particular directory. The path mechanism is simple: a line is interpreted as a path relative to the directory containing the <code>.pth</code> file unless it is absolute, and only existing paths are added.</p>
+  <p>There is a second, older behaviour. A line beginning with <code>import</code> followed by a space or tab is executed as Python code by the <code>site</code> module. This was often used to run initialisation code that could not be expressed as a path addition. Because it is executed during startup, the statement can import modules, register hooks, modify global state or perform other side effects before the application has a chance to configure itself.</p>
+
+  <p>PEP 829 separates the two responsibilities. The existing path-extension role remains in <code>.pth</code>. Startup callables are declared in <code>.start</code>. The new format gives maintainers a structured list of importable functions rather than an arbitrary one-line program.</p>
+
+  <h4 class="mt-4">2. How Python 3.15 processes startup files</h4>
+  <p>During normal startup, the <code>site</code> module examines the relevant site-packages directories. Within each directory, <code>.pth</code> and <code>.start</code> files are sorted alphabetically by filename. Python first gathers path extensions from <code>.pth</code> files. After those paths have been applied, it resolves and invokes the entry points from <code>.start</code> files. This ordering means a startup callable can import a module that is made available by a path extension in the same startup batch.</p>
+  <p>A <code>.start</code> file contains one entry point per non-blank, non-comment line. The required syntax is <code>package.module:callable</code>. The colon and callable portion are mandatory. Python resolves the reference using the colon form understood by <code>pkgutil.resolve_name()</code>, calls the resolved object with no arguments and discards its return value. The callable must therefore be designed as a zero-argument startup hook. Configuration should be obtained from a documented source such as environment variables or a package-owned configuration file, not from positional arguments.</p>
+  <p>For example, a file named <code>telemetry_bootstrap.start</code> could contain:</p>
+  <pre><code class="language-text"># Explicit startup hooks for the fictional package
+telemetry_bootstrap.startup:register_observers
+telemetry_bootstrap.startup:install_formatters</code></pre>
+  <p>Each reference is a separate invocation. Duplicate entry points are not de-duplicated, so listing the same callable twice can run it twice. Treat the file as an ordered list of startup actions and keep it minimal. If an action is not required before application code begins, prefer an explicit application-level initialisation call instead.</p>
+
+
+  <h4 class="mt-4">3. A small, practical package layout</h4>
+  <p>Consider a package that adds a helper directory and registers two lightweight runtime hooks. The distribution might install the following files under one site-packages directory:</p>
+  <pre><code class="language-text">site-packages/
+├── telemetry_bootstrap/
+│   ├── __init__.py
+│   └── startup.py
+├── telemetry_bootstrap.pth
+└── telemetry_bootstrap.start</code></pre>
+  <p>The path file contains only path configuration. In this example, the package does not need an extra path, so the file can contain comments only. If an extra directory is needed, add its relative or absolute path on its own line. Do not put an <code>import</code> statement there as the new startup mechanism is the intended place for that work.</p>
+  <p>The module exposes callables with no required arguments. They should be small, idempotent where practical, and safe to run in every interpreter process that imports the environment:</p>
+  <pre><code class="language-python"># telemetry_bootstrap/startup.py
+import logging
+import os
+
+
+def register_observers() -> None:
+    """Register a lightweight observer only when explicitly enabled."""
+    if os.environ.get("TELEMETRY_BOOTSTRAP_ENABLED") != "1":
+        return
+
+    logging.getLogger("telemetry_bootstrap").addHandler(
+        logging.NullHandler()
+    )
+
+
+def install_formatters() -> None:
+    """Apply package-local formatting defaults without opening resources."""
+    logging.getLogger("telemetry_bootstrap").setLevel(logging.INFO)</code></pre>
+  <p>This example intentionally avoids network calls, file creation and credential access. A real package may need to register an integration, but it should make the side effect visible, bounded and configurable. The startup function should not create a client connection simply because Python imported the environment. If initialisation is expensive or depends on application-specific configuration, expose a normal explicit API and let the application call it at the right time.</p>
+
+
+  <h4 class="mt-4">4. Migrating an existing .pth hook</h4>
+  <p>Migration begins by classifying every line in the existing file. Keep comments and path entries. For each executable import line, identify what it imports, what it calls, and which side effects occur. Move the statements after the initial import into a named callable in an importable module. Then add that callable to a matching <code>.start</code> file. Matching means the two files share the same base name, such as <code>telemetry_bootstrap.pth</code> and <code>telemetry_bootstrap.start</code>.</p>
+  <p>Suppose the old file contained this line:</p>
+  <pre><code class="language-python">import telemetry_bootstrap.startup; telemetry_bootstrap.startup.register_observers()</code></pre>
+  <p>Move the function call into <code>startup.py</code> as shown above, then add <code>telemetry_bootstrap.startup:register_observers</code> to the new <code>.start</code> file. The path-extension lines can remain unchanged in the <code>.pth</code> file. This makes the startup action searchable by a filename and a stable callable reference, and it gives reviewers a normal Python function to inspect and test.</p>
+  <p>Do not blindly translate a complex one-liner into a function without checking its timing assumptions. Code in a <code>.pth</code> file may have relied on another file being processed first, on a particular current working directory, or on a side effect occurring before a later import. Python's startup ordering is now explicit, but the order among independent entry points still follows the sorted file and line processing rules. If two actions require a strict sequence, put the sequence inside one orchestrating callable rather than depending on duplicate or incidental entries.</p>
+
+
+  <h4 class="mt-4">5. Supporting Python versions before 3.15</h4>
+  <p>Many packages cannot require Python 3.15 immediately. PEP 829 defines a transition pattern that lets one distribution support older and newer interpreters. Keep a matching <code>.pth</code> file and <code>.start</code> file. During the compatibility period, use a legacy import line that imports the module and calls the same function:</p>
+  <pre><code class="language-text"># telemetry_bootstrap.pth
+import telemetry_bootstrap.startup; telemetry_bootstrap.startup.register_observers()</code></pre>
+  <p>On Python 3.14 and earlier, the old interpreter executes that line. On Python 3.15 and later, the presence of the matching <code>.start</code> file causes Python to ignore the import lines in the <code>.pth</code> file and use the explicit entry point instead. Both paths reach the same function. Keep the compatibility line simple and avoid adding additional independent work to it, otherwise the old and new runtimes can behave differently.</p>
+  <p>This is a temporary bridge, not a permanent dual configuration. The PEP describes a staged deprecation: Python 3.15 through 3.17 retain legacy import-line execution unless a matching <code>.start</code> file takes precedence; Python 3.18 and 3.19 silently ignore import lines; Python 3.20 and later warn about their presence. Plan to remove the legacy lines once the oldest supported interpreter understands <code>.start</code>. The exact schedule is part of the PEP's compatibility policy, so check the current release documentation before publishing a package support matrix.</p>
+  <p>Test both sides of the transition. A Python 3.14 test verifies that the compatibility line still calls the function. A Python 3.15 test verifies that the matching <code>.start</code> file calls it and that the legacy line is not executed a second time. A test that only imports the module on one interpreter cannot establish that both startup paths behave correctly.</p>
+
+  <h4 class="mt-4">6. The security model: more auditable, not harmless</h4>
+  <p>PEP 829 improves auditability; it does not turn startup entry points into a sandbox. A callable referenced by a <code>.start</code> file executes with the process's normal permissions. It can still read files, access the network, modify process state or import additional code. The important improvement is that startup execution is represented as a list of named callables rather than arbitrary inline source embedded in a path file. Reviewers can inspect the target functions and search for their references.</p>
+  <p>That makes dependency review more concrete. When investigating a package, inspect installed <code>.pth</code> and <code>.start</code> files, resolve each entry point to its module and callable, and review the reachable initialisation code. Check whether the function opens files, starts threads, creates clients, registers global handlers or mutates import state. Verify that the distribution actually owns the referenced module and that the installed files match the published wheel or source archive.</p>
+  <p>Keep startup hooks deterministic and avoid hidden remote work. Do not fetch configuration from an external endpoint during interpreter startup, and do not load secrets merely because a process starts. If a hook must access a resource, make that behaviour opt-in, bounded by timeouts and observable through safe diagnostics. Never print credential values or private application data in an error message. A startup failure should tell an operator which component failed without exposing sensitive configuration.</p>
+
+
+  <h4 class="mt-4">7. Ordering, errors and operational behaviour</h4>
+  <p>Startup files are processed in alphabetical order within each site directory. All path extensions are applied before entry-point execution, which is the key ordering guarantee. Do not assume that every package's entry point runs in a globally meaningful dependency order across all installed distributions. If a startup hook needs another package's initialisation, make that dependency explicit in the callable or remove the dependency on startup-time side effects.</p>
+  <p>Entry points are not de-duplicated. This differs from path entries, where duplicate paths are avoided. If two different <code>.start</code> files reference the same callable, it can run twice. Design hooks to tolerate repeated execution where possible, but do not mistake idempotency for a substitute for a clear declaration. A function that registers signal handlers, adds logging handlers or starts background workers should either detect its own prior registration or expose an explicit lifecycle API instead of relying on the interpreter to call it exactly once.</p>
+  <p>Errors in an individual <code>.start</code> entry point are reported to standard error and do not prevent later entry points from being processed. This resilience is useful, but it can also leave an environment partially initialised. If one hook is a prerequisite for another, group them behind a single callable that handles ordering and failure policy. Keep each action short so that startup latency remains predictable. Instrument expensive application setup after startup rather than placing broad initialisation inside a package hook.</p>
+  <p>Python 3.15 also introduces <code>site.StartupState</code> for code that needs to batch site-directory processing. It accumulates startup configuration from multiple directories and applies path extensions before executing startup code. Its <code>process()</code> method is not idempotent; calling it twice on the same instance can repeat entry-point execution. Most applications should rely on normal interpreter startup rather than constructing this object themselves. It is relevant to tools that deliberately manage multiple site directories and need the documented batching behaviour.</p>
+
+  <h4 class="mt-4">8. Testing and reviewing a migration</h4>
+  <p>Test the installed artifact, not only the source tree. Startup files are discovered in site-packages, so a test that runs directly from a repository checkout may never exercise the installed <code>.pth</code> and <code>.start</code> files. Build a wheel, install it into a clean virtual environment, and inspect the resulting site-packages directory. Use a small test hook that writes a non-sensitive marker to a temporary test location or increments a counter in a controlled test process. Avoid tests that depend on a real external service.</p>
+  <p>Run the test in a fresh interpreter process because startup processing occurs before ordinary test code. Check that the expected callable ran, that path entries are present, and that a matching <code>.start</code> file suppresses the legacy import line on Python 3.15. Repeat on the oldest supported interpreter to verify the compatibility line. Capture standard error so a startup traceback or deprecation diagnostic is not lost. Do not assert that all startup warnings are absent unless the test environment is intentionally configured to produce none.</p>
+  <p>Review the final wheel contents and compare them with the source configuration. Confirm that the <code>.start</code> file is included in the distribution, uses UTF-8, references importable modules, and contains no duplicate entries. Confirm that the <code>.pth</code> file retains only the required path extensions and the temporary compatibility line, if needed. Test with <code>python -S</code> only as a diagnostic baseline and document that the site configuration is intentionally bypassed in that mode.</p>
+
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>Python 3.15's <code>.start</code> files give package maintainers a clearer place to declare code that must run during interpreter startup. Keep path additions in <code>.pth</code>, move initialisation into named zero-argument callables, and use a matching pair of files only for the temporary period when older Python versions still need the legacy import line. The change improves reviewability, but startup code remains privileged code and should be small, deterministic and easy to inspect. Test the installed artifact on both sides of the compatibility boundary, and prefer explicit application initialisation whenever the work does not genuinely belong to every interpreter process.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://peps.python.org/pep-0829/" target="_blank" rel="noopener noreferrer">PEP 829 — Package Startup Configuration Files</a></li>
+    <li><a href="https://docs.python.org/3.15/library/site.html" target="_blank" rel="noopener noreferrer">Python 3.15 site module — .pth files, .start files and StartupState</a></li>
+    <li><a href="https://docs.python.org/3.15/whatsnew/3.15.html" target="_blank" rel="noopener noreferrer">What’s New in Python 3.15 — PEP 829</a></li>
+    <li><a href="https://docs.python.org/3.15/library/pkgutil.html#pkgutil.resolve_name" target="_blank" rel="noopener noreferrer">Python 3.15 pkgutil.resolve_name</a></li>
+    <li><a href="https://docs.python.org/3.15/using/cmdline.html#cmdoption-S" target="_blank" rel="noopener noreferrer">Python command-line options — -S and site initialisation</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+</body>
+</html>
