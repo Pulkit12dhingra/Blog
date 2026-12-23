@@ -7,7 +7,7 @@
       "title": "From Capability to Evidence: Evaluating Autonomous AI in the Real World",
       "summary": "New long-running and efficient models meet evidence from agent-honesty evaluations and workflow benchmarks; practical guidance covers fencing tokens, stale writes, concurrency measurement and independent verification.",
       "readingMinutes": 11,
-      "wordCount": 2280,
+      "wordCount": 2718,
       "href": "issues/2026-12-23.html",
       "topics": [
         "Long-running coding agents",
