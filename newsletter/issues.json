@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T06:30:00+05:30",
+  "updatedAt": "2026-12-23T06:25:38+05:30",
   "issues": [
+    {
+      "date": "2026-12-23",
+      "title": "From Capability to Evidence: Evaluating Autonomous AI in the Real World",
+      "summary": "New long-running and efficient models meet evidence from agent-honesty evaluations and workflow benchmarks; practical guidance covers fencing tokens, stale writes, concurrency measurement and independent verification.",
+      "readingMinutes": 11,
+      "wordCount": 2718,
+      "href": "issues/2026-12-23.html",
+      "topics": [
+        "Long-running coding agents",
+        "Agent honesty and monitoring",
+        "Cloud operations evaluation",
+        "Scientific task synthesis",
+        "Fencing tokens",
+        "Independent verification"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-22",
       "title": "The Permission Gap: Agent Security, Open Research, and Reliable Concurrency",
