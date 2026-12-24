@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T06:25:38+05:30",
+  "updatedAt": "2026-12-24T06:30:00+05:30",
   "issues": [
+    {
+      "date": "2026-12-24",
+      "title": "Harnesses That Learn: Behavioral Rubrics, Tool Refusals, and the Economics of Long-Running Agents",
+      "summary": "A new Flash model and fresh research on evolving agent harnesses, tool refusal and co-located agent scheduling meet a practical guide to benchmarking concurrency and making compensation safe against stale writes.",
+      "readingMinutes": 10,
+      "wordCount": 3076,
+      "href": "issues/2026-12-24.html",
+      "topics": [
+        "Kimi K3.2 Flash",
+        "Behavioral rubric evolution",
+        "Tool refusal",
+        "Agent runtime scheduling",
+        "PostgreSQL contention",
+        "Conditional saga compensation"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-23",
       "title": "From Capability to Evidence: Evaluating Autonomous AI in the Real World",
