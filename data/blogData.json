@@ -1,5 +1,21 @@
 [
   {
+    "file": "Pydantic_AI_Capability_Authority_284.html",
+    "title": "Trust Boundaries in Pydantic AI: Capability Authority and Compaction in v2.84",
+    "summary": "Lower untrusted capability authority, understand withdrawn tools, and preserve selected agent state across compaction without confusing provenance with authorization.",
+    "date": "2026-12-24",
+    "tags": [
+      "Python",
+      "Pydantic AI",
+      "Agents",
+      "MCP",
+      "Security",
+      "Context Management"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Python_TypedDict_Extra_Items.html",
     "title": "Python 3.15 TypedDict: Closed Schemas and Typed Extra Items",
     "summary": "Use PEP 728 to model closed TypedDict schemas and extensible payloads with typed extra keys, ReadOnly metadata, and a clear runtime-validation boundary.",
