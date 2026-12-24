@@ -1693,7 +1693,7 @@
   {
     "file": "Python_315_TypeForm.html",
     "title": "Python 3.15 TypeForm: Typing Values That Represent Types",
-    "summary": "Use PEP 747 TypeForm to annotate APIs that accept type expressions such as list[int] and str | None, preserve generic relationships, and separate static typing from runtime validation.",
+    "summary": "Use PEP 747 TypeForm to annotate APIs that accept type expressions such as list[int] and str | None, preserve generic relationships, and see how Pydantic 2.14 TypeAdapter uses TypeForm for precise validation-result inference.",
     "date": "2026-12-24",
     "tags": [
       "Python",

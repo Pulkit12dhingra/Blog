@@ -126,12 +126,35 @@ if is_instance_of(candidate, int):
 <p>Never evaluate untrusted annotation strings with unrestricted <code>eval()</code>. Forward-reference resolution can involve names and expressions, and evaluating attacker-controlled text in an application namespace can execute code. If a system accepts string annotations, use a constrained parser or a trusted library with a documented resolution policy. Restrict available names and avoid treating arbitrary user input as executable Python.</p>
 <p>Validation also needs a policy for coercion. Should the string <code>"12"</code> be accepted as an integer, or should it be rejected? Should extra dictionary keys be ignored, retained, or rejected? Should a union choose the first successful branch or report all branch errors? TypeForm does not answer these product questions. They belong to the validator's contract and test suite.</p>
 
-<h4 class="mt-4">8. Checker support and compatibility planning</h4>
+<h4 class="mt-4">8. TypeForm in a real library: Pydantic TypeAdapter</h4>
+<p>Pydantic 2.14 added TypeForm-aware typing to <code>TypeAdapter</code>. The adapter accepts a type expression, builds a validation and serialization interface for it, and exposes the result through <code>TypeAdapter[T]</code>. This makes the PEP 747 contract visible in a widely used validation API: a union or parameterized generic can retain its described type in the inferred validation result, rather than being treated as an unknown class-like object.</p>
+<p>For example, a message consumer may receive a list of event records. A model describes one record, while <code>list[Event]</code> describes the full payload. The following example uses synthetic input and validates it at the boundary.</p>
+<pre><code class="language-python">from typing import assert_type
+
+from pydantic import BaseModel, TypeAdapter
+
+class Event(BaseModel):
+    event_id: int
+    kind: str
+
+# Construct once and reuse for repeated payloads.
+events_adapter = TypeAdapter(list[Event])
+raw_events = [
+    {"event_id": 101, "kind": "created"},
+    {"event_id": 102, "kind": "updated"},
+]
+events = events_adapter.validate_python(raw_events)
+assert_type(events, list[Event])
+print([event.kind for event in events])</code></pre>
+<p>The constructor receives a type expression, not an Event instance. Its TypeForm-based parameter describes that contract, and the adapter's generic parameter carries the relationship into <code>validate_python()</code>. The returned list contains validated Event objects; <code>assert_type</code> checks the static inference, while <code>validate_python</code> performs runtime validation. Reuse adapters where practical because schema construction has non-trivial overhead.</p>
+<p>Use Pydantic 2.14 or later for this TypeForm integration. The release notes identify Pyright 1.1.412 and Mypy 2.2 as checker versions with TypeForm support. Pin the library and checker in CI, and test runtime validation separately from static inference. TypeAdapter supports Pydantic-compatible forms, but TypeForm itself does not guarantee that every valid Python type expression can be converted into a Pydantic schema. See the <a href="https://pydantic.dev/docs/validation/latest/api/pydantic/type_adapter/" target="_blank" rel="noopener noreferrer">TypeAdapter API reference</a> for its supported surface and configuration restrictions.</p>
+
+<h4 class="mt-4">9. Checker support and compatibility planning</h4>
 <p>TypeForm's main benefit is static precision, so checker support is part of the feature's practical availability. The PEP documents reference implementations and the current typing specification defines assignability. The ecosystem continues to evolve: the supported subset and diagnostics can vary by checker release. Pin a checker version in development and CI, and add a small fixture that exercises the exact patterns your public API exposes.</p>
 <p>For a Python 3.15-only package, import <code>TypeForm</code> from <code>typing</code>. For a library that supports older interpreters, evaluate the relevant <code>typing_extensions</code> release and checker combination. A compatibility import does not guarantee that every older checker understands the feature equally. Test the oldest supported interpreter and the checker versions you actually publish as supported.</p>
 <p>Keep runtime and static tests distinct. Runtime tests should exercise the implementation's supported forms, error cases, and validation policy. Static tests should assert accepted and rejected assignments, inference, generic relationships and TypeIs narrowing. A successful runtime test cannot prove that a type checker understands the annotation, and a successful type-check cannot prove that the runtime validator rejects malformed data.</p>
 
-<h4 class="mt-4">9. Design checklist</h4>
+<h4 class="mt-4">10. Design checklist</h4>
 <ul>
 <li>Use <code>type[T]</code> when the API requires a class object and relies on class-only operations.</li>
 <li>Use <code>TypeForm[T]</code> when callers may provide unions, generic aliases or other valid type expressions describing T.</li>
@@ -153,6 +176,8 @@ if is_instance_of(candidate, int):
 <li><a href="https://docs.python.org/3.15/library/typing.html#typing.TypeForm" target="_blank" rel="noopener noreferrer">Python 3.15 typing documentation — TypeForm</a></li>
 <li><a href="https://docs.python.org/3.15/library/typing.html#typing.TypeIs" target="_blank" rel="noopener noreferrer">Python 3.15 typing documentation — TypeIs</a></li>
 <li><a href="https://peps.python.org/pep-0728/" target="_blank" rel="noopener noreferrer">PEP 728 — TypedDict with Typed Extra Items</a></li>
+<li><a href="https://pydantic.dev/articles/pydantic-v2-14-release" target="_blank" rel="noopener noreferrer">Pydantic v2.14 release notes — TypeForm support</a></li>
+<li><a href="https://pydantic.dev/docs/validation/latest/api/pydantic/type_adapter/" target="_blank" rel="noopener noreferrer">Pydantic TypeAdapter API reference</a></li>
 </ul>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
