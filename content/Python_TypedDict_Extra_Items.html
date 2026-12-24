@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Python_TypedDict_Extra_Items.html" />
+  <meta name="description" content="Use Python 3.15 PEP 728 to model closed TypedDict schemas and typed extension keys, while keeping static typing separate from runtime validation." />
+  <title>Python 3.15 TypedDict: Closed Schemas and Typed Extra Items | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <meta property="og:title" content="Python 3.15 TypedDict: Closed Schemas and Typed Extra Items" />
+  <meta property="og:description" content="A practical guide to PEP 728: close dictionary contracts, type extension fields, use ReadOnly extra items, and understand the runtime validation boundary." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Python_TypedDict_Extra_Items.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python 3.15 TypedDict: Closed Schemas and Typed Extra Items" />
+  <meta name="twitter:description" content="Model strict payloads and extensible metadata with PEP 728's closed and extra_items TypedDict parameters." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <h2 class="fw-bold mb-0">Python 3.15 TypedDict: Closed Schemas and Typed Extra Items</h2>
+    <a href="../index.html" class="btn btn-primary">← Back to Home</a>
+  </div>
+  <hr />
+
+  <p>Python's <code>TypedDict</code> is useful when a dictionary has a known set of string keys but a dataclass or custom class would be unnecessarily heavy. It lets a function describe fields such as <code>event</code>, <code>created_at</code> and <code>request_id</code> while keeping the value an ordinary dictionary. That fits JSON payloads, configuration objects and keyword-argument interfaces particularly well. The older model, however, left an important gap: a type could describe its named fields, but it could not say that no other fields were allowed or that unknown fields had to follow a particular value type.</p>
+  <p>Python 3.15 adds the two class parameters defined by <a href="https://peps.python.org/pep-0728/" target="_blank" rel="noopener noreferrer">PEP 728</a>: <code>closed</code> and <code>extra_items</code>. They let a type describe three different contracts: an open dictionary that may have additional keys, a closed dictionary that must not have them, and an extensible dictionary whose additional values have a specified type. The distinction is valuable at API boundaries, but it is easy to confuse a static type contract with runtime validation. This guide builds the mental model first, then applies it to event payloads and typed keyword arguments.</p>
+
+  <h4 class="mt-4">Prerequisites and version scope</h4>
+  <ul>
+    <li><strong>Required:</strong> Python dictionaries, function annotations, unions and basic type-checker terminology.</li>
+    <li><strong>Required for the standard-library examples:</strong> Python 3.15, where <code>typing.TypedDict</code> supports PEP 728.</li>
+    <li><strong>Optional further reading:</strong> <a href="./Python_Setup.html">Python environment setup</a>, <a href="./Pyproject_TOML_Guide.html">pyproject.toml configuration</a> and <a href="./Python_315_Frozendict.html">immutable mappings with frozendict</a>.</li>
+  </ul>
+  <p>The examples use the standard library and target CPython 3.15.3. PEP 728 is a typing feature: a type checker interprets the declared contract, while Python still represents a <code>TypedDict</code> value as a normal <code>dict</code>. No example below should be treated as a substitute for validating untrusted JSON or HTTP input.</p>
+
+  <h4 class="mt-4">1. The openness problem in the original TypedDict model</h4>
+  <p>A basic <code>TypedDict</code> names the fields a consumer knows how to read. For example, an event handler might require a string event name and an integer schema version. Before PEP 728, the default type was open: a value could contain additional keys that were not visible through that particular annotation. This behaviour is important for structural typing. A more specific event type can be passed to a function that only needs the common fields, even though the concrete value contains more information.</p>
+  <p>Openness is not the same as accepting arbitrary keys in every construction expression. A type checker normally rejects an unknown key when a dictionary literal is directly checked against a basic <code>TypedDict</code>. Yet a value created as a more specific subtype can still carry additional fields when passed to a function expecting the base type. The base annotation cannot safely tell the function what those hidden values contain. This is why the type system could not simply assume that every unknown key had a useful type.</p>
+  <p>PEP 728 makes the contract explicit. Use <code>closed=True</code> when the type must have exactly its declared fields. Use <code>extra_items=T</code> when extension fields are expected and each additional value must be assignable to <code>T</code>. Leave both parameters out when the older open structural behaviour is what the interface needs. Choosing among these options is a schema-design decision, not merely a way to silence an unknown-key diagnostic.</p>
+
+  <h4 class="mt-4">2. Use closed=True for exact object shapes</h4>
+  <p>A closed <code>TypedDict</code> says that no additional items are permitted by the static type contract. This is useful for internal command objects, security-sensitive configuration and request structures where accepting a misspelled or unexpected key would hide a caller mistake. The class definition stays familiar; the important change is the explicit <code>closed=True</code> parameter.</p>
+  <pre><code class="language-python">from typing import NotRequired, TypedDict
+
+class LoginRequest(TypedDict, closed=True):
+    username: str
+    password: str
+    remember_device: NotRequired[bool]
+
+request: LoginRequest = {
+    "username": "demo-user",
+    "password": "not-a-real-password",
+}
+
+# A type checker should reject this extra field:
+invalid: LoginRequest = {
+    "username": "demo-user",
+    "password": "not-a-real-password",
+    "is_admin": True,
+}</code></pre>
+  <p>The <code>remember_device</code> field is optional, but the object is still closed. If the caller supplies it, its value must be a boolean. The <code>is_admin</code> key is not part of the declared contract and should produce a type-checking error. This makes a closed type useful for catching misspellings as well as preventing accidental growth of an internal data structure.</p>
+  <p>Closing a type also affects inheritance. A child of a closed <code>TypedDict</code> remains closed; it cannot reopen the parent and add arbitrary keys. If a hierarchy needs a more specialised shape, design that hierarchy deliberately rather than assuming a closed base behaves like an open one. A closed type is therefore a stronger compatibility commitment: adding a field later may require updating all callers that construct the type.</p>
+
+  <h4 class="mt-4">3. Use extra_items when extensions are part of the contract</h4>
+  <p>Some dictionaries have a stable core and a deliberately extensible edge. An event envelope might always contain an event name and version, while producers can attach additional metadata such as a source label, retry count or trace category. Treating every such field as <code>Any</code> gives up useful checking. Repeating every possible extension as a named field is also awkward when producers evolve independently.</p>
+  <p><code>extra_items</code> provides a value type for keys that are not explicitly declared. The extra keys are non-required: a payload does not need to contain any of them, but if one is present its value must match the specified type. The type of a named field does not need to be compatible with the extra-item type. This differs from a conventional string index signature that forces every property to share one value type.</p>
+  <pre><code class="language-python">from typing import NotRequired, ReadOnly, TypedDict
+
+class EventPayload(
+    TypedDict,
+    extra_items=ReadOnly[str | int | bool],
+):
+    event: str
+    schema_version: int
+    request_id: NotRequired[str]
+
+payload: EventPayload = EventPayload(
+    event="invoice.created",
+    schema_version=2,
+    request_id="req-demo-17",
+    source="billing",
+    retry_count=1,
+    replayed=False,
+)
+
+# The extra values are typed as str | int | bool.
+source = payload["source"]
+retry_count = payload["retry_count"]
+
+# A type checker should reject this: list is not an allowed extra value.
+bad_payload: EventPayload = EventPayload(
+    event="invoice.created",
+    schema_version=2,
+    debug_tags=["billing", "replay"],
+)</code></pre>
+  <p>Here, the named fields keep their own types. The additional <code>source</code>, <code>retry_count</code> and <code>replayed</code> keys are accepted because their values fit the declared union. A list is not accepted as an extra value. This is a practical model for metadata maps where teams need a small stable core but still want a predictable type for extensions.</p>
+  <p>Extra items are not required, regardless of the <code>total</code> setting on the class. The <code>total</code> parameter controls the requiredness of fields declared in that class body; it does not turn arbitrary extension keys into required fields. Likewise, <code>Required</code> and <code>NotRequired</code> qualify named fields, not the <code>extra_items</code> parameter itself. Keep the two questions separate: which named fields must exist, and what values are allowed under unnamed keys?</p>
+
+  <h4 class="mt-4">4. ReadOnly extra items and ownership boundaries</h4>
+  <p>PEP 728 permits the <code>ReadOnly</code> qualifier around the extra-item type. This is useful when a consumer may inspect producer-defined metadata but should not mutate those extension entries through the typed interface. It also gives inheritance more flexibility: a subclass can add a more specific named field whose type is assignable to the read-only extra-item type. A mutable extra-item contract has stricter inheritance rules because changing the type of a writable field could make assignments unsafe.</p>
+  <p>In the previous example, <code>source</code> is read-only from the perspective of static type checking because it is an extra item covered by <code>ReadOnly[str | int | bool]</code>. The explicitly declared fields remain mutable unless they are separately marked read-only. This is not a deep freeze of the dictionary. At runtime the value is still a dictionary, and Python does not prevent a caller from assigning a different value to a key. The qualifier constrains typed code; it does not install a proxy or enforce ownership at runtime.</p>
+  <p>Choose read-only extras when extension values are descriptive metadata owned by the producer, or when a function should consume but not rewrite them. Choose mutable extras only when the API intentionally allows callers to add, replace or delete extension entries and the type-checker rules for mutable items fit the inheritance model. Do not use read-only typing as a security boundary between mutually untrusted components.</p>
+
+  <h4 class="mt-4">5. Keep openness separate from totality and required keys</h4>
+  <p>Three different questions are easy to collapse into one. <code>total=True</code> means fields declared in the current class body are required by default. <code>total=False</code> makes those fields non-required by default. <code>closed=True</code> controls whether unknown keys are allowed. <code>extra_items=T</code> controls the type of allowed unknown values. A type can therefore be both partial and closed, or require its core fields while allowing typed extensions.</p>
+  <pre><code class="language-python">from typing import NotRequired, TypedDict
+
+class PatchSettings(TypedDict, total=False, closed=True):
+    display_name: str
+    notifications_enabled: bool
+    locale: NotRequired[str]
+
+patch: PatchSettings = {"display_name": "Example"}
+# This is valid: every declared field is optional.
+
+# This should fail static checking: the type is closed.
+bad_patch: PatchSettings = {
+    "display_name": "Example",
+    "theme": "dark",
+}</code></pre>
+  <p>This separation makes APIs easier to reason about. A patch document often needs optional known fields but should reject unknown ones, because a typo such as <code>notification_enabled</code> must not be silently ignored. A plugin metadata object may instead need a required identifier plus typed optional extensions. Pick the openness mode first, then decide requiredness for the named fields.</p>
+
+  <h4 class="mt-4">6. Typed extra keyword arguments with Unpack</h4>
+  <p><code>TypedDict</code> can also describe keyword arguments through <code>Unpack</code>. PEP 728 makes this more expressive for functions that accept a known set of named parameters plus additional options of a known value type. This can be useful for wrappers, event emitters and adapter functions that preserve an extension mechanism without reducing every keyword to <code>Any</code>.</p>
+  <pre><code class="language-python">from typing import NotRequired, TypedDict, Unpack
+
+class EmitOptions(TypedDict, extra_items=str | int | bool):
+    event: str
+    schema_version: int
+    request_id: NotRequired[str]
+
+def emit_event(**options: Unpack[EmitOptions]) -> None:
+    event_name = options["event"]
+    version = options["schema_version"]
+    print(event_name, version)
+
+emit_event(
+    event="cache.refreshed",
+    schema_version=1,
+    source="worker",
+    attempt=2,
+)
+
+# A type checker should reject a list-valued extension:
+emit_event(
+    event="cache.refreshed",
+    schema_version=1,
+    tags=["nightly"],
+)</code></pre>
+  <p>For type checking, the extra-item type acts like the type of a variadic keyword parameter after the explicitly declared keys. The example permits the <code>source</code> and <code>attempt</code> options, but rejects a list-valued <code>tags</code> option. This is more precise than annotating <code>**options: object</code> or using <code>Any</code>, and it documents the extension contract at the function boundary.</p>
+  <p>It is still a static contract. The function should validate values if callers can arrive through an untyped boundary, dynamically generated calls, deserialised data or third-party code that does not run the same type checker. Type annotations help maintainers and tools; they do not authenticate a caller or validate a network request.</p>
+
+  <h4 class="mt-4">7. Runtime behaviour: a TypedDict is still a dict</h4>
+  <p>The most important operational limitation is that <code>TypedDict</code> does not perform runtime validation. Calling a <code>TypedDict</code> constructor returns an ordinary dictionary. The declared key and value constraints are used by static type checkers, not by the Python interpreter when values are created or mutated. A <code>TypedDict</code> type also cannot be used as the second argument to <code>isinstance()</code>.</p>
+  <p>Python 3.15 exposes <code>__closed__</code> and <code>__extra_items__</code> on the resulting type object for introspection. These attributes record the class parameters supplied to the definition; they do not inspect each dictionary instance or prove that its contents conform. In particular, a <code>closed=True</code> annotation does not stop an untyped caller from inserting another key into the underlying dictionary.</p>
+  <p>At a trust boundary, validate the actual data before treating it as an application object. For JSON input, parse the bytes and then check that the value is an object, that required fields exist, that each field has the expected runtime type, and that unknown keys follow the chosen policy. A schema-validation library or a focused validation function can enforce those rules. Keep the validator aligned with the <code>TypedDict</code> definition, and test both accepted and rejected payloads. Static checking and runtime validation solve related but different problems.</p>
+
+  <h4 class="mt-4">8. Inheritance, structural typing and migration</h4>
+  <p><code>TypedDict</code> remains structural: two independently declared types can be compatible when their fields and openness rules satisfy the typing specification. PEP 728 adds openness to that compatibility calculation. A closed base remains closed in subclasses. A base with mutable extra items generally requires its subclasses to preserve that extra-item contract. A base with read-only extra items can permit a child to narrow the allowed type or define compatible named fields. These rules preserve safe assignment through a base annotation.</p>
+  <p>Do not treat <code>extra_items</code> as a generic escape hatch for arbitrary inheritance. If a base type allows extra values of <code>int</code>, a child cannot casually introduce a required field whose type violates the parent's extension contract. If you expect children to add named fields, consider whether read-only extra items are the correct base contract. The PEP's examples are worth consulting before building a large hierarchy, because the assignability rules are more detailed than ordinary class inheritance.</p>
+  <p>For older Python versions, the PEP records support in Pyright 1.1.386 and <code>typing_extensions</code> 4.13.0. That does not guarantee every checker/version combination implements every corner of the final specification. Pin and test the checker used in CI, verify its support for the exact features you use, and avoid silently assuming that an older checker understands the new class parameters. The standard-library form shown in this article targets Python 3.15.</p>
+
+  <h4 class="mt-4">9. A practical adoption checklist</h4>
+  <ol>
+    <li>Use the default open form only when structural extension is intentional and unknown values do not need to be read through the base type.</li>
+    <li>Use <code>closed=True</code> for strict object shapes where unexpected fields should be caught during static checking.</li>
+    <li>Use <code>extra_items=T</code> when extension keys are part of the interface and their values share a meaningful type.</li>
+    <li>Use <code>ReadOnly[T]</code> for extension metadata that consumers may inspect but should not change through typed code.</li>
+    <li>Use <code>NotRequired</code> and <code>total=False</code> for optional named fields; do not confuse them with openness.</li>
+    <li>Review inheritance and <code>Unpack</code> behaviour before applying the type across a shared API.</li>
+    <li>Keep runtime validation at input boundaries and test it independently from static type checking.</li>
+  </ol>
+  <p>For a small application, start with one request or event type and add a type-checking test that demonstrates both an accepted extension and a rejected value. For a shared library, document the supported checker versions and the compatibility promise for extension fields. A clear contract prevents consumers from relying on accidental behaviour that the library never intended to support.</p>
+
+  <h4 class="mt-4">Conclusion</h4>
+  <p>PEP 728 gives <code>TypedDict</code> a precise way to describe openness. <code>closed=True</code> models objects that must contain only their declared fields, while <code>extra_items=T</code> models extensible objects whose additional values have a known type. <code>ReadOnly</code> can make those extension values read-only to typed consumers, and <code>Unpack</code> can carry the same contract into keyword-argument APIs. The most important boundary remains unchanged: <code>TypedDict</code> is a static description of an ordinary dictionary, not a runtime validator. Use the new parameters to make interfaces clearer, then validate untrusted data with code that actually inspects it.</p>
+
+  <h4 class="mt-4">References</h4>
+  <ul>
+    <li><a href="https://peps.python.org/pep-0728/" target="_blank" rel="noopener noreferrer">PEP 728 — TypedDict with Typed Extra Items</a></li>
+    <li><a href="https://typing.python.org/en/latest/spec/typeddict.html" target="_blank" rel="noopener noreferrer">Python typing specification — Typed dictionaries</a></li>
+    <li><a href="https://docs.python.org/3.15/library/typing.html#typing.TypedDict" target="_blank" rel="noopener noreferrer">Python 3.15 typing — TypedDict</a></li>
+    <li><a href="https://peps.python.org/pep-0655/" target="_blank" rel="noopener noreferrer">PEP 655 — Required and NotRequired items</a></li>
+    <li><a href="https://peps.python.org/pep-0692/" target="_blank" rel="noopener noreferrer">PEP 692 — Using TypedDict for more precise **kwargs typing</a></li>
+    <li><a href="https://peps.python.org/pep-0705/" target="_blank" rel="noopener noreferrer">PEP 705 — Read-only items in TypedDict</a></li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+</body>
+</html>
