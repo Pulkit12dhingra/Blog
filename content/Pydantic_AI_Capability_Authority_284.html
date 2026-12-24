@@ -108,7 +108,7 @@ def enqueue_handoff(
 <p>Finally, test the actual authorization boundary with two synthetic tenants and a tool that attempts to read a resource outside the caller's scope. The expected result is a server-side denial regardless of what the model says, what the MCP server describes, or how the capability is framed. Log safe decision metadata such as tool name, policy outcome, and a correlation ID, but do not log raw private prompts, credentials, or complete tool payloads. Monitor refused withdrawn-tool calls, denied authorization attempts, compaction frequency, restored-part counts, and context size so regressions are visible.</p>
 <h4 class="mt-4">A practical adoption sequence</h4>
 
-<p>Next, review dynamic toolsets and unload paths. Decide what should happen when a tool disappears mid-run, and add a regression test for a stale call. For capability parts that carry handoff or memory information, define bounded keys and a lifetime that matches the data's meaning. Prefer recomputable state for current values. Add compaction tests before relying on restoration in production, especially if your application uses provider-native compaction, a UI adapter, or a durable execution engine.</p>
+<p>Review dynamic toolsets and unload paths. Decide what should happen when a tool disappears mid-run, and add a regression test for a stale call. For capability parts that carry handoff or memory information, define bounded keys and a lifetime that matches the data's meaning. Prefer recomputable state for current values. Add compaction tests before relying on restoration in production, especially if your application uses provider-native compaction, a UI adapter, or a durable execution engine.</p>
 
 <h4 class="mt-4">Key takeaways</h4>
 <ul>
