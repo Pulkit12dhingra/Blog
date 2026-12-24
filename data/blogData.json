@@ -1705,5 +1705,21 @@
     ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Python_315_Disjoint_Bases.html",
+    "title": "Python 3.15 Disjoint Bases: Safer Multiple Inheritance and Type Checking",
+    "summary": "Understand PEP 800 and Python 3.15 typing.disjoint_base: how object-layout constraints limit multiple inheritance, how checkers reason about impossible overlap, and why the feature primarily matters to library and stub authors.",
+    "date": "2026-12-24",
+    "tags": [
+      "Python",
+      "Python 3.15",
+      "Typing",
+      "PEP 800",
+      "Multiple Inheritance",
+      "Static Analysis"
+    ],
+    "topic": "Python",
+    "contributor": "Pulkit Dhingra"
   }
 ]
