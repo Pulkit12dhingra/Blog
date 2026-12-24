@@ -1689,5 +1689,21 @@
     ],
     "topic": "Python Performance",
     "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Python_315_TypeForm.html",
+    "title": "Python 3.15 TypeForm: Typing Values That Represent Types",
+    "summary": "Use PEP 747 TypeForm to annotate APIs that accept type expressions such as list[int] and str | None, preserve generic relationships, and separate static typing from runtime validation.",
+    "date": "2026-12-24",
+    "tags": [
+      "Python",
+      "Python 3.15",
+      "Typing",
+      "TypeForm",
+      "PEP 747",
+      "Static Analysis"
+    ],
+    "topic": "Python",
+    "contributor": "Pulkit Dhingra"
   }
 ]
