@@ -1737,5 +1737,23 @@
     ],
     "topic": "Python",
     "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Pydantic_AI_Harness_Permissions_1.html",
+    "title": "Permission Modes in Pydantic AI Harness 1.0: Gating Tools, Shell Commands, and File Writes",
+    "summary": "Use Pydantic AI Harness 1.0 full, auto and read-only permission modes to gate file writes, shell commands and mutating tools, connect deferred calls to a person, and keep model authority separate from application authorization.",
+    "date": "2026-12-24",
+    "tags": [
+      "AI",
+      "Pydantic AI",
+      "Pydantic AI Harness",
+      "Agent Security",
+      "Permissions",
+      "Human Approval",
+      "MCP",
+      "Python"
+    ],
+    "topic": "AI & LLM",
+    "contributor": "Pulkit Dhingra"
   }
 ]
