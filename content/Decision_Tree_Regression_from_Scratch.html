@@ -95,216 +95,121 @@
   
     <p>Decision Trees are one of the most intuitive and interpretable models in machine learning. They work by breaking down a dataset into smaller and smaller subsets, while at the same time an associated decision tree is incrementally developed. For regression tasks, the decision tree assigns a constant prediction value (usually the mean of the outputs) to each region it divides the data into. Let’s unpack how decision tree regression works and how to build one entirely from scratch.</p>
   
-    <h2> What Are Decision Trees?</h2>
-    <p>A decision tree is like a flowchart. At each point in the chart, you ask a question about your data: “Is the income greater than $50K?”, “Is the number of rooms less than 6?”, and so on. Based on the answer, the data gets pushed down a branch  left or right. Eventually, you reach a point (called a leaf) where you stop asking questions and just give a prediction. This prediction is often the average of the target values that fall into that leaf.</p>
-  
-    <p>This tree-like logic makes decision trees incredibly interpretable. You can visually trace how a prediction is made, making them popular in applications where transparency is essential.</p>
-  
-    <h2> Why Use Trees for Regression?</h2>
-    <p>Unlike linear regression models that try to draw a straight line through the data, decision trees don’t assume any mathematical form. They break up the feature space in a way that captures non-linear patterns quite effectively. Trees don’t care if one feature is in the thousands and another in decimal values  they’re not affected by feature scaling. Additionally, decision trees can model interactions between features naturally, are easy to visualize, and robust to outliers. They're also flexible enough to be the backbone of powerful ensemble methods like Random Forests and Gradient Boosting.</p>
-  
-    <h2> How Does a Decision Tree Regressor Actually Work?</h2>
-    <p>At the core, a decision tree regressor works by recursively splitting the data in a way that reduces the error in prediction. The quality of a split is typically measured using Mean Squared Error (MSE). For each possible feature and each possible value that feature can take, we calculate how well the split separates the data. The split that results in the lowest MSE is chosen. The process continues until stopping conditions are met  such as reaching a maximum depth or having too few samples to split further.</p>
-  
-    <p>When splitting stops, the node becomes a leaf, and it outputs a constant prediction: usually the average of the target values for the samples in that leaf.</p>
-  
-    <h2>Using Scikit-Learn's DecisionTreeRegressor</h2>
-    <p>While building models from scratch teaches us a lot about the underlying mechanics, in practice, we often rely on libraries like scikit-learn to streamline the workflow. Scikit-learn provides a highly optimized and easy-to-use implementation of decision trees for both classification and regression tasks.
-
-        The following code demonstrates how to apply a decision tree regressor on the California Housing dataset, which contains information about housing in California districts such as median income, number of rooms, and house age. The goal is to predict the median house value for a given set of features.
-        
-        We’ll start by loading the dataset, splitting it into training and testing sets, fitting a decision tree regressor, and evaluating the performance using Mean Squared Error (MSE) and R² Score.
-        </p>
-    <pre><code>
-    from sklearn.datasets import fetch_california_housing
-    from sklearn.model_selection import train_test_split
-    from sklearn.tree import DecisionTreeRegressor
-    from sklearn.metrics import mean_squared_error, r2_score
-
-    housing = fetch_california_housing()
-    X, y = housing.data, housing.target
-
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
-    regressor = DecisionTreeRegressor(random_state=42)
-    regressor.fit(X_train, y_train)
-
-    y_pred = regressor.predict(X_test)
-    print("Mean Squared Error:", mean_squared_error(y_test, y_pred))
-    print("R² Score:", r2_score(y_test, y_pred))</code></pre>
-  <div class="mt-2 mb-4 text-center">
-    <img src="../img/Blog_7_2.png" alt="Result Decision tree regressor" class="img-fluid rounded shadow"/>
-  </div>
-  <h2> Visualizing the Tree</h2>
-  <pre><code>
-    from sklearn.tree import plot_tree
-    import matplotlib.pyplot as plt
-
-    regressor_small = DecisionTreeRegressor(max_depth=3, random_state=42)
-    regressor_small.fit(X_train, y_train)
-
-    plt.figure(figsize=(20,10))
-    plot_tree(regressor_small, feature_names=housing.feature_names, filled=True)
-    plt.title("Decision Tree Regressor (max_depth=3)")
-    plt.show()</code></pre>
-<div class="mt-2 mb-4 text-center">
-    <img src="../img/Blog_7_1.png" alt="Decision Tree Sklearn" class="img-fluid rounded shadow"/>
-  </div>
-
-  <h2> Let’s Build It Ourselves: Decision Tree from Scratch</h2>
-
-<p>Before jumping into the code, let’s break down the algorithm into simple steps. This will help you understand how the tree builds itself recursively by choosing the best splits.</p>
-
-<h4> Step-by-Step Algorithm</h4>
-
-<ol>
-  <li><strong>Base Case Check:</strong>  
-    If the dataset is too small, all values are the same, or we've reached the maximum tree depth, stop and return the mean of the target values as the prediction.
-  </li>
-
-  <li><strong>Find the Best Split:</strong>  
-    Loop through every feature and try multiple threshold values (midpoints between sorted unique values). For each potential split:
-    <ul>
-      <li>Divide the dataset into left and right subsets.</li>
-      <li>Calculate the <strong>Mean Squared Error (MSE)</strong> for each subset.</li>
-      <li>Compute the <strong>weighted average MSE</strong> and compare it to the best seen so far.</li>
-    </ul>
-  </li>
-
-  <li><strong>Choose the Best Feature & Threshold:</strong>  
-    Pick the split with the lowest weighted MSE. If no valid split is found, return the mean target as a leaf.
-  </li>
-
-  <li><strong>Recurse:</strong>  
-    Apply the same procedure to the left and right subsets, increasing the tree depth by 1.
-  </li>
-
-  <li><strong>Build a Node:</strong>  
-    Return a dictionary representing the current node, which stores the <code>feature</code>, <code>threshold</code>, and the recursively built <code>left</code> and <code>right</code> branches.
-  </li>
-</ol>
-
-<p>This stepwise flow matches how the real scikit-learn decision tree grows its branches  only here, we’re coding it ourselves with full control.</p>
-
-
-  <h4>Calculating MSE</h4>
-  <p>The calculate_mse function computes the average squared difference between each value and the mean, measuring the variance (prediction error) within a node.</p>
-  <pre><code>
-    def calculate_mse(y):
-        if len(y) == 0:
-            return 0
-        mean = np.mean(y)
-        return np.mean((y - mean) ** 2)
-    </code></pre>
-
-    <h4>Splitting the Dataset</h4>
-    <p>
-      This function takes in the feature matrix <code>X</code>, target vector <code>y</code>, a specific <code>feature_idx</code>, and a <code>threshold</code> value. 
-      It then splits the dataset into two parts:
-      samples where the selected feature value is less than or equal to the threshold go to the left, and the rest go to the right.
-      This mimics how a decision tree decides which path each data point follows at a node.
-    </p>
-    <pre><code>
-    def split_dataset(X, y, feature_idx, threshold):
-        left_mask = X[:, feature_idx] <= threshold
-        right_mask = X[:, feature_idx] > threshold
-        return X[left_mask], y[left_mask], X[right_mask], y[right_mask]</code></pre>
-    
-        <h4>Finding the Best Split</h4>
-        <p>
-          This function evaluates all possible splits across every feature to determine the one that minimizes the prediction error.
-          It starts by initializing the best MSE as infinity and iterates through each feature.
-          For each feature, it calculates potential split thresholds (midpoints between unique values).
-          For every threshold, it splits the dataset, computes the weighted average of the MSE for the left and right partitions, 
-          and tracks the combination of feature and threshold that gives the lowest MSE.
-          This selected split becomes the node's decision rule in the tree.
-        </p>
-        <pre><code>
-    def find_best_split(X, y):
-        best_mse = float('inf')
-        best_feature = None
-        best_threshold = None
-    
-        for feature_idx in range(X.shape[1]):
-            values = np.unique(X[:, feature_idx])
-            if len(values) <= 1:
-                continue
-            thresholds = (values[:-1] + values[1:]) / 2
-    
-            for threshold in thresholds:
-                X_left, y_left, X_right, y_right = split_dataset(X, y, feature_idx, threshold)
-                if len(y_left) == 0 or len(y_right) == 0:
-                    continue
-    
-                mse = (len(y_left) * calculate_mse(y_left) + len(y_right) * calculate_mse(y_right)) / len(y)
-                if mse < best_mse:
-                    best_mse = mse
-                    best_feature = feature_idx
-                    best_threshold = threshold
-    
-        return best_feature, best_threshold</code></pre>
-    
-
-            <h4>Recursively Building the Tree</h4>
-            <p>
-              This function constructs the decision tree by recursively selecting the best splits. It starts with the full dataset and, at each level, checks whether it should stop:
-              either due to reaching the maximum depth, having too few samples, or having all identical target values. 
-              If so, it returns the mean of the current targets, which becomes a leaf prediction.
-              Otherwise, it finds the best split, partitions the data accordingly, and calls itself recursively on the left and right subsets.
-              The result is a nested dictionary structure, where each node stores the feature index, split threshold, and its child nodes.
-            </p>
-            <pre><code>
-    def build_tree(X, y, depth=0, max_depth=3, min_samples_split=10):
-        if len(y) == 0:
-            return 0
-    
-        if depth >= max_depth or len(y) < min_samples_split or np.all(y == y[0]):
-            return float(np.mean(y))
-    
-        feature, threshold = find_best_split(X, y)
-        if feature is None:
-            return float(np.mean(y))
-    
-        X_left, y_left, X_right, y_right = split_dataset(X, y, feature, threshold)
-    
-        return {
-            'feature': feature,
-            'threshold': threshold,
-            'left': build_tree(X_left, y_left, depth + 1, max_depth, min_samples_split),
-            'right': build_tree(X_right, y_right, depth + 1, max_depth, min_samples_split)
-        }
-            </code></pre>
-            
-            <h2> Predicting with the Tree</h2>
-            <p>
-              This function makes a prediction for a single input sample by traversing the tree from root to leaf.
-              At each node, it checks whether the input's feature value is less than or equal to the split threshold.
-              Based on the result, it moves to the left or right subtree. This recursive descent continues until a leaf node is reached,
-              which holds the final predicted value (typically the mean of the training targets in that region).
-            </p>
-            <pre><code>
-    def predict(tree, x):
-        if not isinstance(tree, dict):
-            return tree
-        feature = tree['feature']
-        threshold = tree['threshold']
-        if x[feature] <= threshold:
-            return predict(tree['left'], x)
-        else:
-            return predict(tree['right'], x)
-            </code></pre>
-            
-  
-    <h2> Comparing Results</h2>
-    <p>Scikit-learn's implementation is fast, scalable, and comes with pruning options. Your hand-coded version is perfect for learning, customization, or academic purposes  and surprisingly close in output for small depths.</p>
-    <div class="mt-2 mb-4 text-center">
-        <img src="../img/Blog_7_3.png" alt="Decision tree comparison" class="img-fluid rounded shadow"/>
+<style>
+      .bsba-video-section { margin: 1.75rem 0 2rem; }
+      .bsba-video-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        background: #07111f;
+      }
+      .bsba-video-frame iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .bsba-video-note { margin-top: 0.65rem; font-size: 0.9rem; }
+    </style>
+<section class="bsba-video-section" aria-labelledby="bsba-video-heading">
+      <h4 id="bsba-video-heading" class="mt-4">Watch the Video Lesson</h4>
+      <div class="bsba-video-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/Ukk4rl6sQ_g"
+          title="Decision Tree Regression Explained Visually | Build from Scratch in Python"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
       </div>
-    <h2> Final Thoughts</h2>
-    <p>Writing a decision tree regressor from scratch demystifies one of the most popular algorithms in machine learning. It’s all about finding the right place to split  again and again  until further splitting no longer helps. With just a bit of math and recursion, we’ve rebuilt a fundamental ML tool from the ground up.</p>
+
+    </section>
+<h4 class="mt-4">From a straight line to a staircase</h4>
+<p>A linear regression model combines features into a weighted sum. A regression tree instead partitions the feature space using questions such as whether median income is below a threshold. Each observation follows a path from the root to a leaf. Under squared-error loss, the optimal constant prediction within a leaf is the mean of its training targets. A one-dimensional tree therefore produces a piecewise constant function rather than a straight line.</p>
+<p>With several features, the splits form axis-aligned regions. A second question can depend on the outcome of the first, so trees can represent interactions without explicitly adding interaction terms. Standard feature scaling is not required for ordinary numeric threshold splits. However, squared-error trees can be sensitive to outliers, and small changes in training data may change the learned structure. They also do not naturally extrapolate beyond their learned leaf values.</p>
+<h4 class="mt-4">Finding the best split by hand</h4>
+<p>Consider six illustrative observations with feature values 1, 2, 3, 4, 5, 6 and targets 2, 3, 3, 8, 9, 11. The parent mean is 6 and its mean squared error is 12. Candidate thresholds are the midpoints between consecutive distinct feature values. Equal feature values must stay together.</p>
+<p>At threshold 3.5, the left targets are 2, 3, 3 and the right targets are 8, 9, 11. Their means are 8/3 and 28/3. Compute each child's MSE around its own mean, then weight by the number of observations in that child. This matters especially when the two groups have different sizes. The weighted child MSE is (n_left × MSE_left + n_right × MSE_right) / n.</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Threshold</th><th>Weighted child MSE</th></tr></thead><tbody><tr><td>1.5</td><td>8.8000</td></tr><tr><td>2.5</td><td>5.8750</td></tr><tr><td>3.5</td><td>0.8889</td></tr><tr><td>4.5</td><td>4.0000</td></tr><tr><td>5.5</td><td>7.0000</td></tr></tbody></table></div>
+<p>The minimum is 0.8889 at threshold 3.5, a reduction of approximately 11.1111 from the parent error. Repeat the search independently in each child. At depth two, the left child splits at 1.5 and the right at 5.5. The four leaf predictions are 2, 3, 8.5 and 11. A new input of 4 goes right at the root, then left at the next question, returning 8.5 without refitting.</p>
+<h4 class="mt-4">Implementing the regression tree in NumPy</h4>
+<p>The implementation below is the one used in the video. It assumes nonempty finite numeric arrays, a one-dimensional target, nonnegative maximum depth and a positive minimum leaf size. Rather than copying the dataset for every candidate, sort each feature and carry the targets along in the same order. Prefix sums of targets and squared targets allow all candidate errors to be evaluated together. For a group of k targets, the sum of squared deviations from the mean is sum(y²) − sum(y)²/k.</p>
+<pre><code class="language-python">import numpy as np
+
+def best_split(X, y, min_leaf=1):
+    best = (np.inf, None, None)
+    n = len(y)
+    for j in range(X.shape[1]):
+        order = np.argsort(X[:, j], kind=&quot;stable&quot;)
+        x, z = X[order, j], y[order]
+        k = np.arange(1, n)
+        valid = (x[:-1] &lt; x[1:]) &amp; (k &gt;= min_leaf) &amp; (n-k &gt;= min_leaf)
+        s, q = np.cumsum(z)[:-1], np.cumsum(z*z)[:-1]
+        loss = (q-s*s/k + (np.sum(z*z)-q) -
+                (np.sum(z)-s)**2/(n-k))/n
+        loss = np.where(valid, loss, np.inf)
+        i = np.argmin(loss)
+        if loss[i] &lt; best[0]:
+            best = (float(loss[i]), j, float(x[i]+(x[i+1]-x[i])/2))
+    return best
+
+def build_tree(X, y, depth=0, max_depth=3, min_leaf=1):
+    leaf = float(np.mean(y))
+    if depth &gt;= max_depth or len(y) &lt; 2*min_leaf or np.all(y == y[0]):
+        return leaf
+    loss, j, t = best_split(X, y, min_leaf)
+    if j is None or loss &gt;= np.var(y)-1e-12:
+        return leaf
+    left = X[:, j] &lt;= t
+    return dict(feature=j, threshold=t,
+                left=build_tree(X[left], y[left], depth+1, max_depth, min_leaf),
+                right=build_tree(X[~left], y[~left], depth+1, max_depth, min_leaf))
+
+def predict(tree, x):
+    while isinstance(tree, dict):
+        tree = tree[&quot;left&quot;] if x[tree[&quot;feature&quot;]] &lt;= tree[&quot;threshold&quot;] else tree[&quot;right&quot;]
+    return tree</code></pre>
+<p>The split search masks boundaries between identical feature values and candidates with too few observations in either child. It chooses the lowest weighted error across features, with the first encountered candidate winning ties. The recursive builder stops at the depth limit, when the node is too small, when targets are identical, or when no split improves variance by more than the numerical tolerance. A leaf is represented by a float and an internal node by a dictionary. Prediction traverses this dictionary until it reaches a float.</p>
+<p>This is an educational implementation, not a production replacement for scikit-learn. It sorts features again at each node, does not support missing values or sample weights, and uses a simple stopping tolerance. Prefix-sum arithmetic may suffer cancellation for very large target offsets. Library implementations also differ in tie handling, precision and pruning.</p>
+<h4 class="mt-4">California Housing experiment</h4>
+<p>Use the 20,640 district observations and eight numeric features in the California Housing dataset. Split into 16,512 training observations and 4,128 test observations with random state 42. No scaler is necessary. Fit the custom model and scikit-learn at maximum depth three, then compare predictions on the same held-out data.</p>
+<pre><code class="language-python">from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.metrics import mean_squared_error, r2_score
+
+X, y = fetch_california_housing(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+tree = build_tree(X_train, y_train, max_depth=3)
+pred = np.array([predict(tree, x) for x in X_test])
+reference = DecisionTreeRegressor(max_depth=3, random_state=42)
+reference.fit(X_train, y_train)
+ref_pred = reference.predict(X_test)
+print(mean_squared_error(y_test, pred), r2_score(y_test, pred))
+print(np.max(np.abs(pred - ref_pred)))</code></pre>
+<p>The measured test MSE is 0.6424 and R² is 0.5098. The maximum absolute prediction difference is approximately 2.93 × 10⁻¹⁴ for this dataset and configuration; this is not a guarantee of identical predictions on all datasets. The root uses median income with threshold 5.08645 and the tree contains eight leaves. The target is measured in units of 100,000 US dollars, so MSE is in squared target units. R² is not classification accuracy.</p>
+<h4 class="mt-4">How depth changes generalization</h4>
+<p>Train reference trees at several depths to observe the trade-off between training fit and held-out error. The following loop reproduces the depth experiment shown in the video.</p>
+<pre><code class="language-python">for depth in [1, 2, 3, 5, 10, 20]:
+    model = DecisionTreeRegressor(max_depth=depth, random_state=42)
+    model.fit(X_train, y_train)
+    train_mse = mean_squared_error(y_train, model.predict(X_train))
+    test_pred = model.predict(X_test)
+    print(depth, train_mse, mean_squared_error(y_test, test_pred),
+          r2_score(y_test, test_pred), model.get_n_leaves())</code></pre>
+<div class="table-responsive"><table class="table"><thead><tr><th>Depth</th><th>Train MSE</th><th>Test MSE</th><th>Test R²</th><th>Leaves</th></tr></thead><tbody><tr><td>1</td><td>0.9130</td><td>0.9441</td><td>0.2795</td><td>2</td></tr><tr><td>2</td><td>0.7325</td><td>0.7543</td><td>0.4244</td><td>4</td></tr><tr><td>3</td><td>0.6177</td><td>0.6424</td><td>0.5098</td><td>8</td></tr><tr><td>5</td><td>0.4843</td><td>0.5245</td><td>0.5997</td><td>32</td></tr><tr><td>10</td><td>0.2209</td><td>0.4165</td><td>0.6822</td><td>788</td></tr><tr><td>20</td><td>0.0057</td><td>0.4874</td><td>0.6281</td><td>12332</td></tr></tbody></table></div>
+<p>Training error falls throughout the experiment. Test error improves through depth ten among the tested settings, then rises at depth twenty, even as training error approaches zero. This is an illustration of overfitting, not a recommended method for choosing depth. In practice, select hyperparameters using cross-validation on training data and reserve the test set for final evaluation. Minimum leaf size and cost-complexity pruning are other ways to control complexity.</p>
+<h4 class="mt-4">Final thoughts</h4>
+<p>A regression tree repeatedly chooses a question that reduces weighted squared error and predicts the mean at each terminal region. The same mechanism underlies more advanced tree ensembles. The original notebook below is a historical companion using the simpler exhaustive split search; the updated implementation above matches the video.</p>
   </div>
   <h4 class="mt-4"> Reference</h4>
-  <p><a href="https://github.com/Pulkit12dhingra/Blog/blob/main/notebooks/decision_tree.ipynb" target="_blank">decision_tree.ipynb on GitHub</a></p>
+  <p><a href="https://github.com/Pulkit12dhingra/Blog/blob/main/notebooks/decision_tree.ipynb" target="_blank" rel="noopener noreferrer">decision_tree.ipynb on GitHub</a></p>
 
   </div>
   
