@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Pydantic_AI_Harness_Permissions_1.html" />
+  <meta name="description" content="Use Pydantic AI Harness 1.0 permission modes to gate file writes, shell commands, and mutating tools with explicit approval boundaries." />
+  <title>Permission Modes in Pydantic AI Harness 1.0: Gating Tools, Shell Commands, and File Writes | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+  <meta property="og:title" content="Permission Modes in Pydantic AI Harness 1.0: Gating Tools, Shell Commands, and File Writes" />
+  <meta property="og:description" content="Understand full, auto, and read-only permission modes, tool annotations, deferred approval, and the limits of model-mediated safety." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Pydantic_AI_Harness_Permissions_1.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Permission Modes in Pydantic AI Harness 1.0: Gating Tools, Shell Commands, and File Writes" />
+  <meta name="twitter:description" content="Understand full, auto, and read-only permission modes, tool annotations, deferred approval, and the limits of model-mediated safety." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+</head>
+<body>
+<div class="container mt-4">
+<a href="../index.html" class="btn btn-outline-secondary btn-sm mb-3">← Back to Blog</a>
+<h2 class="fw-bold mb-3">Permission Modes in Pydantic AI Harness 1.0: Gating Tools, Shell Commands, and File Writes</h2>
+<p class="text-muted"><strong>Required prerequisites:</strong> Python fundamentals, Pydantic AI agents and tool calling, and basic command-line concepts. Examples target Python 3.13+ with <code>pydantic-ai-harness==1.0.0</code> and its paired Pydantic AI 2.84.0. <strong>Optional further reading:</strong> <a href="Pydantic_AI_Capability_Authority_284.html">Trust Boundaries in Pydantic AI: Capability Authority and Compaction</a>, <a href="Plugins_Tools_Integrations_MCP.html">Plugins, Tools, Integrations, and MCP</a>, and <a href="Google_ADK_2x_Human_Approval_Resilience.html">Google ADK Human Approval and Resilient Workflows</a>.</p>
+<p>A coding agent can read a file, edit a source tree, run a test suite, install a package, or delete a directory. The same tool interface that makes an agent useful also gives its model a route to cause real side effects. A prompt saying “be careful” is not a permission system, and a tool description saying “read-only” does not enforce anything by itself. The application needs a deterministic policy boundary between a proposed tool call and its execution.</p>
+<p>Pydantic AI Harness provides that boundary through the <code>Permissions</code> capability. It combines a small number of permission modes with rules and a deferred approval mechanism. The design is useful because it can leave routine exploration available while asking before selected actions. It also makes an important distinction: model reasoning can help decide what to request, but the permission layer decides whether the call is allowed to run.</p>
+<p>Harness 1.0.0 was published on December 23, 2026 and ships with Pydantic AI 2.84.0. The Harness versioning policy changed at 1.0: the package now follows a stable 1.x compatibility policy rather than mirroring every Pydantic AI minor version. Pin the pair you test, and check the package metadata before upgrading either component independently.</p>
+
+<h4 class="mt-4">Permission modes define the default posture</h4>
+<p><code>Permissions</code> supports three modes. <code>full</code> is the default and allows the covered actions to run. It is suitable only when the agent is operating inside a deliberately trusted environment and the application has separately constrained the workspace and available tools. <code>auto</code> is a selective mode: file writes are allowed, shell commands are allowed unless they match configured ask rules, and tools explicitly annotated as non-read-only require approval. <code>read-only</code> asks before file writes, commands, IPython cells, and annotated mutating tools.</p>
+<table class="table table-bordered table-sm">
+<thead><tr><th>Mode</th><th>File writes</th><th>Commands and IPython</th><th>Non-read-only tools</th></tr></thead>
+<tbody>
+<tr><td><code>full</code></td><td>Run</td><td>Run</td><td>Run</td></tr>
+<tr><td><code>auto</code></td><td>Run</td><td>Run unless a rule matches</td><td>Ask</td></tr>
+<tr><td><code>read-only</code></td><td>Ask</td><td>Ask</td><td>Ask</td></tr>
+</tbody>
+</table>
+<p>These defaults are not a complete operating-system sandbox. They are a framework-level decision point for tool calls that the capability recognizes. A command launched by an allowed shell tool still runs with the operating-system permissions of that process. A local workspace can expose every file and network resource the process can already reach. Use a container or remote sandbox when the threat model requires isolation from the host, and keep filesystem roots, credentials, network egress, and process privileges narrow.</p>
+
+<h4 class="mt-4">What the permission layer can recognize</h4>
+<p>File writes are identified by the kind of operation, not merely by a tool's display name. The documented file-system write operations include creating directories and writing or editing files. Commands are recognized through tool metadata that identifies the argument containing shell code. IPython execution is also treated as a command-like operation because a cell can write files or execute shell lines. This matters when wrapping or renaming tools: policy should follow the operation metadata rather than assume that a familiar name is the only route to a side effect.</p>
+<p>Other tools are checked when their annotations explicitly declare <code>read_only=False</code>, such as a mutating MCP tool. A tool with <code>read_only=True</code> is not gated by this rule. Crucially, an absent read-only annotation is not treated as proof that a tool is safe: it is not checked by this particular annotation-based rule. Audit custom tools and MCP servers, and add truthful annotations. Do not use a missing annotation as a shortcut around approval.</p>
+<p>In version 2.83.0, Pydantic AI added the permission-mode behavior that asks before explicitly non-read-only tools in <code>auto</code> and <code>read-only</code> modes. A held request uses the <code>tool</code> action and identifies the call as a tool subject. If a tool has side effects, declare that fact and test the behavior. If the operation's impact depends on arguments, add an application rule that can inspect the relevant arguments instead of relying on a broad label.</p>
+
+<h4 class="mt-4">Connect deferred calls to a person</h4>
+<p>When a permission mode asks, the tool call is deferred rather than executed. The run can return a <code>DeferredToolRequests</code> result if no handler resolves it. To ask a person during the run, the Harness documentation combines <code>Permissions</code> with <code>HandleDeferredToolCalls</code> and <code>approval_ask</code>. The approver receives a typed request and returns a <code>PermissionDecision</code>. A denial becomes a tool result explaining that the operation was denied; it does not execute the original operation.</p>
+<p>The example below follows the documented API shape. It uses a local workspace only to make the capability composition clear. The interactive prompt is deliberately simple: a production application should replace it with an authenticated UI or approval service that identifies the person, displays the exact operation and target, and records an auditable decision. Do not treat a model-generated explanation as the approval.</p>
+<pre><code class="language-python">from pathlib import Path
+
+from pydantic_ai import Agent
+from pydantic_ai.capabilities import HandleDeferredToolCalls, LocalWorkspace
+from pydantic_ai_harness.file_system import FileSystem
+from pydantic_ai_harness.permissions import (
+    PermissionDecision,
+    PermissionRequest,
+    Permissions,
+    approval_ask,
+)
+from pydantic_ai_harness.shell import Shell
+
+async def approve(request: PermissionRequest) -> PermissionDecision:
+    print(f"Requested action: {request.subject}")
+    answer = input("Allow this action? [y/N] ").strip().lower()
+    return PermissionDecision(
+        approved=answer == "y",
+        remember=False,
+    )
+
+Path("./agent-workspace").mkdir(exist_ok=True)
+
+agent = Agent(
+    "test",
+    capabilities=[
+        LocalWorkspace("./agent-workspace"),
+        FileSystem(),
+        Shell(),
+        Permissions("read-only"),
+        HandleDeferredToolCalls(approval_ask(approve)),
+    ],
+)</code></pre>
+<p>The test model avoids provider credentials in this wiring example; it does not mean a real model call is unnecessary when the agent is used. The important composition is that the workspace, file and shell capabilities expose operations, <code>Permissions</code> classifies the calls, and <code>HandleDeferredToolCalls</code> routes held requests to the approver. A production approval screen should show the full normalized tool name, arguments, workspace, and any resource identifier needed to understand impact. If the request cannot be rendered unambiguously, deny it.</p>
+<p>Keep the approval decision close to execution. Do not approve a vague request such as “clean up the project” and then allow the model to choose arbitrary shell commands afterward. Each deferred call should be checked against its actual arguments and current context. A person who approves a file write should understand which file is affected; approval for one path should not silently authorize a different path reached through a symlink or a changed workspace.</p>
+
+<h4 class="mt-4">Rules narrow the mode further</h4>
+<p>Modes are a default posture, not the only policy input. Rules can allow, ask about, or deny calls based on tool names, commands, and protected paths. For example, an <code>auto</code> configuration can allow ordinary test commands but ask before a deployment command. A protected-path rule can require approval before changing a release manifest even when other file writes are permitted. A deny rule is useful for operations that should never be offered to the model in that environment.</p>
+<p>Think of the policy as a decision table. First decide which operations are categorically denied. Next identify sensitive operations that require a person. Then let a mode govern the remaining calls. Avoid a long list of fragile command substrings as the only defence: shell syntax, quoting, command chaining, interpreters, scripts, and indirect execution can make string matching incomplete. For high-impact operations, expose a narrow application tool with typed arguments and enforce the policy inside that tool. A command allowlist is not equivalent to a complete command sandbox.</p>
+<p>Protected paths also need filesystem-aware reasoning. A path that appears to be inside a workspace may resolve through a symlink to a different location. The permission documentation describes path checks that follow symlinks for remembered file-write approvals. Your own tools should resolve paths against an approved root, reject traversal, and avoid following unexpected links. Apply the same validation again at the operation boundary; do not trust the model to normalize a path correctly.</p>
+
+<h4 class="mt-4">Remembered approvals have a scope</h4>
+<p>A person can return a decision with <code>remember=True</code>. That lets later calls with the same tool and matching command, path, or arguments run without asking again for the rest of the conversation. The identity is tied to the conversation, and workspace context matters: an approval made in one workspace does not automatically apply after moving to another. For file writes, the in-process approval is scoped to the file reached, with symlinks followed.</p>
+<p>Remembering approval is a usability feature, not a blanket grant. Use it only for low-risk, repeatable operations whose arguments are stable and whose scope is obvious. Do not remember a permission for a broad shell command, an arbitrary network request, a destructive database operation, or a tool whose effect changes based on hidden external state. If the action's risk changes between calls, ask again. A new conversation should not inherit remembered approval merely because the user is the same person.</p>
+<p>Durable execution adds a persistence detail. In supported durable workflows, remembered approvals are recorded in message history so replay can preserve the decision. That makes the provenance of history important: client-submitted history must be sanitized, and the approval metadata must be created by trusted application code after authenticating the person who answered. The documentation also notes engine-specific differences in how the deferred approval handler receives and resolves resume tokens. Check the current engine compatibility guidance before using the same callback with Temporal, Absurd, AWS Lambda, or another durable engine.</p>
+
+<h4 class="mt-4">Permission modes do not replace application authorization</h4>
+<p>A permission mode answers whether a tool call should run under the agent's current policy. It does not prove that the caller owns the resource named in the arguments. A model can still propose another tenant's document ID, an administrator-only action, or a destructive query. The tool implementation must derive identity from authenticated server-side context and enforce tenant, role, and resource checks independently. Never let the model choose its own user ID or permission level.</p>
+<p>Similarly, a human approval is not a substitute for authorization. A user may be allowed to approve an action only within their own scope. The application must verify who is answering, what resource they can approve, and whether the approval remains valid at execution time. If an action is financial, destructive, externally visible, or difficult to reverse, consider a second confirmation or a purpose-built transaction workflow with idempotency and an audit record. The permission capability cannot make a business process atomic.</p>
+<p>Authority framing is another separate concern. Pydantic AI's capability authority controls how instructions and tool definitions are presented to the model. Permission modes control whether selected tool calls proceed. Application authorization controls what the authenticated caller may do. These layers complement one another, but none implies the others. A tool described as untrusted data can still perform a dangerous operation if the server authorizes it incorrectly.</p>
+
+<h4 class="mt-4">Test the policy as a matrix</h4>
+<p>Do not test only that an approval dialog appears. Build a matrix covering each mode, operation class, and expected outcome. In <code>full</code>, verify that covered operations run only in the intentionally trusted test workspace. In <code>auto</code>, verify that a declared mutating tool is deferred, an allowed read-only tool runs, and configured command rules ask or deny as intended. In <code>read-only</code>, verify that writes and commands are deferred. Also test a tool with no annotation so the team understands that the annotation-based rule does not infer safety from absence.</p>
+<p>Test the denial path and ensure the underlying operation was never called. Test approval for one file and a second file reached through a symlink. Test a workspace change, a new conversation, and a durable replay. For command rules, include shell metacharacters, quoted arguments, command chaining, and a script that invokes another program. If the application exposes a mutating MCP server, test both the tool annotation and the server-side authorization check. These tests should assert observable execution, not merely inspect the model's final text.</p>
+<p>Record safe telemetry: permission mode, normalized tool name, rule identifier, allow/ask/deny result, approval source, and a correlation ID. Avoid logging raw prompts, secrets, full private file contents, or sensitive arguments. Monitor approval rates, denied calls, repeated requests, and unexpected calls that were not classified. A sudden fall in approval prompts may mean the model became safer, but it may also mean an annotation disappeared or a tool was no longer recognized. Alert on policy configuration drift.</p>
+
+<h4 class="mt-4">A practical adoption sequence</h4>
+<p>Start with an inventory of every capability and tool, including MCP tools, workspace operations, and custom wrappers. Mark side effects explicitly and identify any operation that should be impossible in the current environment. Choose <code>read-only</code> while validating the policy, then introduce <code>auto</code> only after command rules and mutating-tool annotations are tested. Add a person-backed deferred approval handler for the calls that genuinely need a decision. Keep broad shell access out of production where a narrow typed tool can express the intended operation more safely.</p>
+<p>Finally, decide which approvals may be remembered, how long they remain valid, and how durable history is trusted. Test the real authorization layer with synthetic users and resources. If a tool can reach data outside the authenticated caller's scope, fix that boundary before relying on any model-facing permission setting. The goal is not to make the model responsible for security. It is to make every side-effecting path pass through a policy the application can explain, test, and observe.</p>
+
+<h4 class="mt-4">Key takeaways</h4>
+<ul>
+  <li>Use <code>read-only</code> as a cautious starting posture and <code>auto</code> when explicit rules and tool annotations define safe defaults.</li>
+  <li>Declare mutating tools with <code>ToolAnnotations(read_only=False)</code>; an absent annotation is not a safety guarantee.</li>
+  <li>Deferred approval must be resolved by an authenticated person or a deliberately configured reviewer, with the exact operation visible.</li>
+  <li>Remembered approvals are scoped to matching calls, conversations, and workspace context; durable history must be trusted and sanitized.</li>
+  <li>Permission modes do not provide tenant authorization, operating-system isolation, or a complete shell sandbox.</li>
+</ul>
+<h4 class="mt-4">References</h4>
+<ul>
+  <li><a href="https://pydantic.dev/docs/ai/harness/permissions/" target="_blank" rel="noopener noreferrer">Pydantic AI Harness: Permissions</a></li>
+  <li><a href="https://github.com/pydantic/pydantic-ai/releases/tag/v2.83.0" target="_blank" rel="noopener noreferrer">Pydantic AI v2.83.0 release notes (December 19, 2026)</a></li>
+  <li><a href="https://github.com/pydantic/pydantic-ai/releases/tag/v2.84.0" target="_blank" rel="noopener noreferrer">Pydantic AI v2.84.0 release notes (December 22, 2026)</a></li>
+  <li><a href="https://github.com/pydantic/pydantic-ai/blob/main/docs/harness/index.md" target="_blank" rel="noopener noreferrer">Pydantic AI Harness version policy</a></li>
+  <li><a href="https://pypi.org/project/pydantic-ai-harness/" target="_blank" rel="noopener noreferrer">Pydantic AI Harness package and release provenance</a></li>
+  <li><a href="https://pydantic.dev/docs/ai/core-concepts/authority/" target="_blank" rel="noopener noreferrer">Pydantic AI provenance and authority</a></li>
+</ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>
