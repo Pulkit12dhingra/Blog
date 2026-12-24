@@ -1549,7 +1549,7 @@
   {
     "file": "UV_Package_Manager.html",
     "title": "UV: The Lightning-Fast Python Package Manager",
-    "summary": "Discover UV, the blazingly fast Python package manager built in Rust. Learn how it's 10-100x faster than pip and why it's becoming the go-to tool for modern Python development.",
+    "summary": "Explore uv for Python dependency management, project environments, lockfiles, caching, and reproducible workflows, including important changes in uv 0.14.0.",
     "tags": [
       "Python",
       "Package Manager",
