@@ -122,7 +122,7 @@
   <h4 class="mt-5">1. Installation</h4>
 
   <p>
-    ADK requires Python 3.9 or higher. Create a dedicated virtual environment first to keep things clean:
+    The original examples were written for an earlier ADK release. Google ADK Python 1.40.0 requires Python 3.10 or newer; use a supported interpreter when reproducing the security updates below. Create a dedicated virtual environment first to keep things clean:
   </p>
 
   <pre><code class="language-python"># Create and activate a virtual environment
@@ -370,7 +370,113 @@ INFO:     Uvicorn running on http://localhost:8000</code></pre>
   </p>
 
   <!-- ===================== SECTION 6 ===================== -->
-  <h4 class="mt-5">6. Conclusion</h4>
+  <h4 class="mt-5">6. Security hardening in ADK Python 1.40.0</h4>
+
+  <p>
+    The original examples above explain the basic agent lifecycle, but they predate an important security update. On 18 December 2026, Google released <strong>google-adk 1.40.0</strong> on the 1.x line. The release backports 19 Tier 0 security hardening fixes into the v1 branch. It is not an ADK 2.x release, and it does not make older tutorial snippets automatically compatible with the 2.x workflow runtime. Keep the version boundary explicit when maintaining an existing application.
+  </p>
+
+  <p>
+    The changes are useful because an agent does more than generate text. It loads configuration, restores state, constructs tool requests, executes commands and may deploy containers. Each of those operations crosses a trust boundary. A prompt can ask an agent to call a tool, but the framework must still decide whether the resulting destination, command, query or serialized object is safe to process.
+  </p>
+
+  <h5 class="mt-4">6.1 Protect outbound tools from SSRF</h5>
+
+  <p>
+    Server-side request forgery (SSRF) occurs when an application is tricked into making a network request to a destination chosen by an untrusted party. For an agent, the destination may come indirectly from an OpenAPI document, a tool argument or a page the model was asked to inspect. A seemingly ordinary URL can resolve to a loopback service, a private subnet, a link-local address or a cloud metadata endpoint. If the agent runtime has access to those networks, an unrestricted fetch tool can become a bridge into infrastructure that was never intended to be exposed to the model.
+  </p>
+
+  <p>
+    ADK 1.40.0 adds host and IP validation, pins requests to the validated address, and blocks redirects in the protected request path. The default is to reject loopback, private, link-local and internal/local host targets. The protection covers <code>RestApiTool</code>, <code>OpenAPIToolset</code>, <code>APIHubToolset</code>, <code>ApplicationIntegrationToolset</code>, <code>load_web_page</code> and <code>ComputerUseToolset</code>. Pinning matters because checking a hostname and then allowing the HTTP client to resolve it again can create a time-of-check/time-of-use gap. Redirect blocking also prevents a permitted public URL from silently redirecting the request to a prohibited destination.
+  </p>
+
+  <p>
+    The following configuration keeps the default deny behaviour when building tools from an OpenAPI specification. The specification is illustrative; use a reviewed, version-controlled document rather than accepting a model-generated specification at runtime.
+  </p>
+
+  <pre><code class="language-python">from google.adk.tools.openapi_tool.openapi_spec_parser.openapi_toolset import (
+    OpenAPIToolset,
+)
+
+OPENAPI_SPEC = """
+openapi: 3.0.0
+info:
+  title: Example status API
+  version: "1.0"
+servers:
+  - url: https://api.example.com
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service status
+"""
+
+# ADK Python 1.40.0: private-network access remains disabled by default.
+status_tools = OpenAPIToolset(
+    spec_str=OPENAPI_SPEC,
+    spec_str_type="yaml",
+    allow_private_network_access=False,
+)</code></pre>
+
+  <p>
+    The explicit <code>False</code> is shown to make the policy visible in code reviews; omitting the argument also keeps the default. Do not treat this setting as a substitute for validating the OpenAPI document, authentication configuration or tool permissions. It controls the private-network exception, not whether an operation is appropriate for a particular user.
+  </p>
+
+  <p>
+    Some enterprise agents legitimately call an internal service. In that case, <code>allow_private_network_access=True</code> is an explicit trust decision, not a quick fix for a failing request. Enable it only on the narrow toolset that needs the route, restrict the destination through network egress controls, use service authentication, and test the exact internal endpoints. Avoid enabling it globally just because one integration uses a private address. The flag permits private-network access; it does not create a safe network boundary by itself.
+  </p>
+
+  <h5 class="mt-4">6.2 Treat configuration and restored sessions as untrusted input</h5>
+
+  <p>
+    Agent configuration is executable in effect even when it looks declarative. A YAML file can select tools, agents and dependencies, so unsafe deserialization or internal-only configuration switches can turn a configuration-loading path into a code-execution path. Version 1.40.0 blocks YAML and ruamel deserialization entry points in agent-config code references, internal ADK toggles, core dependency execution gadgets and private built-in tool names in YAML agent configurations. Continue to use safe YAML loading, keep configuration under code review, and do not let an end user submit arbitrary agent configuration for the server to load.
+  </p>
+
+  <p>
+    The release also tightens legacy session restoration. Older v0 session data stored <code>events.actions</code> in a pickled representation. Python pickle is not a general-purpose format for untrusted data: deserializing attacker-controlled objects can invoke code during object reconstruction. ADK now uses a restricted unpickler for that legacy field and permits only expected ADK, Pydantic and standard-library types. This is a compatibility measure for the old schema, not a recommendation to store new user-controlled state as pickle. Prefer explicit, schema-validated JSON-compatible state for application data, and treat old session stores as migration inputs that need provenance and access controls.
+  </p>
+
+  <h5 class="mt-4">6.3 Close command, SQL and deployment injection gaps</h5>
+
+  <p>
+    The release hardens several places where values cross into interpreters or query languages. <code>ExecuteBashTool</code> now matches allow-list entries on whole shell tokens rather than raw string prefixes. A prefix check can make an entry intended for <code>ls</code> also match a different executable whose name begins with those characters. Token-aware matching narrows that ambiguity, but an allow-list is still not a sandbox: avoid exposing a shell tool unless the agent genuinely needs it, and grant the smallest command set possible.
+  </p>
+
+  <p>
+    BigQuery tools gain SQL injection guards, including validation of the <code>target_data</code> subquery used by <code>detect_anomalies</code>. Protected write mode is confined to the session's anonymous dataset. Spanner database identifiers are checked against the expected grammar before they are interpolated into a <code>CREATE DATABASE</code> statement. These changes reinforce a general rule for custom tools: parameterize values, validate identifiers separately, and never assume that a string produced by a model is safe SQL.
+  </p>
+
+  <p>
+    The CLI also validates <code>app_name</code> and Dockerfile environment/literal values against newline injection. Generated Dockerfile <code>RUN</code> and <code>CMD</code> instructions use exec form, reducing the opportunity for an input value to alter the intended instruction structure. LiteLLM proxy file uploads are kept inside the configured proxy endpoint and fail closed when the endpoint is unknown. These fixes matter even when the agent itself is correctly configured: build and proxy plumbing are part of the agent's attack surface too.
+  </p>
+
+  <h5 class="mt-4">6.4 Upgrade and regression-test the trust boundaries</h5>
+
+  <p>
+    Before upgrading a deployed 1.x application, check the dependency constraints. Version 1.40.0 raises the <code>authlib</code> floor to 1.9.1 and adjusts the OpenTelemetry API and SDK ceiling to 1.45.2, including compatibility work for the 1.45 line. Resolve lockfile conflicts deliberately rather than forcing an unconstrained upgrade in production. Pin the version in the environment you validate, and record the exact resolved dependency set.
+  </p>
+
+  <p>
+    Build a regression matrix around the ways your agent reaches outside its own process. Include a public HTTPS endpoint that should remain reachable, a loopback/private/link-local destination that should be rejected by default, a redirect from a public host to a private target, and a hostname whose resolution changes between validation and connection. For internal integrations, add a separate test that proves the narrow opt-in works only for the intended service. Do not test these cases against real metadata endpoints or production networks; use controlled local fixtures and mocked DNS/HTTP transports.
+  </p>
+
+  <p>
+    Also test a YAML configuration containing an internal-only or unsafe construct and confirm that loading fails closed. For legacy session migration, exercise both an expected historical payload and an unexpected global/type, verifying that the latter is rejected without executing reconstruction code. Test shell allow-lists with a permitted command, a longer executable sharing its prefix, and a path-based invocation. For SQL tools, include malformed identifiers and adversarial subquery input in unit tests. The goal is not simply to see the agent answer a prompt; it is to prove that the boundary rejects an unsafe operation before side effects occur.
+  </p>
+
+  <p>
+    Google's v1.40.0 pull request reports 1,153 passing tests across the modified suites and another 365 passing tests across related caller suites, alongside formatting and lint checks. Those are upstream results, not results from your application. Your own regression suite still needs to cover the actual toolsets, network routes, session formats and deployment paths that your agent uses.
+  </p>
+
+  <p>
+    Finally, keep the version distinction visible. This section describes the ADK Python 1.40.0 security backport. The newer 2.x line has its own workflow and API model; use the migration guide and the current 2.x series linked above before copying v1 examples into a 2.x project. A security release is a reason to review assumptions and test compatibility, not a reason to mix code from two major API generations.
+  </p>
+
+  <!-- ===================== SECTION 7 ===================== -->
+  <h4 class="mt-5">7. Conclusion</h4>
 
   <p>
     Google ADK keeps the core concepts intentionally simple so you can focus on agent behaviour rather than plumbing. The things worth remembering:
@@ -390,6 +496,13 @@ INFO:     Uvicorn running on http://localhost:8000</code></pre>
   <p class="fw-bold">
     Start simple, ship a working agent, then layer in complexity  that's the ADK way.
   </p>
+
+  <h5 class="mt-4">References</h5>
+  <ul>
+    <li><a href="https://github.com/google/adk-python/releases/tag/v1.40.0" target="_blank" rel="noopener noreferrer">Google ADK Python v1.40.0 release notes</a></li>
+    <li><a href="https://github.com/google/adk-python/pull/8745" target="_blank" rel="noopener noreferrer">Security backport PR #8745 and upstream validation summary</a></li>
+    <li><a href="https://adk.dev/2.0/" target="_blank" rel="noopener noreferrer">Official ADK 2.0 migration guide</a></li>
+  </ul>
 
 </div>
 
