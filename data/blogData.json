@@ -484,7 +484,7 @@
   {
     "file": "Google_ADK_2x_MCP_A2A_Integrations.html",
     "title": "Google ADK 2.x: Connecting Agents with MCP and A2A",
-    "summary": "Connect Google ADK agents to external tools through MCP and delegate work to remote agents through A2A, with explicit security and operational boundaries.",
+    "summary": "Connect ADK agents through MCP and A2A, with practical guidance on tool boundaries, task retention, and the 2.17.0 file-URI security policy.",
     "date": "2026-11-30",
     "tags": [
       "AI",
