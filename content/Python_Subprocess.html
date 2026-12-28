@@ -61,7 +61,7 @@
   <hr />
 
   <p>
-    Python's <strong>subprocess</strong> module lets you spawn a new OS process, send data to it, read its output, and wait for it to complete  all from within your Python program. Unlike threads or asyncio coroutines, a subprocess runs in a <em>completely separate OS process</em> with its own memory, interpreter, and GIL.
+    Python's <strong>subprocess</strong> module lets you spawn a new OS process, send data to it, read its output, and wait for it to complete  all from within your Python program. Unlike threads or asyncio coroutines, a subprocess runs in a <em>completely separate OS process</em> with its own address space. A Python child starts a separate interpreter, with its own GIL on GIL-enabled builds.
   </p>
 
   <p>
@@ -79,20 +79,81 @@
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
 
+  <style>
+      .bsba-video-section { margin: 1.75rem 0 2rem; }
+      .bsba-video-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        background: #07111f;
+      }
+      .bsba-video-frame iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .bsba-video-note { margin-top: 0.65rem; font-size: 0.9rem; }
+    </style>
+    <section class="bsba-video-section" aria-labelledby="bsba-video-heading">
+      <h4 id="bsba-video-heading" class="mt-4">Watch the Video Lesson</h4>
+      <div class="bsba-video-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/oZxh0FAR4q8"
+          title="Python subprocess Explained Visually | Process Isolation, Pipes &amp; Async Execution"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+    </section>
+
+  <section id="video-lesson-code" aria-labelledby="video-lesson-code-heading">
+    <h4 id="video-lesson-code-heading" class="mt-4">Runnable code from the video lesson</h4>
+    <p>These are the exact, standard-library Python 3.13 examples from the reporting-service lesson. Download the files into the two directories shown below (each contains a different <code>report_worker.py</code>), then follow the <a href="../assets/code/E02-subprocess-code/README.md" download>README</a>. The optional pytest tests verify both variants. The examples use trusted, bounded local workers, not a security sandbox.</p>
+    <p>In the standalone example, run <code>python parent.py</code> to send <code>[10, 20, 30, 40]</code> to the worker. It returns exit status 0 and <code>{"count": 4, "sum": 100}</code>. The invalid-input variant demonstrates exit status 7 and the diagnostic <code>invalid report</code> on stderr. The pipe-draining variant captures exactly 131,072 bytes on each output stream in this bounded demonstration.</p>
+    <details>
+      <summary>Download the Python lesson files</summary>
+    <h5 class="mt-3">standalone/</h5>
+    <ul>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/report_worker.py" download>report_worker.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/parent.py" download>parent.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/parent_invalid.py" download>parent_invalid.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/parent_check.py" download>parent_check.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/parent_popen.py" download>parent_popen.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/flood_worker.py" download>flood_worker.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/parent_flood.py" download>parent_flood.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/standalone/test_standalone.py" download>test_standalone.py</a></li>
+    </ul>
+    <h5 class="mt-3">advanced/</h5>
+    <ul>
+      <li><a href="../assets/code/E02-subprocess-code/advanced/report_worker.py" download>report_worker.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/advanced/demo.py" download>demo.py</a></li>
+      <li><a href="../assets/code/E02-subprocess-code/advanced/test_demo.py" download>test_demo.py</a></li>
+    </ul>
+      <p><a href="../assets/code/E02-subprocess-code/SHA256SUMS.txt" download>Download the SHA-256 checksums</a> for all original files.</p>
+    </details>
+  </section>
+
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. Why Subprocess?</h4>
 
   <p>
-    The key reason to use subprocess over threads or asyncio is <strong>isolation</strong>. A subprocess is a completely separate OS process  it has its own memory space, its own Python interpreter, and its own GIL. This gives you three guarantees you can't get from threads or coroutines:
+    The key reason to use subprocess over threads or asyncio is <strong>isolation</strong>. A subprocess runs in its own OS process and address space. This provides useful failure and lifecycle boundaries that threads or coroutines alone do not provide:
   </p>
 
   <ul>
-    <li><strong>Crash isolation</strong>  if the subprocess raises an unhandled exception or segfaults, your main program continues running unaffected.</li>
-    <li><strong>Hard timeout</strong>  you can call <code>process.kill()</code> to terminate the subprocess unconditionally, even if it's stuck in an infinite loop or blocking on I/O. There is no equivalent for a hung thread.</li>
-    <li><strong>Security sandbox</strong>  in agentic systems where an LLM generates code to execute, running that code in a subprocess (with restricted permissions, resource limits, or a jail) keeps the host process safe.</li>
+    <li><strong>Crash isolation</strong> — an unhandled exception or segfault in the direct child need not crash the parent. The parent must still handle failures, resource exhaustion and shared external state.</li>
+    <li><strong>Explicit termination</strong> — the parent can enforce a wait deadline, then request termination of the direct child and collect its exit status. A deadline does not by itself kill a child or its descendants.</li>
+    <li><strong>Security boundary</strong> — a separate process alone is not a sandbox. Untrusted code needs dedicated OS-level isolation, restricted filesystem and network access, and resource limits.</li>
   </ul>
 
-  <div class="alert alert-secondary py-2 px-3 small">If you let users upload spreadsheets and run heavy parsing logic on them, one malformed file should not take down your whole web app. Running that parser in a subprocess keeps the main service alive even if the child crashes.</div>
+  <div class="alert alert-secondary py-2 px-3 small">If you let users upload spreadsheets and run heavy parsing logic on them, one malformed file should not take down your whole web app. A subprocess helps contain parser crashes, provided the parent handles the failure and bounds resource use.</div>
 
   <!-- ===================== SECTION 2 ===================== -->
   <h4 class="mt-5">2. subprocess.run()  The Simple Way</h4>
@@ -168,7 +229,7 @@ result = json.loads(stdout.decode())
 print(result)    # {'count': 5, 'doubled': [2, 4, 6, 8, 10]}</code></pre>
 
   <p>
-    Always prefer <code>communicate()</code> over manually writing to <code>proc.stdin</code> and reading from <code>proc.stdout</code>. The manual approach can deadlock if the subprocess's stdout buffer fills up while you're still writing to stdin.
+    For bounded input and output, prefer <code>communicate()</code> over manually writing to <code>proc.stdin</code> and reading from <code>proc.stdout</code>. The manual approach can deadlock if the subprocess's stdout buffer fills up while you're still writing to stdin.
   </p>
 
   <div class="alert alert-secondary py-2 px-3 small">Suppose you launch a reporting script, stream JSON into it, and expect a large JSON result back. <code>Popen</code> gives you full control over that running process so your parent app can exchange data instead of only waiting for a final exit code.</div>
@@ -235,6 +296,7 @@ asyncio.run(main())</code></pre>
     <code>asyncio.wait_for()</code> bounds how long the parent waits for <code>communicate()</code>, but a timeout is not itself a process-termination policy. Cancellation of the waiting coroutine does not guarantee that the operating-system child has stopped. The parent must explicitly terminate the child and finish collecting its streams.
   </p>
 
+  <p>The following function uses the standard-library imports from Section 4 and a trusted, bounded child such as the <code>analysis_script.py</code> in Section 6. It creates one pipe-collection task and shields it from cancellation of the timed wait. The original task remains available for cleanup.</p>
   <pre><code class="language-python">async def run_with_timeout(data: list, timeout: float = 10.0) -> dict:
     proc = await asyncio.create_subprocess_exec(
         sys.executable, "analysis_script.py",
@@ -242,29 +304,35 @@ asyncio.run(main())</code></pre>
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
+    io_task = asyncio.create_task(
+        proc.communicate(input=json.dumps(data).encode())
+    )
     try:
         stdout, stderr = await asyncio.wait_for(
-            proc.communicate(input=json.dumps(data).encode()),
-            timeout=timeout,
+            asyncio.shield(io_task), timeout=timeout,
         )
-    except TimeoutError:
-        proc.kill()
-        stdout, stderr = await proc.communicate()  # drain and reap
-        return {"error": f"Timed out after {timeout}s"}
+    except (TimeoutError, asyncio.CancelledError):
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        await io_task  # drain and reap the direct child
+        raise
 
     if proc.returncode != 0:
         raise RuntimeError("Analysis subprocess failed")
     return json.loads(stdout.decode("utf-8"))</code></pre>
 
   <p>
-    The second <code>communicate()</code> is important: it completes pipe handling and waits for the killed child. With a child that writes to both output streams, simply waiting for its exit can leave unread pipe data and can complicate cleanup. The code intentionally does not return partial stdout as a successful result. It also checks the exit status before parsing JSON, because a child can print diagnostic text and then fail. In Python 3.11 and later, <code>asyncio.TimeoutError</code> is an alias of the built-in <code>TimeoutError</code>; the latter is clear for current code.
+    Await the same <code>io_task</code> after requesting termination; starting a second <code>communicate()</code> after cancelling the first can lose already collected pipe data. With both streams captured, simply waiting for exit does not ensure pipe handling finishes. The code checks the exit status before parsing JSON and propagates timeout and cancellation rather than reporting a partial result as success. This bounded cleanup example assumes a trusted direct child without descendants holding the pipe descriptors open. A wait deadline is not a guarantee that all cleanup has finished by that instant. In Python 3.11 and later, <code>asyncio.TimeoutError</code> is an alias of the built-in <code>TimeoutError</code>.
   </p>
 
   <p>
-    This pattern is one of subprocess's biggest advantages over threads: there is no reliable way to kill a hung thread in Python, but you can always kill a process.
+    This lifecycle control is an advantage over threads: the standard threading API provides no force-kill method for a hung thread. Process termination still depends on OS conditions and permissions, and clearing descendants may require a process-group or workload supervisor.
   </p>
 
-  <div class="alert alert-secondary py-2 px-3 small">If a PDF extraction script occasionally hangs forever on a corrupt file, a hard timeout prevents one bad input from tying up worker capacity for minutes or hours. That directly protects latency and resource usage in production.</div>
+  <div class="alert alert-secondary py-2 px-3 small">If a PDF extraction script hangs on a corrupt file, a deadline plus termination and cleanup can prevent one bad input from tying up worker capacity. Production services also need resource limits and supervision for jobs that spawn descendants.</div>
 
   <!-- ===================== SECTION 6 ===================== -->
   <h4 class="mt-5">6. The JSON Pipe Protocol</h4>
@@ -314,15 +382,21 @@ async def analyse_in_subprocess(items: list) -> dict:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
+    io_task = asyncio.create_task(
+        proc.communicate(input=json.dumps(items).encode())
+    )
     try:
         stdout, stderr = await asyncio.wait_for(
-            proc.communicate(input=json.dumps(items).encode()),
-            timeout=15,
+            asyncio.shield(io_task), timeout=15,
         )
-    except TimeoutError:
-        proc.kill()
-        await proc.communicate()  # finish draining pipes after termination
-        raise TimeoutError("Analysis subprocess exceeded 15 seconds")
+    except (TimeoutError, asyncio.CancelledError):
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        await io_task
+        raise
 
     if proc.returncode != 0:
         raise RuntimeError("Analysis subprocess returned a non-zero status")
@@ -344,7 +418,7 @@ asyncio.run(main())
   </p>
 
   <p>
-    The child writes a structured JSON result to standard output. The parent awaits <code>communicate()</code> through <code>asyncio.wait_for()</code>, using a configurable timeout (15 seconds by default). If the deadline expires, the parent kills the child and waits for it to exit before returning a safe empty analysis report. A non-zero exit code is also handled without treating the child output as a successful result.
+    The child writes a structured JSON result to standard output. The historical implementation excerpt below waits using <code>asyncio.wait_for()</code>, with a configurable timeout (15 seconds by default), then kills the direct child and returns an empty report on timeout. For new code, prefer the single shielded communication task in Section 5 so timeout cleanup drains both captured streams. The repository excerpt illustrates the original application pattern, not a complete cleanup or sandbox guarantee.
   </p>
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Implementation: <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_agent.py" target="_blank" rel="noopener noreferrer">agents/subprocess_analysis/analysis_agent.py</a> · <a href="https://github.com/Pulkit12dhingra/research-agent/blob/main/agents/subprocess_analysis/analysis_script.py" target="_blank" rel="noopener noreferrer">analysis_script.py</a></p>
@@ -443,8 +517,8 @@ if __name__ == "__main__":
       <tr><th>Use subprocess when…</th><th>Don't use subprocess when…</th></tr>
     </thead>
     <tbody>
-      <tr><td>You need crash isolation (a bug can't corrupt the parent)</td><td>You're just doing I/O  asyncio or threads are lighter</td></tr>
-      <tr><td>You need a hard, enforceable timeout</td><td>You need to share in-memory objects between caller and callee</td></tr>
+      <tr><td>You need fault containment across process address spaces</td><td>You're just doing I/O  asyncio or threads are lighter</td></tr>
+      <tr><td>You need an explicit wait deadline and child termination policy</td><td>You need to share in-memory objects between caller and callee</td></tr>
       <tr><td>Running a separately constrained worker with OS-level isolation</td><td>Assuming a child process alone makes untrusted or LLM-generated code safe</td></tr>
       <tr><td>Calling a CLI tool or a different language runtime</td><td>The work is purely CPU-bound Python  use ProcessPoolExecutor instead</td></tr>
       <tr><td>Running a script that has its own dependencies/environment</td><td>You just need parallel I/O  that's asyncio's job</td></tr>
@@ -464,7 +538,7 @@ if __name__ == "__main__":
   <h4 class="mt-5">10. Conclusion</h4>
 
   <p>
-    subprocess is Python's tool for full process isolation. Its strengths  crash safety, hard timeouts, and the ability to kill a hung process  make it the right choice wherever you need the child process to be truly independent of the parent. The <code>asyncio.create_subprocess_exec()</code> variant integrates it cleanly into an async program without blocking the event loop.
+    subprocess gives Python programs an OS process boundary. Its strengths are fault containment, explicit lifecycle control, and interoperability with other tools. It does not guarantee security isolation or eliminate the need to handle failed children and shared resources. The <code>asyncio.create_subprocess_exec()</code> variant integrates it cleanly into an async program without blocking the event loop.
   </p>
 
   <p>
