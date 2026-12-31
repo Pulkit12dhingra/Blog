@@ -80,6 +80,61 @@
 
   <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Full project code: <a href="https://github.com/Pulkit12dhingra/research-agent" target="_blank" rel="noopener noreferrer">research-agent</a></p>
 
+  <style>
+      .bsba-video-section { margin: 1.75rem 0 2rem; }
+      .bsba-video-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        background: #07111f;
+      }
+      .bsba-video-frame iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .bsba-video-note { margin-top: 0.65rem; font-size: 0.9rem; }
+    </style>
+    <section class="bsba-video-section" aria-labelledby="bsba-video-heading">
+      <h4 id="bsba-video-heading" class="mt-4">Watch the Video Lesson</h4>
+      <div class="bsba-video-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/rJWf7lOFk7c"
+          title="Python Threading Explained Visually | ThreadPoolExecutor, GIL &amp; Race Conditions"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+    </section>
+
+  <section id="video-lesson-code" aria-labelledby="video-lesson-code-heading">
+    <h4 id="video-lesson-code-heading" class="mt-4">Runnable code from the video lesson</h4>
+    <p>Download the exact Python 3.13 standard-library examples from the threading lesson into one directory and follow the <a href="../assets/code/E03-threading-code/README.md" download>README</a>. Each simulated warehouse returns its name and the number of headphone pairs in stock after a fixed delay; no live network requests are made.</p>
+    <p>Run <code>python sequential.py</code> and <code>python pool.py</code> to compare a sequential stock check with two reusable workers. Both return 40 pairs of headphones. The recorded demo took 0.97 seconds sequentially and 0.51 seconds with two threads; timing and future completion order may vary. Run <code>python race.py</code> to reproduce the intentionally forced lost update, then <code>python locked.py</code> to protect the counter. The <code>async_bridge.py</code> example shows a heartbeat continuing during an offloaded blocking call. Run <code>python -m unittest -v test_demo</code> to check the examples.</p>
+    <details>
+      <summary>Download the Python lesson files</summary>
+      <ul class="mt-3">
+      <li><a href="../assets/code/E03-threading-code/async_bridge.py" download>async_bridge.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/futures.py" download>futures.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/locked.py" download>locked.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/pool.py" download>pool.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/race.py" download>race.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/raw.py" download>raw.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/sequential.py" download>sequential.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/test_demo.py" download>test_demo.py</a></li>
+      <li><a href="../assets/code/E03-threading-code/vendor.py" download>vendor.py</a></li>
+      </ul>
+      <p><a href="../assets/code/E03-threading-code/SHA256SUMS.txt" download>Download the SHA-256 checksums</a> for all original files.</p>
+    </details>
+  </section>
+
   <!-- ===================== SECTION 1 ===================== -->
   <h4 class="mt-5">1. The Global Interpreter Lock (GIL)</h4>
 
