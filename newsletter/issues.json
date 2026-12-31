@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:30:00+05:30",
+  "updatedAt": "2026-12-31T06:34:59+05:30",
   "issues": [
+    {
+      "date": "2026-12-31",
+      "title": "When Agents Stay Live: Full-Duplex Models, Tool Harnesses, and Safe Compensation",
+      "summary": "Open full-duplex multimodal models and live voice services are converging with desktop and background-agent harnesses. The practical lesson advances saga recovery through fencing epochs, conditional compensation and independently verified cancellation.",
+      "readingMinutes": 12,
+      "wordCount": 2656,
+      "href": "issues/2026-12-31.html",
+      "topics": [
+        "MiniCPM-o 5.5",
+        "Qwen-Audio-4",
+        "Full-duplex agents",
+        "CPM-o Desktop",
+        "Fencing epochs",
+        "Conditional saga compensation"
+      ],
+      "sections": [
+        "What's New & Breakthroughs",
+        "Worth Exploring (Open Source & Tools)",
+        "Learn",
+        "AI Lab Technical Watch",
+        "Emerging Signals & Radar"
+      ]
+    },
     {
       "date": "2026-12-24",
       "title": "Harnesses That Learn: Behavioral Rubrics, Tool Refusals, and the Economics of Long-Running Agents",
