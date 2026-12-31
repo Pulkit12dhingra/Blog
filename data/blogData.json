@@ -438,7 +438,8 @@
     "file": "Conversational_RAG_History_Aware_Retrieval.html",
     "title": "Conversational RAG with LangChain: Query Rewriting and Session Isolation",
     "summary": "Separate history-aware query rewriting from conversation memory, prevent cross-session leakage, and understand the migration path to LangGraph persistence.",
-    "date": "2026-12-10"
+    "date": "2026-12-10",
+    "topic": "AI & LLM"
   },
   {
     "file": "Google_ADK_2x_Grounding_Plugin.html",
