@@ -94,5 +94,33 @@
         "title": "Jev in Production: Models, Reliability, and Evaluation"
       }
     ]
+  },
+  {
+    "id": "blood-queueguard",
+    "title": "Blood: Building a Durable Job Queue",
+    "description": "Four practical articles covering Blood 0.0.28, typed effects, safe concurrency and a persistent local HTTP API through QueueGuard.",
+    "overview": "series/blood-queueguard/index.html",
+    "parts": [
+      {
+        "number": 1,
+        "file": "content/Blood_Part1_Introduction.html",
+        "title": "Blood Part 1: A New Language for Building Reliable Software"
+      },
+      {
+        "number": 2,
+        "file": "content/Blood_Part2_Typed_Effects.html",
+        "title": "Blood Part 2: Typed Effects, Failures and Deterministic Tests"
+      },
+      {
+        "number": 3,
+        "file": "content/Blood_Part3_Safe_Concurrency.html",
+        "title": "Blood Part 3: Safe Concurrency, Leases and Retries"
+      },
+      {
+        "number": 4,
+        "file": "content/Blood_Part4_SQLite_HTTP_API.html",
+        "title": "Blood Part 4: A Persistent Job Queue with SQLite and HTTP"
+      }
+    ]
   }
 ]
