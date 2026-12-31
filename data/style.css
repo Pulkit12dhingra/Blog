@@ -238,6 +238,7 @@ html, body {
    ============================================= */
 #main-content {
   flex: 1;
+  min-width: 0;
   height: 100vh;
   overflow-y: auto;
   scroll-behavior: smooth;
@@ -387,6 +388,10 @@ html, body {
 .badge-topic-algo      { background: #fce8e8; color: #b91c1c; }
 .badge-topic-web       { background: #e8f5e9; color: #15803d; }
 .badge-topic-vc        { background: #e0f2fe; color: #0369a1; }
+.badge-topic-engineering { background: #e0f2fe; color: #075985; }
+.badge-topic-testing     { background: #fef3c7; color: #92400e; }
+.badge-topic-js          { background: #fef9c3; color: #854d0e; }
+.badge-topic-performance { background: #ffedd5; color: #9a3412; }
 .badge-topic-default   { background: #f1f3f5; color: #495057; }
 
 [data-theme="dark"] .badge-topic-ai     { background: #1e2a5e; color: #93b4ff; }
@@ -396,6 +401,10 @@ html, body {
 [data-theme="dark"] .badge-topic-algo   { background: #3a0e0e; color: #fca5a5; }
 [data-theme="dark"] .badge-topic-web    { background: #0d2b1a; color: #4ade80; }
 [data-theme="dark"] .badge-topic-vc     { background: #0a2233; color: #7dd3fc; }
+[data-theme="dark"] .badge-topic-engineering { background: #0b344a; color: #7dd3fc; }
+[data-theme="dark"] .badge-topic-testing     { background: #3b290a; color: #fde68a; }
+[data-theme="dark"] .badge-topic-js          { background: #3a2e0b; color: #fef08a; }
+[data-theme="dark"] .badge-topic-performance { background: #40240d; color: #fdba74; }
 [data-theme="dark"] .badge-topic-default{ background: #2d3748; color: #9aa0b0; }
 
 .badge-tag {
@@ -575,7 +584,18 @@ html, body {
    ============================================= */
 @media (max-width: 767px) {
   .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1020;
+    min-width: 0;
+    width: min(var(--sidebar-width), 85vw);
     padding-top: 70px;
+  }
+
+  .sidebar.d-none {
+    display: none !important;
   }
 
   #main-scroll {
@@ -583,19 +603,15 @@ html, body {
   }
 
   .topic-pills {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 0.5rem;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .topic-pills::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 
   .topic-filter-btn {
     flex-shrink: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   #main-content {
