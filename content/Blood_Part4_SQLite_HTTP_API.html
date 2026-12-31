@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Blood_Part4_SQLite_HTTP_API.html" />
+  <meta name="description" content="Run the compiled QueueGuard HTTP service, explore typed routes and SQLite durability, validate the live local API, and understand production limitations." />
+  <title>Blood Part 4: A Persistent Job Queue with SQLite and HTTP | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+  <meta property="og:title" content="Blood Part 4: A Persistent Job Queue with SQLite and HTTP" />
+  <meta property="og:description" content="Run the compiled QueueGuard HTTP service, explore typed routes and SQLite durability, validate the live local API, and understand production limitations." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Blood_Part4_SQLite_HTTP_API.html" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Blood Part 4: A Persistent Job Queue with SQLite and HTTP" />
+  <meta name="twitter:description" content="Run the compiled QueueGuard HTTP service, explore typed routes and SQLite durability, validate the live local API, and understand production limitations." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><div><p class="text-muted small mb-1">Blood series · Part 4 of 4</p><h2 class="fw-bold mb-0">Blood Part 4: A Persistent Job Queue with SQLite and HTTP</h2></div><a href="../index.html" class="btn btn-primary mt-2 mt-md-0">Back to Home</a></div>
+  <hr />
+  <details class="alert alert-info mb-4"><summary><strong>Blood: building a durable queue — Part 4 of 4</strong> (show all parts)</summary><ol class="mb-0 mt-2"><li><a href="Blood_Part1_Introduction.html">Blood Part 1: A New Language for Building Reliable Software</a></li><li><a href="Blood_Part2_Typed_Effects.html">Blood Part 2: Typed Effects, Failures and Deterministic Tests</a></li><li><a href="Blood_Part3_Safe_Concurrency.html">Blood Part 3: Safe Concurrency, Leases and Retries</a></li><li><strong>Blood Part 4: A Persistent Job Queue with SQLite and HTTP</strong></li></ol><p class="small mb-0 mt-2"><a href="../series/blood-queueguard/index.html">Series overview</a> · <a href="Blood_Part3_Safe_Concurrency.html">Previous part</a></p></details>
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Complete runnable project: <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood" target="_blank" rel="noopener noreferrer">QueueGuard-Blood</a> · <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/README.md" target="_blank" rel="noopener noreferrer">Pinned setup guide</a>. Tested with Blood v0.0.28 on Apple Silicon macOS.</p><p class="small">New to the project? Follow <a href="Blood_Part1_Introduction.html#install-and-pin-the-compiler">Part 1 setup</a> to get the pinned toolchain and build the native application.</p>
+  <p>A queue is easy to build when the program is always running. The challenge appears after the process stops. A worker might have acquired a lease before a crash, a request may have already been recorded, or a completed result may need to be read by a newly started service.</p>
+
+  <p>That is why we use a durable database for QueueGuard instead of keeping jobs in an in-memory list.</p>
+
+  <p>This article builds on the queue state machine and fencing tokens in the previous parts. We will run the verified local HTTP service, reproduce its behaviour using requests and show how its deployment boundary differs from a production service.</p>
+
+  <h4 class="mt-5" id="separate-the-interface-from-business-operations">Separate the interface from business operations</h4>
+
+  <p>Our implementation is divided into three Blood packages. The core package knows about the queue state machine, SQL transactions and testable clock inputs. The CLI translates command-line arguments into operations. The HTTP adapter translates typed JSON requests into the same operations.</p>
+
+  <p>That separation avoids defining slightly different retry behaviour in a background worker and a web server. Both paths use queueguard.claim, queueguard.complete and the other functions from the core.</p>
+
+  <p>The workspace also restricts package capabilities. The core and CLI do not require network or process authority. The HTTP adapter has its own package declaration because the upstream HTTP library requires additional host capabilities. It binds the loopback interface and does not interpret job payloads as shell commands.</p>
+
+  <h4 class="mt-5" id="persist-the-job-and-its-audit-trail-together">Persist the job and its audit trail together</h4>
+
+  <p>The database contains a jobs table, a schema-version marker and an events table. Jobs use a unique client-provided idempotency key, and their state is constrained to queued, running, succeeded or dead.</p>
+
+  <p>An audit record looks like this:</p>
+
+  <pre><code class="language-blood">@derive(sql.Row, std.Json, Eq, Show)
+pub struct Event {
+    id: i64,
+    job_id: i64,
+    kind: str,
+    token: i64,
+    at: i64,
+}
+</code></pre>
+
+  <p>The event references the job and includes the fencing token. This helps an operator see that the first claim expired, a second claim was acquired and the new worker completed the job.</p>
+
+  <p>All queue mutations are intended to put their corresponding event in the same transaction. The application does not represent a successful result as committed while silently dropping its audit record.</p>
+
+  <p>The file-backed SQLite adapter provides a local database with WAL mode and foreign keys enabled. At the entry point, we ask for FULL synchronous mode and read back the setting:</p>
+
+  <pre><code class="language-blood">sql.sqlite.Sqlite.pragma_exec("synchronous = FULL")?
+if sql.sqlite.Sqlite.pragma_i64("synchronous")? != 2 {
+    fail queueguard.Reject.Schema
+}
+</code></pre>
+
+  <p>This is a concrete stronger durability setting than silently accepting the default. It is still not a guarantee that our pre-alpha compiler, SQLite adapter, disks and operating system are correct under every sudden power-loss condition. We verified restart recovery from separate processes, not hardware fault injection or a replicated production database.</p>
+
+  <h4 class="mt-5" id="treat-the-database-as-the-contract-not-an-implementation-detail">Treat the database as the contract, not an implementation detail</h4>
+
+  <p>The API can be restarted, upgraded or replaced without resetting the state provided that it continues to satisfy the schema contract. The database owns the job ID and unique request key. It records when the job became available, which attempt is active, and which result was committed. That contract is defined even if no HTTP listener is running.</p>
+
+  <p>The version marker helps catch an incompatible database before applying queue operations. The current project supports schema version one and initializes a new database with that schema. It is not a full migration system. If a future version changes the meaning of an attempt or an event, the application should introduce an explicit migration and test existing data rather than silently interpreting the previous representation differently.</p>
+
+  <p>The constraints serve a second purpose beyond validation: they make certain states impossible to store through ordinary valid SQL writes. A running row must have a worker and lease deadline. Non-running rows cannot keep those fields. A succeeded row has a result and other states do not. Tokens must match attempt counts, and the idempotency key must remain unique. These are durable invariants, not conventions remembered in a comment.</p>
+
+  <p>Indexes support the paths the program uses most often. The ready index includes state, availability and ID, helping the selection of the next queued job. The expiry index groups state and lease deadlines for recovery. The event index allows a job&#x27;s events to be fetched in their stored order. This is not a performance benchmark: the indexes are chosen to match the documented queries, and the project does not report throughput or latency measurements.</p>
+
+  <p>SQLite&#x27;s write-ahead logging separates the commit mechanism from the application using it. The project verifies its local synchronous setting at startup rather than silently relying on whatever was configured before. That is one part of a durability design. Real backups must take the database&#x27;s journal mode into account: copying an actively written database file alone can miss recent commits. A production operator would use a supported consistent backup method and perform restore tests.</p>
+
+  <h4 class="mt-5" id="describe-the-api-with-types">Describe the API with types</h4>
+
+  <p>One interesting Blood feature is compile-time code generation using derive annotations.</p>
+
+  <p>The local API defines a typed request for creating jobs in <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard_api/api.blood" target="_blank" rel="noopener noreferrer">queueguard_api/api.blood</a>:</p>
+
+  <pre><code class="language-blood">@derive(std.Json)
+pub struct EnqueueRequest { key: str, payload: str, max_attempts: i64 }
+</code></pre>
+
+  <p>The API service declares its operation alongside the HTTP method and path:</p>
+
+  <pre><code class="language-blood">@derive(http.Api)
+pub service QueueApi {
+    @http.get(path: "/health")
+    fn health() -&gt; Health fails { ApiFault }
+    @http.post(path: "/jobs", status: 200)
+    @http.body(request)
+    fn enqueue(request: EnqueueRequest) -&gt; queueguard.Job fails { ApiFault }
+    // Other declarations omitted in this excerpt.
+}
+</code></pre>
+
+  <p>From these declarations, the compiler generates a router and typed client. The implementation layer forwards requests to the existing core operation and translates errors into a public API response.</p>
+
+  <p>The complete service defines endpoints for health, enqueue, list, retrieval, job events, claim, completion, failure and renewal. The type declaration makes it easier to see what each operation expects and returns.</p>
+
+  <p>The API maps invalid input to HTTP 400, unknown jobs to 404, idempotency conflicts and stale leases to 409, and database failures to 503. The generated HTTP layer handles malformed JSON with 422. We apply request size, connection and timeout bounds in the local server configuration.</p>
+
+  <h4 class="mt-5" id="design-the-http-contract-as-another-view-of-the-domain">Design the HTTP contract as another view of the domain</h4>
+
+  <p>An HTTP API should not duplicate the queue logic in a second set of functions. Its job is to translate a request into domain inputs, choose the clock value, call the storage-backed operation, and translate the result into a transport response. The API&#x27;s service layer therefore declares both a database dependency and a clock dependency, even in operations that only need one of them for a particular request.</p>
+
+  <p>The application supports the following method and path combinations. The response shape is derived from the service declaration, while the business behaviour comes from the core.</p>
+
+  <div class="table-responsive"><table class="table table-bordered align-middle"><thead class="table-light"><tr><th scope="col">Method</th><th scope="col">Resource</th><th scope="col">Purpose</th></tr></thead><tbody><tr><td>GET</td><td>/health</td><td>Check whether the database responds</td></tr><tr><td>POST</td><td>/jobs</td><td>Accept a unique request or return its existing job</td></tr><tr><td>GET</td><td>/jobs</td><td>Return up to 100 job records</td></tr><tr><td>GET</td><td>/jobs/{id}</td><td>Read one existing job</td></tr><tr><td>GET</td><td>/jobs/{id}/events</td><td>Inspect up to 1,000 events for that job</td></tr><tr><td>POST</td><td>/claims</td><td>Acquire a valid available job or return no job</td></tr><tr><td>POST</td><td>/jobs/{id}/complete</td><td>Commit a result for an active claim</td></tr><tr><td>POST</td><td>/jobs/{id}/fail</td><td>Record failure and apply the retry policy</td></tr><tr><td>POST</td><td>/jobs/{id}/renew</td><td>Extend only a currently active claim</td></tr></tbody></table></div>
+
+  <p>This distinction matters when debugging a service. A successful health request says that the service can perform its simple database query at that moment. It does not establish that all workers are healthy, that every queued request will finish, or that concurrency and retry logic are correct. Those questions require additional evidence.</p>
+
+  <p>The status table is intentional. A malformed JSON body is rejected at the decoding layer. A correctly encoded request containing an unacceptable attempt count is rejected by the domain validation. A missing record has its own status. A stale lease or conflicting request is a conflict with current stored state. Storage failure is different again. Consumers can build different responses to these conditions without parsing a diagnostic string.</p>
+
+  <p>The actual server configuration also bounds resource use: the body limit is 131,072 bytes, the header limit is 8,192 bytes with at most 32 headers, and the connection count is capped at 32. The server has finite idle, progress, write and graceful-drain timeouts. These constraints are useful for a predictable local exercise. They do not substitute for network access control, a fair traffic quota, or authentication for different tenants.</p>
+
+  <h4 class="mt-5" id="start-the-compiled-service">Start the compiled service</h4>
+
+  <p>Use the real code from the project checkout:</p>
+
+  <pre><code class="language-bash">mkdir -p output
+scripts/blood build queueguard_api.main -o "$PWD/output/queueguard-api"
+DEMO_DIR=$(mktemp -d "$PWD/output/tutorial-04.XXXXXX")
+output/queueguard-api "$DEMO_DIR/queue.sqlite" 8080
+</code></pre>
+
+  <p>The app binds to 127.0.0.1. It is deliberately unauthenticated and is for a trusted local demonstration with synthetic data. Do not expose the service through a tunnel, public interface or production reverse proxy.</p>
+
+  <p>The port must be unused; if you choose a different local port, substitute it in the requests below. Keep this terminal open and use another terminal to send a health request:</p>
+
+  <pre><code class="language-bash">curl -s http://127.0.0.1:8080/health
+</code></pre>
+
+  <p>Expected result:</p>
+
+  <pre><code class="language-json">{"status":"ok"}
+</code></pre>
+
+  <p>Enqueue a task:</p>
+
+  <pre><code class="language-bash">curl -s -H 'Content-Type: application/json' \
+  -d '{"key":"api-demo","payload":"synthetic","max_attempts":2}' \
+  http://127.0.0.1:8080/jobs
+</code></pre>
+
+  <p>The response contains the new job with queued state and token 0. Send the same request again: the idempotency key returns the existing job. Sending different payload content with the same key returns a conflict.</p>
+
+  <p>Now claim the job:</p>
+
+  <pre><code class="language-bash">curl -s -H 'Content-Type: application/json' \
+  -d '{"worker":"worker-a","lease_seconds":30}' \
+  http://127.0.0.1:8080/claims
+</code></pre>
+
+  <p>On a fresh database, the job should have ID 1 and token 1. Complete it within the lease using the values in the response:</p>
+
+  <pre><code class="language-bash">curl -s -H 'Content-Type: application/json' \
+  -d '{"worker":"worker-a","token":1,"result":"ok"}' \
+  http://127.0.0.1:8080/jobs/1/complete
+curl -s http://127.0.0.1:8080/jobs/1/events
+</code></pre>
+
+  <p>The audit contains enqueued, claimed and completed. A duplicate completion request returns 409; the original result stays unchanged.</p>
+
+  <p>Stop the local service with Ctrl-C. Restart it by rerunning the server command with the same database path, then send a GET request to /jobs/1. The endpoint should retrieve the completed job. The database, not the web server&#x27;s memory, owns the state.</p>
+
+  <h4 class="mt-5" id="an-operational-sequence-for-an-uncertain-request">An operational sequence for an uncertain request</h4>
+
+  <p>What should the client do if its connection breaks after sending a POST to create a job? Without an idempotency key, it may be unable to distinguish a successfully accepted request from one that never arrived. An independently chosen stable key lets it retry the same request. If the first request committed, the second returns the same job. If it did not, the second creates it. If the input has changed while the key is reused, the application deliberately rejects it.</p>
+
+  <p>That solves uncertainty at the admission boundary. It does not solve every uncertainty during execution. A worker may perform an effect through another service and then lose its connection while reporting completion. The job&#x27;s stored result may be unclear to that worker. It should inspect the record before deciding what to do, and external effects should be designed to tolerate replay where appropriate. The example&#x27;s worker performs no external effects, so none of those outcomes are hidden inside our test results.</p>
+
+  <p>The audit trail gives the caller additional context. A job with enqueued, claimed, lease_expired, claimed and completed events experienced two attempts. A job with retry_scheduled was explicitly reported as failed by its holder; the next attempt respected an availability deadline. The event names are useful because they distinguish different operational reasons for the same high-level state.</p>
+
+  <p>It is important not to treat the audit response as an unbounded long-term monitoring service. The API lists a fixed maximum number of jobs and reads at most one thousand events for a particular job. For larger systems, filters, pagination, retention policies and access control would be required. The current response bound keeps this example simple and prevents a single request from asking for unlimited rows.</p>
+
+  <h4 class="mt-5" id="verify-the-api-without-relying-only-on-a-live-server">Verify the API without relying only on a live server</h4>
+
+  <p>Blood&#x27;s HTTP library includes a loopback test provider. QueueGuard uses it to exercise the generated client and server handlers without opening a network socket:</p>
+
+  <pre><code class="language-blood">provide { std.sys.Clock.Fixed, std.sys.Random.Fixed, sql.sqlite.Memory, QueueApi.Live, QueueApi.Http.App, http.Call.Loopback } {
+    queueguard.init()?
+    let client = QueueApi.Http.Client { base: "http://local" }
+    assert client.health()?.status == "ok"
+    // The actual test continues with enqueue, claim, complete and events.
+}
+</code></pre>
+
+  <p>The real test uses an in-memory store and fixed clock. It exercises the same layer that the real HTTP adapter uses. It verifies the generated client, routing and state changes without requiring a live network.</p>
+
+  <p>We also test the compiled server from another process. That second independent test verifies the behaviour of the executable, not just the router service in a test. We open a temporary database, use a loopback port, verify status codes and stop the exact process we started.</p>
+
+  <p>The full verification gate was executed on an Apple Silicon Mac, with both native binaries built and the official compiler release pinned:</p>
+
+  <ul><li>11 Blood tests passed, including two seeded property groups and finite model tests.</li><li>5 black-box CLI integration tests passed, including actual overlapping claims.</li><li>2 actual loopback HTTP tests passed, including HTTP status codes and oversized-body rejection.</li><li>The server terminated successfully during the signal-shutdown test.</li><li>Zero lint findings.</li></ul>
+
+  <p>The test harness is a small piece of Python code because it observes the compiled executables as an independent client. There is no Python queue implementation. GitHub&#x27;s language chart does not yet count .blood files correctly; the application and native tests are Blood.</p>
+
+  <h4 class="mt-5" id="beyond-the-demo">Beyond the demo</h4>
+
+  <p>A system exposed to users would need authentication, authorization, rate limiting, operational monitoring, backups, retention and recovery drills. A distributed queue would need a different approach to coordination, availability and consistency. Our local SQLite demonstration does not supply those properties.</p>
+
+  <p>Blood itself remains pre-alpha; its ownership checker has known gaps, and its TLS/crypto components are not production audited. The service is a way to learn language mechanisms and sound engineering patterns, not a recommendation to deploy this experimental stack in a critical environment.</p>
+
+  <p>The final takeaway from the series is independent of the language: a reliable workflow depends on explicit state, bounded claims, reproducible tests, safe transitions and honest limits. Blood gives us an interesting environment in which to explore these ideas.</p>
+
+  <p><strong>References:</strong> <a href="https://github.com/anomalyco/blood/tree/v0.0.28/pkg/sql/sqlite" target="_blank" rel="noopener noreferrer">official SQL adapter</a>, <a href="https://github.com/anomalyco/blood/tree/v0.0.28/pkg/http" target="_blank" rel="noopener noreferrer">HTTP package</a>, <a href="https://github.com/anomalyco/blood/releases/tag/v0.0.28" target="_blank" rel="noopener noreferrer">Blood release</a>.</p>
+
+  <p><strong>Project source:</strong> <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard_api/api.blood" target="_blank" rel="noopener noreferrer">native HTTP API</a>, <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard_api/main.blood" target="_blank" rel="noopener noreferrer">server entry point</a>, <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard_api/api_tests.blood" target="_blank" rel="noopener noreferrer">loopback tests</a>, <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/scripts/api_integration_test.py" target="_blank" rel="noopener noreferrer">compiled API integration tests</a>. <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood" target="_blank" rel="noopener noreferrer">Complete QueueGuard repository</a>.</p>
+  <div class="alert alert-secondary mt-4" role="note"><strong>Blood series:</strong> <a href="../series/blood-queueguard/index.html">All four parts</a> · <a href="Blood_Part3_Safe_Concurrency.html">Previous: Blood Part 3: Safe Concurrency, Leases and Retries</a></div>
+</div>
+
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

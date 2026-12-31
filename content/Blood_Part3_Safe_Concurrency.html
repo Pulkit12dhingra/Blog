@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Pulkit Dhingra" />
+  <link rel="canonical" href="https://pulkit12dhingra.github.io/Blog/content/Blood_Part3_Safe_Concurrency.html" />
+  <meta name="description" content="Explore transactionally claimed jobs, versioned leases, stale-writer rejection, recovery, bounded retries and finite-state verification using a real Blood implementation." />
+  <title>Blood Part 3: Safe Concurrency, Leases and Retries | Byte-Sized-Brilliance-AI</title>
+  <link rel="icon" type="image/png" href="../img/icon.png" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+  <meta property="og:title" content="Blood Part 3: Safe Concurrency, Leases and Retries" />
+  <meta property="og:description" content="Explore transactionally claimed jobs, versioned leases, stale-writer rejection, recovery, bounded retries and finite-state verification using a real Blood implementation." />
+  <meta property="og:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pulkit12dhingra.github.io/Blog/content/Blood_Part3_Safe_Concurrency.html" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Blood Part 3: Safe Concurrency, Leases and Retries" />
+  <meta name="twitter:description" content="Explore transactionally claimed jobs, versioned leases, stale-writer rejection, recovery, bounded retries and finite-state verification using a real Blood implementation." />
+  <meta name="twitter:image" content="https://pulkit12dhingra.github.io/Blog/img/social-preview.jpg" />
+
+  <link rel="stylesheet" href="../data/style.css?v=2.0.0" />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  </noscript>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  </noscript>
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  </noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <link rel="stylesheet" href="../data/blog-post.css?v=1.0.0" />
+</head>
+<body>
+<div class="container mt-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4"><div><p class="text-muted small mb-1">Blood series · Part 3 of 4</p><h2 class="fw-bold mb-0">Blood Part 3: Safe Concurrency, Leases and Retries</h2></div><a href="../index.html" class="btn btn-primary mt-2 mt-md-0">Back to Home</a></div>
+  <hr />
+  <details class="alert alert-info mb-4"><summary><strong>Blood: building a durable queue — Part 3 of 4</strong> (show all parts)</summary><ol class="mb-0 mt-2"><li><a href="Blood_Part1_Introduction.html">Blood Part 1: A New Language for Building Reliable Software</a></li><li><a href="Blood_Part2_Typed_Effects.html">Blood Part 2: Typed Effects, Failures and Deterministic Tests</a></li><li><strong>Blood Part 3: Safe Concurrency, Leases and Retries</strong></li><li><a href="Blood_Part4_SQLite_HTTP_API.html">Blood Part 4: A Persistent Job Queue with SQLite and HTTP</a></li></ol><p class="small mb-0 mt-2"><a href="../series/blood-queueguard/index.html">Series overview</a> · <a href="Blood_Part2_Typed_Effects.html">Previous part</a> · <a href="Blood_Part4_SQLite_HTTP_API.html">Next part</a></p></details>
+  <p class="small text-muted mb-1"><i class="bi bi-github me-1"></i>Complete runnable project: <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood" target="_blank" rel="noopener noreferrer">QueueGuard-Blood</a> · <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/README.md" target="_blank" rel="noopener noreferrer">Pinned setup guide</a>. Tested with Blood v0.0.28 on Apple Silicon macOS.</p><p class="small">New to the project? Follow <a href="Blood_Part1_Introduction.html#install-and-pin-the-compiler">Part 1 setup</a> to get the pinned toolchain and build the native application.</p>
+  <p>Imagine a worker processing one of our jobs. After thirty seconds the system decides the worker has disappeared. It gives the job to another worker. A few seconds later the first worker reconnects and submits its result.</p>
+
+  <p>Which result should the system accept?</p>
+
+  <p>The first worker might have been slow rather than dead. A timeout does not physically stop all work a worker is doing. If the job queue accepts any result with the correct job ID, an old worker can overwrite the newer worker&#x27;s result. The problem becomes especially visible when AI orchestration systems retry expensive calls after an interruption.</p>
+
+  <p>We need two different properties: one worker has the current claim, and only a worker holding a valid version of that claim may commit a result.</p>
+
+  <h4 class="mt-5" id="think-in-terms-of-authority-not-just-timestamps">Think in terms of authority, not just timestamps</h4>
+
+  <p>A lease is a temporary permission to transition an object. In an ordinary task queue, the most important object is the job record. When a worker receives a claim, it can start working based on that claim. It is not entitled to write the final outcome indefinitely. The queue must check that permission at the point where the write occurs.</p>
+
+  <p>Imagine a worker checking that its deadline has not expired, then spending a few seconds performing a remote operation. By the time it sends completion, the deadline may have passed and another worker may have acquired the record. Checking expiry before the work begins is not enough; the database update has to check the current version again. The final conditional update is the enforcement boundary.</p>
+
+  <p>A token makes that version easy to represent. Even if two processes identify themselves as worker A, the later claim has a different token. A new token indicates a new attempt, not a new user identity. The API&#x27;s worker and token fields are not evidence of who is authorised to access the service; they are evidence that a particular state transition corresponds to the current stored claim. In any shared or remote service that distinction requires an independent authentication and authorization mechanism.</p>
+
+  <h4 class="mt-5" id="model-the-state-of-a-job">Model the state of a job</h4>
+
+  <p>QueueGuard uses four durable states:</p>
+
+  <pre><code class="language-text">queued -&gt; running -&gt; succeeded
+             |
+             +---- retry ----&gt; queued
+             |
+             +---- exhausted -&gt; dead
+</code></pre>
+
+  <p>The queued state means the job is available now or at a future deadline. Running means a worker holds an active lease. Succeeded is a terminal outcome. Dead indicates exhausted attempts and requires inspection or a new explicit job.</p>
+
+  <p>The schema encodes some key conditions. For example, a running job has a worker and lease deadline; other states do not. The attempts value cannot exceed max_attempts. The idempotency key is unique. The result exists only for a succeeded job.</p>
+
+  <p>Those checks do not solve every logical race by themselves. They give us a durable invariant which the transition operations must preserve.</p>
+
+  <h4 class="mt-5" id="the-worker-s-lease-is-time-limited">The worker&#x27;s lease is time limited</h4>
+
+  <p>A claim records the worker name and the deadline when its authority expires. It also increments a fencing token. A later claim for the same job will receive a larger token.</p>
+
+  <p>Consider this sequence:</p>
+
+  <div class="table-responsive"><table class="table table-bordered align-middle"><thead class="table-light"><tr><th scope="col">Event</th><th scope="col">Current token</th></tr></thead><tbody><tr><td>Worker A claims job 17</td><td>1</td></tr><tr><td>Lease expires</td><td>1 (no longer valid)</td></tr><tr><td>Worker B claims job 17</td><td>2</td></tr><tr><td>Worker A sends its late result</td><td>Rejected</td></tr><tr><td>Worker B sends a valid result</td><td>Accepted</td></tr></tbody></table></div>
+
+  <p>The token is incremented transactionally in the durable database, not in a separate in-memory variable. Even if the worker names are the same because a worker restarted, the earlier token is no longer current.</p>
+
+  <p>The token is not a password or authentication mechanism. It is a version of an authority decision; this project has no authentication and is a local demonstration.</p>
+
+  <h4 class="mt-5" id="work-through-a-claim-expiry-and-renewal">Work through a claim, expiry and renewal</h4>
+
+  <p>Consider a synthetic job available at wall time 100. A worker claims it with a ten-second lease. The database records its state as running, attempts as one, token as one, and lease_until as 110. A second worker that asks for an available job at 105 cannot acquire this record. If the first worker renews at 107 for ten seconds, the deadline moves to 117. QueueGuard uses the maximum of the current expiry and requested new deadline, so a renewal cannot accidentally shorten a live claim.</p>
+
+  <p>Now suppose the first worker sends a completion exactly at time 117. The lease test uses strictly greater than the current time, so equality is expired. If recovery runs, it will clear the expired worker and make the job available immediately whenever the attempt budget permits. The next claim increments both attempts and the token to two. The old worker&#x27;s response is invalid even if the application sent both workers the same payload.</p>
+
+  <div class="table-responsive"><table class="table table-bordered align-middle"><thead class="table-light"><tr><th scope="col">Time</th><th scope="col">Operation</th><th scope="col">Durable outcome</th></tr></thead><tbody><tr><td>100</td><td>Claim for 10 seconds</td><td>Running; token 1; deadline 110</td></tr><tr><td>105</td><td>Second worker requests claim</td><td>No eligible job</td></tr><tr><td>107</td><td>Renew token 1 for 10 seconds</td><td>Deadline extends to 117</td></tr><tr><td>117</td><td>Old holder tries completion</td><td>Rejected at expiry</td></tr><tr><td>117</td><td>Recover and claim again</td><td>Running; token 2</td></tr><tr><td>118</td><td>Original token 1 returns</td><td>Rejected</td></tr><tr><td>118</td><td>Current token 2 completes</td><td>Succeeded</td></tr></tbody></table></div>
+
+  <p>This is an illustrative deterministic trace, not a speed measurement. It follows the actual comparison operators in the implementation. In a real run, the app samples the wall clock for each operation. A large forward or backward change in that clock may affect when leases expire. The fencing token still refuses an older claim after a new claim has been recorded, but QueueGuard does not implement a distributed time or consensus protocol.</p>
+
+  <p>The second lesson is that renewing a lease does not reset the attempt counter. An attempt begins when a valid claim is obtained. A renewal extends that particular claim. If the job were to increment its token on every routine renewal, a worker would have to handle a separate version transition and any outstanding completion using the old version could be invalidated by the renewal itself. The implementation keeps that relationship simple.</p>
+
+  <h4 class="mt-5" id="claiming-a-task-atomically">Claiming a task atomically</h4>
+
+  <p>The core claim operation begins a write transaction. Inside it, the implementation reclaims a bounded batch of expired leases, finds the earliest eligible queued job and updates it to running before committing. The actual code from <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard/core.blood" target="_blank" rel="noopener noreferrer">queueguard/core.blood</a> includes the following excerpt (inside the write transaction):</p>
+
+  <pre><code class="language-blood">let pending = sql"SELECT id FROM jobs WHERE state='queued' AND available_at &lt;= $now AND attempts &lt; max_attempts ORDER BY available_at,id LIMIT 1".scalar_opt&lt;i64&gt;()?
+match pending {
+    .None =&gt; .None,
+    .Some(id) =&gt; {
+        let job = sql"UPDATE jobs SET state='running',attempts=attempts+1,token=token+1,worker=$worker,lease_until=$deadline,updated_at=$now WHERE id=$id AND state='queued' RETURNING *".returning_one&lt;Job&gt;()?
+        audit(job,"claimed",now)?
+        .Some(move job)
+    }
+}
+</code></pre>
+
+  <p>This code executes inside sql.tx_write and its sql.InTx scope. That is essential: the selection, update and event insert form a transactional operation. A SELECT followed by a separately committed UPDATE would leave a gap in which another worker could observe the same job as available.</p>
+
+  <p>The parameter bindings in sql strings are values, not concatenated SQL text. No worker-supplied string is used as SQL code.</p>
+
+  <h4 class="mt-5" id="understand-the-transaction-boundary">Understand the transaction boundary</h4>
+
+  <p>The queue uses SQLite transactions rather than trying to maintain a separate lock file for each job. SQL stores the state and the constraints in one place. The transaction that claims an available task also recovers expired leases within a fixed batch. When the claim succeeds, it inserts the corresponding audit record before commit.</p>
+
+  <p>The critical point is not the syntax of SELECT. A reader can still find a queued row while another process is considering that row. Without a suitable transaction boundary, two processes might both decide to claim it. The implementation uses the SQL package&#x27;s write transaction scope and makes the state update conditional. SQLite serializes writes; the other writer must evaluate its decision against the currently committed state rather than a stale result from an earlier read. The single file therefore acts as the coordination boundary for this local example.</p>
+
+  <p>There are still operational costs. Treat a database write transaction as a small critical section. Do not put model inference, credential refresh, network calls or long document processing inside it. The claim should be short, and the actual work should happen after the transaction commits. Completion opens a new short transaction to verify the lease and commit the result. This pattern does not depend on the runtime keeping the same connection alive for the entire work duration.</p>
+
+  <p>Recovery also has a bounded cost. At most one hundred expired jobs are reclaimed per transaction. In a queue with a backlog larger than that, further claim or recovery calls are required. That trade-off prevents one recovery operation from monopolising the writer for an unbounded number of records. An operator building a larger service would decide how frequently to call recovery according to workload and storage capacity.</p>
+
+  <h4 class="mt-5" id="fencing-a-completion">Fencing a completion</h4>
+
+  <p>The completion update has additional conditions:</p>
+
+  <pre><code class="language-blood">let changed = sql"UPDATE jobs SET state='succeeded',result=$output,worker=NULL,lease_until=NULL,last_error=NULL,updated_at=$now WHERE id=$id AND state='running' AND worker=$worker AND token=$token AND lease_until&gt;$now RETURNING *".returning_opt&lt;Job&gt;()?
+</code></pre>
+
+  <p>For the update to succeed, the job must still be running, the worker and token must match, and the lease deadline must be strictly later than the current time. At the precise expiry boundary, completion is rejected. If no row is updated, the application raises the StaleLease domain failure.</p>
+
+  <p>The completion event is inserted in the same transaction. If the transaction cannot commit, the state and audit update do not get independently published by our application logic.</p>
+
+  <p>A second completion attempt must also fail: after the first one, the state is no longer running. The final result is not overwritten.</p>
+
+  <h4 class="mt-5" id="bounded-retries-and-dead-letter-jobs">Bounded retries and dead-letter jobs</h4>
+
+  <p>If the worker reports a failure while it holds a valid lease, the queue calculates a retry delay and removes the worker claim. The delay grows from one second to two, four, eight and so on, bounded at sixty seconds.</p>
+
+  <p>If a worker fails its last allowed attempt, the job becomes dead instead. A disappeared worker whose lease expires is made available immediately, unless its attempt budget is exhausted.</p>
+
+  <p>The distinction between a timed-out claim and a reported application failure is deliberate. The first needs recovery of an abandoned claim. The second should not trigger a tight retry loop against a failing dependency.</p>
+
+  <p>QueueGuard limits max_attempts to ten. The reaper processes at most one hundred expired claims in one transaction, avoiding an unbounded update that would keep a writer lock occupied indefinitely. Multiple recovery calls can continue clearing a backlog.</p>
+
+  <h4 class="mt-5" id="decide-what-retry-means-before-implementing-it">Decide what retry means before implementing it</h4>
+
+  <p>A worker can fail in multiple ways. A worker that reports an explicit error has actually communicated its inability to finish the current attempt. A worker whose lease expires has stopped providing timely evidence of authority, but it might still be processing. For that reason QueueGuard stores different audit events for reported retries and expired claims. Investigating the event history can help identify whether failures come from a dependency, worker crashes, or leases set too short for the work.</p>
+
+  <p>A retry budget avoids turning a permanent problem into endless repeated processing. With a limit of two, the first reported failure schedules a retry, but the next failure terminates the request. The terminal dead state remains queryable; it is not silently deleted. A user or operator can inspect the error and decide whether a distinct new submission makes sense. The example does not automatically resubmit dead jobs.</p>
+
+  <p>The current delay policy is deterministic and has no jitter. That is useful for the test and a small local demo. Many distributed systems introduce jitter to avoid synchronised retries from thousands of clients. That is not implemented here, so readers should not take the exponential delay alone as an adequate overload-control policy for a large deployment.</p>
+
+  <h4 class="mt-5" id="see-the-failure-in-a-real-execution">See the failure in a real execution</h4>
+
+  <p>Use a fresh database for this example, because the identifiers in the commands assume a clean instance:</p>
+
+  <pre><code class="language-bash">mkdir -p output
+scripts/blood build queueguard_cli.main -o "$PWD/output/queueguard"
+DEMO_DIR=$(mktemp -d "$PWD/output/tutorial-03.XXXXXX")
+DB="$DEMO_DIR/queue.sqlite"
+output/queueguard "$DB" init
+output/queueguard "$DB" enqueue retry-example "fixture" 2
+output/queueguard "$DB" claim worker-a 1
+sleep 2
+output/queueguard "$DB" claim worker-b 30
+</code></pre>
+
+  <p>The second claim should have token 2. The old token is deliberately used below:</p>
+
+  <pre><code class="language-bash">output/queueguard "$DB" complete 1 worker-a 1 "old result"
+# Expected exit code: 4. Continue with the current token.
+output/queueguard "$DB" complete 1 worker-b 2 "new result"
+output/queueguard "$DB" get 1
+</code></pre>
+
+  <p>The first completion returns exit code 4 and the stale/expired lease diagnostic. The second succeeds. In the black-box integration suite, this exact class of scenario is tested using actual separate CLI processes and a file-backed database.</p>
+
+  <h4 class="mt-5" id="what-do-competing-workers-actually-do">What do competing workers actually do?</h4>
+
+  <p>Our integration harness submitted eight synthetic jobs and invoked sixteen independent claim commands, using four host test workers to create overlapping subprocess requests. Exactly eight claims returned distinct job identifiers. The remaining calls returned no eligible job. Each successful claim had attempts and token equal to one.</p>
+
+  <p>We subsequently completed every claimed job and verified that all eight persisted as succeeded.</p>
+
+  <p>This is useful evidence: multiple processes using a local database cannot all claim the same job in the observed test. It does not prove this property for arbitrary hardware failures or a different database adapter. It also does not measure a real production throughput.</p>
+
+  <p>We also modelled the abstract state machine using Blood&#x27;s verify package. The finite model represents one job, two possible workers and at most two claims. It explored nine reachable states and twenty-five edges. Its safety properties include one terminal completion and valid holder state. We planted a deliberately broken duplicate-completion transition, and the model check found a violation.</p>
+
+  <p>A model check proves only the stated abstract model and finite state space. The real database tests are separate evidence that our implementation follows the intended transitions.</p>
+
+  <h4 class="mt-5" id="exactly-once-state-is-not-exactly-once-work">Exactly-once state is not exactly-once work</h4>
+
+  <p>If a worker sends a payment, email or third-party request, then crashes before recording completion, the queue may let another worker retry that side effect. The queue cannot undo an action already accepted by another system.</p>
+
+  <p>This is why QueueGuard&#x27;s guarantee is specifically about its own fenced database state transition. External systems need stable operation IDs, idempotent APIs or a carefully designed durable outbox. We deliberately do not execute real external jobs in the example.</p>
+
+  <p>The practical design lesson applies well beyond Blood: claim tasks transactionally, bound leases and retries, use fencing tokens at the write boundary, and verify the behaviour under contention.</p>
+
+  <p>In Part 4, we put these state transitions behind a persistent local API and examine what it actually means to operate the queue.</p>
+
+  <p><strong>References:</strong> <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener noreferrer">Blood — structured concurrency and verification</a>, <a href="https://github.com/anomalyco/blood/tree/v0.0.28/pkg/sql" target="_blank" rel="noopener noreferrer">SQL transactions</a>, <a href="https://github.com/anomalyco/blood/tree/v0.0.28/pkg/verify" target="_blank" rel="noopener noreferrer">verification library</a>. All recorded results refer to our pinned Mac demonstration.</p>
+
+  <p><strong>Project source:</strong> <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard/core.blood" target="_blank" rel="noopener noreferrer">core claim and transition implementation</a>, <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/queueguard/model_tests.blood" target="_blank" rel="noopener noreferrer">finite model tests</a>, <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood/blob/b9b17e8dff4b76afb1a3a5e6a38cc838a9264ab2/scripts/integration_test.py" target="_blank" rel="noopener noreferrer">compiled CLI integration tests</a>. <a href="https://github.com/Pulkit12dhingra/QueueGuard-Blood" target="_blank" rel="noopener noreferrer">Complete QueueGuard repository</a>.</p>
+  <div class="alert alert-secondary mt-4" role="note"><strong>Blood series:</strong> <a href="../series/blood-queueguard/index.html">All four parts</a> · <a href="Blood_Part2_Typed_Effects.html">Previous: Blood Part 2: Typed Effects, Failures and Deterministic Tests</a> · <a href="Blood_Part4_SQLite_HTTP_API.html">Next: Blood Part 4: A Persistent Job Queue with SQLite and HTTP</a></div>
+</div>
+
+<footer class="bg-light py-4 mt-5 border-top">
+  <div class="container text-center">
+    <p class="text-muted mb-1">
+      <i class="bi bi-person-circle me-2"></i>
+      <strong>Written by:</strong> <a href="https://www.linkedin.com/in/pulkit-dhingra-4b7312193/" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Pulkit Dhingra</a>
+    </p>
+    <p class="text-muted small mb-0">2026 Byte-Sized-Brilliance-AI. All rights reserved.</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="../data/blog-post.js?v=1.0.0"></script>
+</body>
+</html>

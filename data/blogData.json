@@ -1,5 +1,65 @@
 [
   {
+    "file": "Blood_Part1_Introduction.html",
+    "title": "Blood Part 1: A New Language for Building Reliable Software",
+    "summary": "Meet Anomaly Blood 0.0.28, explore ownership, effects and types, and build and run a tested native job queue using a pinned toolchain.",
+    "date": "2026-12-31",
+    "tags": [
+      "Blood",
+      "Programming Languages",
+      "Systems Programming",
+      "Software Engineering",
+      "SQLite"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Blood_Part2_Typed_Effects.html",
+    "title": "Blood Part 2: Typed Effects, Failures and Deterministic Tests",
+    "summary": "Learn how Blood declares dependencies and failures, separates the wall clock from business decisions, and tests queue invariants with deterministic providers.",
+    "date": "2026-12-31",
+    "tags": [
+      "Blood",
+      "Typed Effects",
+      "Software Testing",
+      "Dependency Injection",
+      "Property Testing"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Blood_Part3_Safe_Concurrency.html",
+    "title": "Blood Part 3: Safe Concurrency, Leases and Retries",
+    "summary": "Explore transactionally claimed jobs, versioned leases, stale-writer rejection, recovery, bounded retries and finite-state verification using a real Blood implementation.",
+    "date": "2026-12-31",
+    "tags": [
+      "Blood",
+      "Concurrency",
+      "Distributed Systems",
+      "Idempotency",
+      "System Design"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
+    "file": "Blood_Part4_SQLite_HTTP_API.html",
+    "title": "Blood Part 4: A Persistent Job Queue with SQLite and HTTP",
+    "summary": "Run the compiled QueueGuard HTTP service, explore typed routes and SQLite durability, validate the live local API, and understand production limitations.",
+    "date": "2026-12-31",
+    "tags": [
+      "Blood",
+      "SQLite",
+      "HTTP API",
+      "System Design",
+      "Software Testing"
+    ],
+    "topic": "Software Engineering",
+    "contributor": "Pulkit Dhingra"
+  },
+  {
     "file": "Pydantic_AI_Capability_Authority_284.html",
     "title": "Trust Boundaries in Pydantic AI: Capability Authority and Compaction in v2.84",
     "summary": "Lower untrusted capability authority, understand withdrawn tools, and preserve selected agent state across compaction without confusing provenance with authorization.",
